@@ -186,6 +186,10 @@ features:
   tesseract resolve peer abc 3
   tesseract resolve pane %5
 
+  fork that peer's agent into this pane: c3po fork starts it here, in a new session and worktree
+  # fork <session> <position>
+  tesseract fork genie 1
+
   print where a peer sits now, or set its one-line notice once its agent is idle;
   c3po uses these for report and task notices
   # locate peer <peer-id> | notice peer <peer-id> <line>
@@ -315,6 +319,8 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 		return tool.Run(argv[1:], out, errOut), true
 	case argv[0] == "slack":
 		return slack.Command(argv[1:]), true
+	case argv[0] == "fork":
+		return peer.ForkCommand(argv[1:], api, errOut), true
 	case peer.IsCommand(argv):
 		return peer.Run(argv, api, out, errOut), true
 	case desktop.IsCommand(argv):
