@@ -1,0 +1,12 @@
+{
+  "desks": [
+    {
+      "id": "primary",
+      "title": "PRIMARY",
+      "slack_preset": "1",
+      "clickup_token_env": "CLICKUP_TOKEN_PRIMARY",
+      "clickup_op": "",
+      "clickup_workspace": ""
+    }
+  ]
+}

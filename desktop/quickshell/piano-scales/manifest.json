@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "piano-scales",
+  "name": "Piano Scales",
+  "version": "1.0.0",
+  "author": "Ryan Gerard Wilson",
+  "description": "Piano scale dashboard with conventional fingerings and Acoustic Grand playback",
+  "homepage": "https://github.com/ryangerardwilson/piano-scales",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Overlay.qml"
+  }
+}

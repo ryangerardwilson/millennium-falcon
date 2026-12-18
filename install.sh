@@ -311,6 +311,65 @@ install_omarchy_theme() {
   fi
 }
 
+install_desktop() {
+  local root src dest name body tmp
+  root="$(installer_root)/desktop/quickshell"
+  [[ -d "$root" ]] || return 0
+  dest="$HOME/.config/quickshell"
+  mkdir -p "$dest" "$HOME/.config/omarchy/plugins" "$HOME/.config/tesseract"
+  if [[ ! -f "$HOME/.config/tesseract/desks.json" && -f "$(installer_root)/desktop/desks.example.json" ]]; then
+    install -m 0600 "$(installer_root)/desktop/desks.example.json" "$HOME/.config/tesseract/desks.json"
+  fi
+  python3 - "$root" "$dest" "$HOME" <<'PY'
+import os, shutil, stat, sys
+root, dest, home = sys.argv[1:]
+names = ["omarchy-launcher", "omarchy-bar", "omarchy-screensaver", "musica-underlay", "widget-chrome", "slack-desk", "piano-scales", "alto-singer"]
+text_ext = {".qml", ".js", ".sh", ".py", ".json", ".md", ".toml", ".yaml", ".yml", ".service", ".timer", ".txt"}
+for name in names:
+    src = os.path.join(root, name)
+    if not os.path.isdir(src):
+        continue
+    out = os.path.join(dest, name)
+    shutil.rmtree(out, ignore_errors=True)
+    for dirpath, dirnames, filenames in os.walk(src):
+        rel = os.path.relpath(dirpath, src)
+        os.makedirs(os.path.join(out, rel), exist_ok=True)
+        for fn in filenames:
+            s = os.path.join(dirpath, fn)
+            d = os.path.join(out, rel, fn) if rel != "." else os.path.join(out, fn)
+            ext = os.path.splitext(fn)[1]
+            mode = os.stat(s).st_mode
+            if ext in text_ext:
+                body = open(s, encoding="utf-8", errors="replace").read().replace("@HOME@", home)
+                with open(d, "w", encoding="utf-8") as fh:
+                    fh.write(body)
+            else:
+                shutil.copy2(s, d)
+            os.chmod(d, mode & 0o777)
+PY
+  ln -sfn "$dest/piano-scales" "$HOME/.config/omarchy/plugins/piano-scales"
+  ln -sfn "$dest/alto-singer" "$HOME/.config/omarchy/plugins/alto-singer"
+  rm -rf "$dest/wiom-journey"
+  python3 - "$HOME/.config/hypr/bindings.lua" "$HOME/.config/hypr/bindings.conf" <<'PY'
+import pathlib, sys
+for raw in sys.argv[1:]:
+    path = pathlib.Path(raw)
+    if not path.is_file():
+        continue
+    text = path.read_text()
+    lines = []
+    for line in text.splitlines(keepends=True):
+        if "wiom-journey" in line:
+            continue
+        line = line.replace(
+            str(pathlib.Path.home() / ".config/quickshell/rgw-slack-quickshell-plugin/open.sh"),
+            str(pathlib.Path.home() / ".config/quickshell/omarchy-launcher/open.sh slack"),
+        )
+        lines.append(line)
+    path.write_text("".join(lines))
+PY
+}
+
 install_slack_desk() {
   local refresh=30min raw unit_dir
   unit_dir="$HOME/.config/systemd/user"
@@ -360,6 +419,7 @@ finalize_install() {
   install_slack_desk
   install_omarchy_theme
   install_owned_files
+  install_desktop
   write_public_launcher
   write_tmux_primary_conf
   remove_legacy_tmux_files

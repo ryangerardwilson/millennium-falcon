@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+python3 - <<'PY'
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+
+def cpu_percent() -> int:
+    def snapshot() -> tuple[int, int]:
+        parts = Path("/proc/stat").read_text(encoding="utf-8").splitlines()[0].split()[1:]
+        values = [int(value) for value in parts]
+        idle = values[3] + values[4]
+        total = sum(values)
+        return idle, total
+
+    idle_a, total_a = snapshot()
+    time.sleep(0.12)
+    idle_b, total_b = snapshot()
+    idle_delta = idle_b - idle_a
+    total_delta = total_b - total_a
+    if total_delta <= 0:
+        return 0
+    return round(max(0, min(100, 100 * (1 - idle_delta / total_delta))))
+
+
+def memory_percent() -> int:
+    values: dict[str, int] = {}
+    for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+        key, raw_value = line.split(":", 1)
+        values[key] = int(raw_value.strip().split()[0])
+    total = values.get("MemTotal", 1)
+    available = values.get("MemAvailable", 0)
+    return round(max(0, min(100, 100 * (1 - available / total))))
+
+
+def battery() -> tuple[int | None, str]:
+    supplies = sorted(Path("/sys/class/power_supply").glob("BAT*"))
+    for supply in supplies:
+        capacity_path = supply / "capacity"
+        status_path = supply / "status"
+        try:
+            capacity = int(capacity_path.read_text(encoding="utf-8").strip())
+            status = status_path.read_text(encoding="utf-8").strip().upper()
+        except OSError:
+            continue
+        return max(0, min(100, capacity)), status
+    return None, "AC"
+
+
+def tmux_ai() -> tuple[int, int]:
+    try:
+        proc = subprocess.run(
+            ["@HOME@/.local/bin/tesseract", "quickshell", "list"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=1.2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return 0, 0
+    if proc.returncode != 0:
+        return 0, 0
+    try:
+        sessions = json.loads(proc.stdout).get("sessions", [])
+    except json.JSONDecodeError:
+        return 0, 0
+    total = sum(int(session.get("agent_total") or 0) for session in sessions)
+    working = sum(int(session.get("agent_working") or 0) for session in sessions)
+    return working, total
+
+
+disk = shutil.disk_usage(str(Path.home()))
+battery_percent, battery_status = battery()
+ai_working, ai_total = tmux_ai()
+
+print(
+    json.dumps(
+        {
+            "cpu": cpu_percent(),
+            "memory": memory_percent(),
+            "storage": round(100 * disk.used / disk.total),
+            "battery": battery_percent,
+            "battery_status": battery_status,
+            "ai_working": ai_working,
+            "ai_total": ai_total,
+        },
+        separators=(",", ":"),
+    )
+)
+PY

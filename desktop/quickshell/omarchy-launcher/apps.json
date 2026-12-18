@@ -1,0 +1,82 @@
+{
+  "apps": [
+    {
+      "name": "Tesseract",
+      "mode": "tmux",
+      "color": "#cfd8dc",
+      "tags": "tesseract tm tmux sessions terminal projects super t"
+    },
+    {
+      "name": "Terminal",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh terminal",
+      "color": "#ffffff",
+      "tags": "shell terminal alacritty cli super enter"
+    },
+    {
+      "name": "Browser",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh browser",
+      "color": "#8be9fd",
+      "tags": "web chromium chrome internet super b current workspace"
+    },
+    {
+      "name": "Piano Scales",
+      "exec": "omarchy-shell shell summon piano-scales '{}'",
+      "color": "#ffffff",
+      "tags": "music piano scales fingering practice dashboard"
+    },
+    {
+      "name": "Alto Singer",
+      "exec": "omarchy-shell shell summon alto-singer '{}'",
+      "color": "#ffffff",
+      "tags": "alto singer voice practice pentatonic scale arpeggio"
+    },
+    {
+      "name": "Wifi",
+      "exec": "omarchy-shell shell summon omarchy.network '{}'",
+      "color": "#7dd3fc",
+      "tags": "wifi wi-fi network internet omarchy quattro shell"
+    },
+    {
+      "name": "Bluetooth",
+      "exec": "omarchy-shell shell summon omarchy.bluetooth '{}'",
+      "color": "#93c5fd",
+      "tags": "bluetooth bt audio headphones devices omarchy quattro shell"
+    },
+    {
+      "name": "Screen Mirroring",
+      "exec": "omarchy-hyprland-monitor-internal-mirror toggle",
+      "color": "#fcd34d",
+      "tags": "mirror display monitor screen mirroring quattro hardware"
+    },
+    {
+      "name": "Shader",
+      "mode": "shaders",
+      "color": "#e5e7eb",
+      "tags": "shader shaders grayscale red green yellow hyprland screen"
+    },
+    {
+      "name": "flea",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh flea",
+      "color": "#ffd166",
+      "tags": "flea files current workspace super f"
+    },
+    {
+      "name": "1Password",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh 1password",
+      "color": "#ffffff",
+      "tags": "1password password manager vault login secrets"
+    },
+    {
+      "name": "Grok Bot",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh grok-bot",
+      "color": "#ffffff",
+      "tags": "grok bot xai spacexai agent desktop coding"
+    },
+    {
+      "name": "RAWmakase",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh rawmakase",
+      "color": "#ffffff",
+      "tags": "rawmakase raw photo lightroom editor develop"
+    }
+  ]
+}

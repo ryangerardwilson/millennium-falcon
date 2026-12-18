@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "alto-singer",
+  "name": "Alto Singer",
+  "version": "1.0.0",
+  "author": "Ryan Gerard Wilson",
+  "description": "Alto-range singing practice: 5-note scales, full scales, and arpeggios",
+  "homepage": "https://github.com/ryangerardwilson/alto-singer",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Overlay.qml"
+  }
+}
