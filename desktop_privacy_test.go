@@ -29,4 +29,13 @@ func TestDesktopTreeHasNoEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	installer, err := os.ReadFile("install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range banned {
+		if strings.Contains(string(installer), word) {
+			t.Errorf("install.sh contains %q", word)
+		}
+	}
 }

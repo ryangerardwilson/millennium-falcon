@@ -349,7 +349,6 @@ for name in names:
 PY
   ln -sfn "$dest/piano-scales" "$HOME/.config/omarchy/plugins/piano-scales"
   ln -sfn "$dest/alto-singer" "$HOME/.config/omarchy/plugins/alto-singer"
-  rm -rf "$dest/wiom-journey"
   python3 - "$HOME/.config/hypr/bindings.lua" "$HOME/.config/hypr/bindings.conf" <<'PY'
 import pathlib, sys
 for raw in sys.argv[1:]:
@@ -359,8 +358,6 @@ for raw in sys.argv[1:]:
     text = path.read_text()
     lines = []
     for line in text.splitlines(keepends=True):
-        if "wiom-journey" in line:
-            continue
         line = line.replace(
             str(pathlib.Path.home() / ".config/quickshell/rgw-slack-quickshell-plugin/open.sh"),
             str(pathlib.Path.home() / ".config/quickshell/omarchy-launcher/open.sh slack"),

@@ -124,7 +124,7 @@ func TestRefreshKeepsProspectiveFocus(t *testing.T) {
 	SearchURL = server.URL
 	t.Cleanup(func() { SearchURL = oldSearch })
 	config := filepath.Join(dir, "config.json")
-	os.WriteFile(config, []byte(`{"accounts":{"2":{"name":"ade","user_id":"U1","token":{"user":"xoxp-b"}},"1":{"name":"default","user_id":"U1","token":{"user":"xoxp-a"}}}}`), 0o644)
+	os.WriteFile(config, []byte(`{"accounts":{"2":{"name":"second","user_id":"U1","token":{"user":"xoxp-b"}},"1":{"name":"default","user_id":"U1","token":{"user":"xoxp-a"}}}}`), 0o644)
 	t.Setenv("SQLX_ROOT", filepath.Join(dir, "sqlx"))
 	state := filepath.Join(dir, "state")
 	deps := Deps{
