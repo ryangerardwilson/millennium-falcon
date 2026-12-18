@@ -27,11 +27,11 @@ command -v "$slk_bin" >/dev/null 2>&1 || [[ -x "$slk_bin" ]] || exit 1
     end;
   . as $board
   | ($board | stamp) as $updated
-  | [($cfg[0].desks // [])[] | select(.slack_preset != null and .slack_preset != "") | {
-      id,
-      title: (.title // .id),
+  | [($cfg[0].desks // [])[] | select(.slack_preset != null and .slack_preset != "") | . as $desk | {
+      id: $desk.id,
+      title: ($desk.title // $desk.id),
       ok: true,
-      count: ($board | rows(.slack_preset)),
+      count: ($board | rows($desk.slack_preset)),
       stale: false,
       updated_at: $updated
     }] as $desks
@@ -43,5 +43,5 @@ command -v "$slk_bin" >/dev/null 2>&1 || [[ -x "$slk_bin" ]] || exit 1
       desks: $desks
     }
   | . as $body
-  | reduce $desks[] as $desk ($body; .[$desk.id] = $desk)
+  | reduce $desks[] as $desk ($body; .[$desk.id] = ($desk | del(.id, .title)))
 '
