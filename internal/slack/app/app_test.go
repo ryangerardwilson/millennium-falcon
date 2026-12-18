@@ -342,6 +342,23 @@ func TestItemDateUsesIST(t *testing.T) {
 	}
 }
 
+func TestChromiumFocusCommandIsASlackCommand(t *testing.T) {
+	args, ok := chromiumFocusArgs("/usr/local/bin/tesseract", []string{"0x1"})
+	if !ok {
+		t.Fatal("focus command was refused")
+	}
+	if len(args) != 4 || args[0] != "/usr/local/bin/tesseract" || args[1] != "slack" || args[2] != "focus-chromium" {
+		t.Fatalf("focus command = %#v", args)
+	}
+	var before []string
+	if err := json.Unmarshal([]byte(args[3]), &before); err != nil || len(before) != 1 || before[0] != "0x1" {
+		t.Fatalf("focus windows %q err %v", args[3], err)
+	}
+	if _, ok := chromiumFocusArgs("", nil); ok {
+		t.Fatal("empty argv0 still built a focus command")
+	}
+}
+
 func TestPickChromiumPrefersTheExistingWindow(t *testing.T) {
 	clients := []hyprClient{
 		{Address: "0x1", Class: "chromium", FocusHistoryID: 0},

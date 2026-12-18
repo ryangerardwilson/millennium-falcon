@@ -2122,6 +2122,17 @@ ShellRoot {
                 source: "SlackDesk.qml"
             }
 
+            // Enter opens the conversation as a tab in the running browser.
+            // The menu has to leave, or that tab stays hidden behind it.
+            Connections {
+                function onCloseRequested() {
+                    panel.WlrLayershell.keyboardFocus = WlrKeyboardFocus.None;
+                    root.dismiss("slack");
+                }
+
+                target: root.slackDesk
+            }
+
                         // Musica asks to go back when its player leaves or ends: q,
             // Ctrl+C, or a closed session. The center goes once its own
             // handler has returned.

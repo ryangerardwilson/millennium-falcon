@@ -1731,12 +1731,26 @@ func chromiumAddresses() []string {
 	return out
 }
 
-func armChromiumFocus(before []string) {
+func chromiumFocusArgs(argv0 string, before []string) ([]string, bool) {
 	raw, err := json.Marshal(before)
-	if err != nil || len(os.Args) == 0 || os.Args[0] == "" {
+	if err != nil || argv0 == "" {
+		return nil, false
+	}
+	// focus-chromium is a slack command. A bare tesseract focus-chromium
+	// is not dispatched, so the open browser window would stay behind the menu.
+	return []string{argv0, "slack", "focus-chromium", string(raw)}, true
+}
+
+func armChromiumFocus(before []string) {
+	argv0 := ""
+	if len(os.Args) > 0 {
+		argv0 = os.Args[0]
+	}
+	args, ok := chromiumFocusArgs(argv0, before)
+	if !ok {
 		return
 	}
-	cmd := exec.Command(os.Args[0], "focus-chromium", string(raw))
+	cmd := exec.Command(args[0], args[1:]...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	_ = cmd.Start()
 }

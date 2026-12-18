@@ -13,7 +13,10 @@ ShellRoot {
         Loader {
             anchors.fill: parent
             source: "@HOME@/.config/quickshell/omarchy-launcher/SlackDesk.qml"
-            onLoaded: item.forceActiveFocus()
+            onLoaded: {
+                item.forceActiveFocus();
+                item.closeRequested.connect(function() { Qt.quit(); });
+            }
         }
     }
 }
