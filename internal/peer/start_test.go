@@ -76,6 +76,25 @@ func TestStampPaneStampsARootPane(t *testing.T) {
 	}
 }
 
+// stamp pane manages a live root session that lost its live options, then
+// stamps the pane as a root peer.
+func TestStampPaneManagesAnUnmanagedRootSession(t *testing.T) {
+	api := privateServer(t)
+	newSession(t, api, "root")
+	pane := firstPane(t, api, "root")
+	out, code := cli(t, api, "stamp", "pane", pane)
+	peer := mustTmux(t, api, "show-options", "-p", "-qv", "-t", pane, peerOption)
+	if code != 0 || peer == "" || out != peer+"\n" {
+		t.Fatalf("stamp unmanaged root: %d %q, pane has %q", code, out, peer)
+	}
+	if got := sessionOption(api, "root", managedOption); got != "1" {
+		t.Fatalf("@tesseract_managed = %q", got)
+	}
+	if got := sessionOption(api, "root", kindOption); got != "root" {
+		t.Fatalf("@tesseract_kind = %q", got)
+	}
+}
+
 // start session makes a detached managed work session named from the
 // directory, runs the command in its stamped pane with the environment
 // given, takes the next free name for a second start, never takes root,

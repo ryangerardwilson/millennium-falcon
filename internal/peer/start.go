@@ -59,6 +59,15 @@ func StampPane(api *tmux.API, pane string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if p.Kind == "" && p.Session == RootSessionName {
+		if err := EnsureRoot(api); err != nil {
+			return "", err
+		}
+		p, err = PaneSession(api, pane)
+		if err != nil {
+			return "", err
+		}
+	}
 	if p.Kind == "" {
 		return "", fmt.Errorf("pane %s is in session %s, which is not managed", pane, p.Session)
 	}
