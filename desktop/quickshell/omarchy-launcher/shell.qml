@@ -94,10 +94,10 @@ ShellRoot {
     // The session radial's ? modal: the keys handleKey takes on the tmux
     // radial. A second ? closes it. No legend is painted at rest.
     property bool radialKeysShown: false
-    readonly property var radialKeyLines: ["H K  LEFT UP     PREVIOUS SESSION", "L J  RIGHT DOWN  NEXT SESSION", "0  $            FIRST, LAST SESSION", "1 - 9           OPEN THAT SESSION", "ENTER  SPACE    OPEN THE SESSION", "/               FILTER", "N               NEW SESSION", "X               DELETE THE SESSION", ",RN             RENAME THE SESSION", "TAB             THE SPACE", "SHIFT+TAB       MUSICA", "R               RELOAD MUSICA FROM THE LATEST BINARY", "SUPER+ENTER     THE HUB", "SUPER+A  B      APPS, BOOKS", "Q  ESC          CLOSE THE MENU", "?               CLOSE THESE KEYS"]
+    readonly property var radialKeyLines: ["H K  LEFT UP     PREVIOUS SESSION", "L J  RIGHT DOWN  NEXT SESSION", "0  $            FIRST, LAST SESSION", "1 - 9           OPEN THAT SESSION", "ENTER  SPACE    OPEN THE SESSION", "/               FILTER", "N               NEW SESSION", "X               DELETE THE SESSION", ",RN             RENAME THE SESSION", "TAB             MUSICA", "SHIFT+TAB       THE SLACK DESK", "R               RELOAD MUSICA FROM THE LATEST BINARY", "SUPER+ENTER     THE HUB", "SUPER+A  B      APPS, BOOKS", "Q  ESC          CLOSE THE MENU", "?               CLOSE THESE KEYS"]
     // The tmux view's three centers, in the order Tab walks them. Shift+Tab
     // walks back, and both wrap.
-    readonly property var centers: ["tmux", "space", "musica", "slack"]
+    readonly property var centers: ["tmux", "musica", "slack"]
     readonly property int maxNavigable: maxVisible * maxRotations
     readonly property var navigableItems: view === "hub" ? hubItems : (view === "apps" ? shownApps : (view === "browser" ? shownTabs : (view === "tmux" ? shownSessions : (view === "shaders" ? shownShaders : shownBooks))))
     readonly property int rotationStart: view === "hub" ? 0 : rotationIndex * maxVisible
@@ -1461,9 +1461,7 @@ ShellRoot {
                     if (requested === "slack")
                         root.showSlack();
                     else if (requested === "musica" || root.musicaOpenRemembered())
-                        root.openMusica(root.spaceOpenRemembered() ? "space" : "tmux");
-                    else if (root.spaceOpenRemembered())
-                        root.showSpace();
+                        root.openMusica("tmux");
                 } else if (requested === "apps" || requested === "books" || requested === "shaders")
                     root.enterView(requested);
                 else
@@ -1496,7 +1494,7 @@ ShellRoot {
 
         function musica() : string {
             root.enterView("tmux");
-            root.openMusica(root.spaceOpenRemembered() ? "space" : "tmux");
+            root.openMusica("tmux");
             return "musica";
         }
 

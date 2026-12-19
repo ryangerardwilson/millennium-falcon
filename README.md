@@ -252,6 +252,10 @@ Sessions with actively working AI panes (Codex or Grok Build) show the same comp
 
 ### Space Navigator
 
+The Super+T menu does not open this navigator. Super+Shift+H and Super+Shift+L
+show its planets while those keys are held, and hide them on release.
+`tesseract open space` still opens the interactive navigator.
+
 ```bash
 tesseract open space
 tesseract space list

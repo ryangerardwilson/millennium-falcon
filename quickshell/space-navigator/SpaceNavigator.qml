@@ -41,6 +41,11 @@ Item {
     // legend is painted at rest. While it is open, Escape closes the whole
     // menu and no other key does anything.
     property bool keysShown: false
+    // Follow mode is the hold overlay: the picture tracks the active
+    // workspace and does not take keys. A later list moves the selection
+    // instead of opening again on the first place.
+    property bool followActive: false
+    property bool followOpened: false
     // The workspace pinned to the external screen, 0 while that screen
     // mirrors the laptop. `display status` and `display pin` print it.
     property int screenPin: 0
@@ -114,6 +119,10 @@ Item {
         try {
             const parsed = JSON.parse(text);
             const workspaces = parsed.workspaces || [];
+            if (navigator.followActive && navigator.followOpened) {
+                navigator.followList(workspaces, parsed.active || 0);
+                return;
+            }
             navigator.activeId = parsed.active || 0;
             // Both step counts start at the place, so the orbit settles onto
             // it instead of turning in from another workspace.
@@ -128,7 +137,22 @@ Item {
             navigator.workspaces = [];
         }
         navigator.loading = false;
+        navigator.followOpened = true;
         stage.arrive();
+    }
+
+    // followList keeps the picture and moves the selection to the active
+    // workspace, so a workspace key animates the planets instead of
+    // reopening them.
+    function followList(workspaces, active) {
+        navigator.activeId = active;
+        navigator.workspaces = workspaces;
+        const index = workspaces.findIndex((workspace) => {
+            return workspace.id === active;
+        });
+        if (index >= 0 && index !== navigator.column)
+            navigator.select(index);
+        navigator.loading = false;
     }
 
     // startPlace is where the picture opens: the place the host brought
@@ -504,6 +528,18 @@ Item {
         id: closeArm
 
         interval: 400
+    }
+
+    // Follow mode reads the space again so a workspace change moves the
+    // selection. The interactive navigator does not poll.
+    Timer {
+        interval: 120
+        running: navigator.followActive && navigator.followOpened
+        repeat: true
+        onTriggered: {
+            if (!lister.running)
+                lister.running = true;
+        }
     }
 
     // setsid -f returns as soon as the command is in its own session. The

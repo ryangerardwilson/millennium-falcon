@@ -8,14 +8,20 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
 
+    // Follow mode is the hold overlay. It draws the planets and leaves the
+    // keyboard with Hyprland, so Super+Shift+H and Super+Shift+L still move
+    // the workspace.
+    readonly property bool follow: Quickshell.env("TESSERACT_SPACE_FOLLOW") === "1"
+    readonly property int followFrom: parseInt(Quickshell.env("TESSERACT_SPACE_FROM") || "0")
+
     PanelWindow {
         id: panel
 
         exclusiveZone: 0
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        WlrLayershell.namespace: "tesseract-space-navigator"
+        WlrLayershell.keyboardFocus: root.follow ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+        WlrLayershell.namespace: root.follow ? "tesseract-space-hold" : "tesseract-space-navigator"
 
         anchors {
             top: true
@@ -29,6 +35,8 @@ ShellRoot {
 
             anchors.fill: parent
             command: Quickshell.env("TESSERACT_SPACE_COMMAND") || "tesseract"
+            followActive: root.follow
+            restoreWorkspace: root.follow ? root.followFrom : 0
             onHideRequested: {
                 panel.WlrLayershell.keyboardFocus = WlrKeyboardFocus.None;
                 panel.visible = false;
@@ -40,15 +48,20 @@ ShellRoot {
 
         Item {
             anchors.fill: parent
-            focus: true
+            focus: !root.follow
+            visible: !root.follow
             Keys.onPressed: (event) => {
                 return navigator.handleKey(event);
             }
-            Component.onCompleted: forceActiveFocus()
+            Component.onCompleted: {
+                if (!root.follow)
+                    forceActiveFocus();
+            }
         }
 
         MouseArea {
             anchors.fill: parent
+            enabled: !root.follow
             onClicked: Qt.quit()
         }
 
