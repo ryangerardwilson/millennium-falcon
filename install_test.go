@@ -505,6 +505,23 @@ func TestInstallerInstallsTheOwnedFilesWithHomeExpanded(t *testing.T) {
 	}
 }
 
+func TestInstallerReplacesTheBinaryByRename(t *testing.T) {
+	body, err := os.ReadFile("install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(body)
+	if !strings.Contains(text, `tmp="$(mktemp "${INSTALL_DIR}/.${APP}.XXXXXX")"`) {
+		t.Fatal("install.sh does not build or copy to a temp file in the install directory")
+	}
+	if !strings.Contains(text, `mv -f "$tmp" "${INSTALL_DIR}/${APP}"`) {
+		t.Fatal("install.sh does not rename the temp binary onto the installed path")
+	}
+	if strings.Contains(text, `go build -o "${INSTALL_DIR}/${APP}"`) || strings.Contains(text, `cp "$binary_path" "${INSTALL_DIR}/${APP}"`) {
+		t.Fatal("install.sh still writes the live binary in place")
+	}
+}
+
 func TestOwnedFilesHoldNoHomePathOrSecret(t *testing.T) {
 	for _, rel := range []string{"hypr/tesseract.lua", "hypr/launch-chromium-devtools.sh", "claude/keybindings.json", "keyd/keyd.config"} {
 		data, err := os.ReadFile(rel)

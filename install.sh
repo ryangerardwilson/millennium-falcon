@@ -435,8 +435,11 @@ install_from_binary() {
   local binary_path="$1"
   migrate_legacy_state
   mkdir -p "$INSTALL_DIR"
-  cp "$binary_path" "${INSTALL_DIR}/${APP}"
-  chmod 755 "${INSTALL_DIR}/${APP}"
+  local tmp
+  tmp="$(mktemp "${INSTALL_DIR}/.${APP}.XXXXXX")"
+  cp "$binary_path" "$tmp"
+  chmod 755 "$tmp"
+  mv -f "$tmp" "${INSTALL_DIR}/${APP}"
   finalize_install
 }
 
@@ -450,8 +453,16 @@ install_from_source() {
   migrate_legacy_state
   mkdir -p "$INSTALL_DIR"
   # The binary's version is the internal/version constant, with no commit.
-  (cd "$source_path" && GOWORK=off go build -o "${INSTALL_DIR}/${APP}" ./cmd/tesseract)
-  chmod 755 "${INSTALL_DIR}/${APP}"
+  # Build beside the live binary and rename, so a running tesseract is not
+  # written in place and a failed build leaves the installed binary.
+  local tmp
+  tmp="$(mktemp "${INSTALL_DIR}/.${APP}.XXXXXX")"
+  if ! (cd "$source_path" && GOWORK=off go build -o "$tmp" ./cmd/tesseract); then
+    rm -f "$tmp"
+    die "go build failed"
+  fi
+  chmod 755 "$tmp"
+  mv -f "$tmp" "${INSTALL_DIR}/${APP}"
   finalize_install
 }
 
