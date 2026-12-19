@@ -197,6 +197,23 @@ func TestApplyThemeRefusesACommitNotOnMain(t *testing.T) {
 	}
 }
 
+func TestShippedThemeCarriesTheMonoDarkIntroAndLoop(t *testing.T) {
+	root := filepath.Join("..", "..", "theme", "backgrounds")
+	for _, rel := range []string{
+		"0-mono-dark.png",
+		filepath.Join("intros", "0-mono-dark.mp4"),
+		filepath.Join("loops", "0-mono-dark.mp4"),
+	} {
+		body, err := os.ReadFile(filepath.Join(root, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasSuffix(rel, ".mp4") && (len(body) < 12 || string(body[4:8]) != "ftyp") {
+			t.Fatalf("%s is not an mp4", rel)
+		}
+	}
+}
+
 func TestApplyThemeIsADesktopCommand(t *testing.T) {
 	if !IsCommand([]string{"apply", "theme"}) || !IsCommand([]string{"apply", "theme", "/x"}) {
 		t.Fatal("apply theme is not a desktop command")
