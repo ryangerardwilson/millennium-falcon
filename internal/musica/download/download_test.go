@@ -63,6 +63,8 @@ func TestDownloadTextIsWhite(t *testing.T) {
 func TestWorkerWritesAudioAndRecordsDone(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("MUSICA_DB", filepath.Join(root, "musica.sqlite"))
+	t.Setenv("S3_ROOT", filepath.Join(root, "s3"))
+	t.Setenv("S3_SSH", "")
 	t.Setenv("MUSICA_NO_SPAWN", "1")
 	t.Setenv("MUSICA_YTDLP", fakeDownloader(t, root, false))
 
@@ -92,6 +94,8 @@ func TestWorkerWritesAudioAndRecordsDone(t *testing.T) {
 func TestCancelStopsWorkerWithoutLeavingAudio(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("MUSICA_DB", filepath.Join(root, "musica.sqlite"))
+	t.Setenv("S3_ROOT", filepath.Join(root, "s3"))
+	t.Setenv("S3_SSH", "")
 	t.Setenv("MUSICA_NO_SPAWN", "1")
 	t.Setenv("MUSICA_YTDLP", fakeDownloader(t, root, true))
 
@@ -184,6 +188,8 @@ func fakeDownloader(t *testing.T, root string, linger bool) string {
 func TestWorkerFinishesEveryQueuedDownload(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("MUSICA_DB", filepath.Join(root, "musica.sqlite"))
+	t.Setenv("S3_ROOT", filepath.Join(root, "s3"))
+	t.Setenv("S3_SSH", "")
 	t.Setenv("MUSICA_NO_SPAWN", "1")
 	t.Setenv("MUSICA_YTDLP", fakeDownloader(t, root, false))
 
@@ -209,6 +215,8 @@ func TestWorkerFinishesEveryQueuedDownload(t *testing.T) {
 func TestNextDownloadStartsWhileOneIsRunning(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("MUSICA_DB", filepath.Join(root, "musica.sqlite"))
+	t.Setenv("S3_ROOT", filepath.Join(root, "s3"))
+	t.Setenv("S3_SSH", "")
 	t.Setenv("MUSICA_NO_SPAWN", "1")
 	t.Setenv("MUSICA_YTDLP", fakeDownloader(t, root, true))
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ryangerardwilson/tesseract/internal/musica/app"
+	"github.com/ryangerardwilson/tesseract/internal/musica/cloud"
 	"github.com/ryangerardwilson/tesseract/internal/musica/config"
 	"github.com/ryangerardwilson/tesseract/internal/musica/download"
 	"github.com/ryangerardwilson/tesseract/internal/musica/session"
@@ -109,6 +110,9 @@ func runLibrary(targetMusicDir, startupTrack string, run func(config.AppConfig) 
 	appConfig := config.BuildAppConfig(targetMusicDir, nil, configPath)
 	appConfig.StartupTrack = startupTrack
 	_ = store.RememberMusicDir(appConfig.MusicDir)
+	if err := cloud.Sync(appConfig.MusicDir); err != nil {
+		fmt.Fprintf(stderr, "musica sync: %v\n", err)
+	}
 	return run(appConfig)
 }
 

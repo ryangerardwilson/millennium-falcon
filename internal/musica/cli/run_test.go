@@ -58,6 +58,8 @@ func TestServeBootstrapsConfigAndServesThePlayer(t *testing.T) {
 	t.Setenv("HOME", filepath.Join(tmp, "home"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "xdg"))
 	t.Setenv("MUSICA_DB", filepath.Join(tmp, "musica.sqlite"))
+	t.Setenv("S3_ROOT", filepath.Join(tmp, "s3"))
+	t.Setenv("S3_SSH", "")
 
 	restore := SetRunAppForTest(func(config.AppConfig) int {
 		t.Fatal("musica serve must not open the terminal player")

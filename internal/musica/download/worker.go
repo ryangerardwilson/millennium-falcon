@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ryangerardwilson/tesseract/internal/musica/cloud"
 	"github.com/ryangerardwilson/tesseract/internal/musica/library"
 	"github.com/ryangerardwilson/tesseract/internal/musica/store"
 )
@@ -373,6 +374,7 @@ func finishJob(db *store.DB, job store.Job, target string, waitErr error) {
 		return
 	}
 	_ = db.MarkProgress(job.ID, 100, current.Speed, "00:00")
+	_ = cloud.Put(job.DestDir, target)
 	_ = db.MarkStatus(job.ID, "done", "")
 }
 

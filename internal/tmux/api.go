@@ -1155,7 +1155,6 @@ var c3poScreens = map[string]bool{
 	"l":         true,
 	"o":         true,
 	"tunnel":    true,
-	"gdrive":    true,
 	"pass":      true,
 	"deport":    true,
 	"xl":        true,
