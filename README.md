@@ -145,7 +145,6 @@ tesseract resolve peer abc 3
 tesseract fork abc 3
 tesseract list peers
 tesseract ensure root
-tesseract list requests
 tesseract version
 tesseract upgrade
 ```
@@ -574,13 +573,9 @@ An ask is the one kind that enters an agent's conversation. c3po runs `tesseract
 
 ```bash
 tesseract ensure root
-tesseract list requests
-tesseract release
-tesseract decline request 4
-tesseract list unexplained
 ```
 
-`ensure root` makes the permanent root session. Once made, it keeps its name, is not killed, and comes back on restore, on attach, and whenever any session closes. Root panes look different from work panes, and a jfdi pane looks different from an interventionist pane. Prefix `g` runs `tesseract release`, which releases every pending jfdi request. Prefix `G` declines the focused pane's oldest pending request. Both keys run in tmux, outside every sandbox.
+`ensure root` makes the permanent root session. Once made, it keeps its name, is not killed, and comes back on restore, on attach, and whenever any session closes. Root panes keep red borders and the same background as work panes.
 
 ## Slack desk
 

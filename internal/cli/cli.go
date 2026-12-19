@@ -214,22 +214,10 @@ features:
   tesseract list peers
 
   make the permanent root session for root agents; once made it keeps its name, is not killed,
-  and comes back on restore, attach, and when any session closes. Root panes look different,
-  and a jfdi pane from an interventionist pane. c3po asks for a free root pane and starts runs
-  # ensure root | enforce root | free root pane | start root <peer-id> jfdi|interventionist -- <command...> | end root <peer-id>
+  and comes back on restore, attach, and when any session closes. Root panes keep red borders
+  and the same background as work panes
+  # ensure root | enforce root
   tesseract ensure root
-
-  the release key, prefix g, runs tesseract release, which releases every pending
-  jfdi request. prefix G declines the focused pane's oldest pending request.
-  c3po marks a pane with a pending request
-  # release | decline request --pane <pane-id> | mark request <peer-id> <line> | list requests [--json]
-  tesseract release
-
-  the approval view: pending jfdi and intervention requests with each requester's address and
-  an intervention's refusal, release or decline one by id, and the jfdi runs not yet explained
-  # list requests [--json] | release request <id> | decline request <id> | list unexplained [--json]
-  tesseract release
-  tesseract list unexplained
 
   inside the browser, create or rename a named session
   # n | r

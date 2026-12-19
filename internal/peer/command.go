@@ -11,20 +11,17 @@ import (
 )
 
 // Usage is the valid shapes of the peer commands.
-const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract notice peer <peer-id> <line> | tesseract ask peer <peer-id> <line> | tesseract grant link <session> <position> <session> <position> report|task|ask | tesseract revoke link <id> | tesseract list links | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root | tesseract free root pane | tesseract start root <peer-id> jfdi|interventionist -- <command...> | tesseract end root <peer-id> | tesseract mark request <peer-id> <line> | tesseract release | tesseract decline request --pane <pane-id> | tesseract decline request <id> | tesseract list requests [--json] | tesseract list unexplained [--json]"
+const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract notice peer <peer-id> <line> | tesseract ask peer <peer-id> <line> | tesseract grant link <session> <position> <session> <position> report|task|ask | tesseract revoke link <id> | tesseract list links | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root"
 
 // IsCommand reports whether argv is a peer command.
 func IsCommand(argv []string) bool {
-	if len(argv) == 1 && argv[0] == "release" {
-		return true
-	}
 	if len(argv) < 2 {
 		return false
 	}
 	switch argv[0] + " " + argv[1] {
 	case "manage session", "start session", "resolve session", "stamp pane", "add pane", "enforce row", "list managed", "resolve peer", "resolve pane", "locate peer",
 		"notice peer", "__deliver notice", "ask peer", "__deliver ask", "grant link", "revoke link", "list links", "list peers",
-		"ensure root", "enforce root", "free root", "start root", "end root", "mark request", "release request", "decline request", "list requests", "list unexplained":
+		"ensure root", "enforce root":
 		return true
 	}
 	return false
@@ -40,8 +37,8 @@ func Run(argv []string, api *tmux.API, out, errOut io.Writer) int {
 }
 
 func run(argv []string, api *tmux.API, out io.Writer) error {
-	if len(argv) == 1 && argv[0] == "release" {
-		return ReleaseJFDI(api, out)
+	if len(argv) < 2 {
+		return fmt.Errorf("valid shape: %s", Usage)
 	}
 	words := argv[0] + " " + argv[1]
 	args := argv[2:]
@@ -131,26 +128,6 @@ func run(argv []string, api *tmux.API, out io.Writer) error {
 		return EnsureRoot(api)
 	case words == "enforce root" && len(args) == 0:
 		return enforceRoot(api)
-	case words == "free root" && len(args) == 1 && args[0] == "pane":
-		id, err := FreeRootPane(api)
-		if err == nil {
-			fmt.Fprintln(out, id)
-		}
-		return err
-	case words == "start root" && len(args) >= 4 && args[2] == "--":
-		return StartRoot(api, args[0], args[1], args[3:])
-	case words == "end root" && len(args) == 1:
-		return EndRoot(api, args[0])
-	case words == "mark request" && len(args) >= 1:
-		return MarkRequest(api, args[0], strings.Join(args[1:], " "))
-	case (words == "release request" || words == "decline request") && len(args) == 2 && args[0] == "--pane":
-		return Decide(api, args[1], argv[0], out)
-	case (words == "release request" || words == "decline request") && len(args) == 1:
-		return DecideByID(api, args[0], argv[0], out)
-	case words == "list requests" && (len(args) == 0 || len(args) == 1 && args[0] == "--json"):
-		return listRequests(api, len(args) == 1, out)
-	case words == "list unexplained" && (len(args) == 0 || len(args) == 1 && args[0] == "--json"):
-		return listUnexplained(api, len(args) == 1, out)
 	case words == "list links" && len(args) == 0:
 		return listLinks(api, out)
 	case words == "list managed" && len(args) == 0:

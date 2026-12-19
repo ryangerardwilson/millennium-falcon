@@ -443,112 +443,38 @@ func TestRootSessionIsPermanent(t *testing.T) {
 	}
 }
 
-// A free root pane is an idle shell; a busy one makes tesseract add a
-// pane. A run's pane looks like its mode until it ends.
-func TestRootPanesForRuns(t *testing.T) {
+// Root panes keep no background fill. A leftover root window-style is
+// cleared, and the release keys are gone.
+func TestRootPanesHaveNoFill(t *testing.T) {
 	api := privateServer(t)
-	out, code := cli(t, api, "free", "root", "pane")
-	first := strings.TrimSpace(out)
-	if code != 0 || first == "" {
-		t.Fatalf("free root pane: %s", out)
+	if _, code := cli(t, api, "ensure", "root"); code != 0 {
+		t.Fatal("ensure root")
 	}
-	if _, code := cli(t, api, "start", "root", first, "jfdi", "--", "sleep", "30"); code != 0 {
-		t.Fatal("start root")
-	}
+	mustTmux(t, api, "set-option", "-w", "-t", "=root:", "window-style", "bg=#1c1026")
 	r, _ := row(api, "root")
-	if paneOptionValue(api, r[0].ID, rootModeOption) != "jfdi" || paneOptionValue(api, r[0].ID, "window-style") != rootModeStyle["jfdi"] {
-		t.Fatal("the jfdi pane does not look like jfdi")
+	mustTmux(t, api, "set-option", "-p", "-t", r[0].ID, "window-style", "bg=#0b1a2e")
+	if _, code := cli(t, api, "enforce", "root"); code != 0 {
+		t.Fatal("enforce root")
 	}
-	out, _ = cli(t, api, "free", "root", "pane")
-	second := strings.TrimSpace(out)
-	if second == first || second == "" {
-		t.Fatalf("a busy root pane was handed out: %q", second)
+	if got, _ := api.Command("show-options", "-w", "-qv", "-t", "=root:", "window-style"); strings.TrimSpace(got) != "" {
+		t.Fatalf("root kept window-style %q", got)
 	}
-	cli(t, api, "start", "root", second, "interventionist", "--", "sleep", "30")
-	r, _ = row(api, "root")
-	if len(r) != 2 || paneOptionValue(api, r[1].ID, "window-style") != rootModeStyle["interventionist"] || rootModeStyle["interventionist"] == rootModeStyle["jfdi"] {
-		t.Fatal("the interventionist pane does not look different")
+	if got := paneOptionValue(api, r[0].ID, "window-style"); got != "" {
+		t.Fatalf("root pane kept window-style %q", got)
 	}
-	if _, code := cli(t, api, "end", "root", first); code != 0 || paneOptionValue(api, r[0].ID, rootModeOption) != "" {
-		t.Fatal("end root kept the mode")
+	if _, code := cli(t, api, "start", "root", "peer", "jfdi", "--", "true"); code == 0 {
+		t.Fatal("start root still runs")
 	}
-	newSession(t, api, "abc")
-	cli(t, api, "manage", "session", "abc")
-	if _, code := cli(t, api, "start", "root", "peer"+strings.TrimPrefix(second, "peer")+"x", "jfdi", "--", "true"); code == 0 {
-		t.Fatal("start root on an unknown peer")
-	}
-	abc, _ := Resolve(api, "abc", 1)
-	if _, code := cli(t, api, "start", "root", abc, "jfdi", "--", "true"); code == 0 {
-		t.Fatal("a work pane ran root")
-	}
-}
-
-// The release key sends the focused pane's oldest pending request to c3po.
-func TestReleaseKeyAndRequestMark(t *testing.T) {
-	api := privateServer(t)
-	newSession(t, api, "xyz")
-	cli(t, api, "manage", "session", "xyz")
-	r, _ := row(api, "xyz")
-	if _, code := cli(t, api, "mark", "request", "peer1", "jfdi 4 pending"); code != 0 || paneOptionValue(api, r[0].ID, requestOption) != "[jfdi 4 pending]" {
-		t.Fatal("mark request")
-	}
-	fakeReply(t, api, "harness-root-pending---peer", `[{"id":4,"kind":"jfdi","peer":"peer1","want":"rotate the key"}]`)
-	fakeReply(t, api, "harness-root-release-4", "released jfdi request 4: jfdi run 1 at root 1\n")
-	out, code := cli(t, api, "release", "request", "--pane", r[0].ID)
-	if code != 0 || !strings.Contains(out, "released jfdi request 4") || !strings.Contains(fakeCalls(t, api), "harness root release 4") {
-		t.Fatalf("release key: %d %s\n%s", code, out, fakeCalls(t, api))
-	}
-	cli(t, api, "decline", "request", "--pane", r[0].ID)
-	if !strings.Contains(fakeCalls(t, api), "harness root decline 4") {
-		t.Fatal("decline key")
-	}
-	cli(t, api, "mark", "request", "peer1")
-	if paneOptionValue(api, r[0].ID, requestOption) != "" {
-		t.Fatal("an empty mark did not clear")
-	}
-	fakeReply(t, api, "harness-root-pending---json", `[{"id":4,"kind":"jfdi","peer":"peer1","want":"rotate the key\n\nctx"}]`)
-	if out, _ := cli(t, api, "list", "requests"); out != "4\tjfdi\txyz 1\trotate the key\n" {
-		t.Fatalf("list requests %q", out)
+	if _, code := cli(t, api, "release"); code == 0 {
+		t.Fatal("release still runs")
 	}
 	mustTmux(t, api, "source-file", filepath.Join("..", "..", "tmux", "tmux.conf.d", "60-session-controls.conf"))
-	if got := mustTmux(t, api, "list-keys", "-T", "prefix", "g"); !strings.Contains(got, "\" release ") {
+	if got := mustTmux(t, api, "list-keys", "-T", "prefix", "g"); strings.Contains(got, "release") {
 		t.Fatalf("release key binding %q", got)
-	}
-	fakeReply(t, api, "harness-root-pending---json", `[{"id":4,"kind":"jfdi","peer":"peer1","want":"one"},{"id":5,"kind":"jfdi","peer":"peer1","want":"two"},{"id":6,"kind":"intervention","peer":"peer1","want":"keep"}]`)
-	fakeReply(t, api, "harness-root-release-4", "released jfdi request 4\n")
-	fakeReply(t, api, "harness-root-release-5", "released jfdi request 5\n")
-	out, code = cli(t, api, "release")
-	calls := fakeCalls(t, api)
-	if code != 0 || !strings.Contains(out, "released jfdi request 4") || !strings.Contains(out, "released jfdi request 5") || !strings.Contains(calls, "harness root release 4") || !strings.Contains(calls, "harness root release 5") || strings.Contains(calls, "harness root release 6") {
-		t.Fatalf("release all jfdi: %d %s\n%s", code, out, calls)
 	}
 	for _, key := range []string{"K", "R"} {
 		if got := mustTmux(t, api, "list-keys", "-T", "prefix", key); !strings.Contains(got, "root") {
 			t.Fatalf("%s does not guard root: %q", key, got)
 		}
-	}
-}
-
-// The approval view lists interventions with their refusal, decides by id,
-// and lists unexplained jfdi runs, all through c3po.
-func TestApprovalView(t *testing.T) {
-	api := privateServer(t)
-	newSession(t, api, "xyz")
-	cli(t, api, "manage", "session", "xyz")
-	fakeReply(t, api, "harness-root-pending---json", `[{"id":5,"kind":"intervention","peer":"peer1","want":"push tags","refused_action":"push","guard":"git"}]`)
-	if out, _ := cli(t, api, "list", "requests"); out != "5\tintervention\txyz 1\tpush tags\trefused push by git\n" {
-		t.Fatalf("list requests %q", out)
-	}
-	fakeReply(t, api, "harness-root-release-5", "released intervention request 5\n")
-	if out, code := cli(t, api, "release", "request", "5"); code != 0 || out != "released intervention request 5\n" {
-		t.Fatalf("release by id %q", out)
-	}
-	cli(t, api, "decline", "request", "6")
-	if !strings.Contains(fakeCalls(t, api), "harness root decline 6") {
-		t.Fatal("decline by id")
-	}
-	fakeReply(t, api, "harness-root-unexplained---json", `[{"id":2,"agent":"claude","request_id":3,"want":"rotate the key\nctx","ended_at":9}]`)
-	if out, _ := cli(t, api, "list", "unexplained"); out != "2\tclaude\tended\trotate the key\n" {
-		t.Fatalf("list unexplained %q", out)
 	}
 }

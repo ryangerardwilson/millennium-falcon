@@ -118,7 +118,7 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 - **THEN** p1's line SHALL end with `stale: restart`
 
 ### Requirement: The root session is permanent once made
-`tesseract ensure root` SHALL make a session named `root`, managed with kind `root`, whose panes are root peers. Once made, tesseract SHALL refuse to kill or rename it, SHALL refuse any other session the name `root`, and SHALL remake it on restore, on attach, and when any session closes. Root panes SHALL look different from work panes, and a pane running a jfdi run SHALL look different from one running an interventionist run.
+`tesseract ensure root` SHALL make a session named `root`, managed with kind `root`, whose panes are root peers. Once made, tesseract SHALL refuse to kill or rename it, SHALL refuse any other session the name `root`, and SHALL remake it on restore, on attach, and when any session closes. Root panes SHALL keep red pane borders. Tesseract SHALL NOT set a root window or pane background. `ensure root` and `enforce root` SHALL clear a leftover root `window-style` and a leftover pane `window-style`.
 
 #### Scenario: Root comes back
 - **GIVEN** the root session was made
@@ -129,29 +129,10 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 - **WHEN** something renames `root` and `tesseract enforce root` runs
 - **THEN** the session SHALL be named `root` again
 
-### Requirement: Root panes are handed to c3po
-`tesseract free root pane` SHALL print the peer id of a root pane that runs only a shell and holds no run, adding a pane when none does. `tesseract start root <peer-id> jfdi|interventionist -- <command>` SHALL run the command in that root pane with the mode's look and SHALL refuse a peer outside the root session. `tesseract end root <peer-id>` SHALL give the pane back its free look.
-
-#### Scenario: A busy pane is not handed out
-- **GIVEN** the only root pane runs a jfdi run
-- **WHEN** c3po asks for a free root pane
-- **THEN** tesseract SHALL add a root pane and print its peer id
-
-### Requirement: One key releases a pending request
-A pane with a pending root request SHALL be marked through `tesseract mark request <peer-id> <line>`. Prefix `g` SHALL run `tesseract release request --pane <focused pane>`, which SHALL release that pane's oldest pending request through `c3po harness root release`; prefix `G` SHALL decline it through `c3po harness root decline`. Tesseract SHALL keep none of the request state. `tesseract list requests` SHALL list pending requests with each requester's live address.
-
-#### Scenario: The key releases
-- **GIVEN** `xyz 1` has pending request 4
-- **WHEN** the operator presses prefix `g` on `xyz 1`
-- **THEN** tesseract SHALL run `c3po harness root release 4`
-
-### Requirement: The approval view lists and decides root requests
-`tesseract list requests` SHALL show each pending request's id, kind, requester's live address, and want, and for an intervention the refused action and guard. `tesseract release request <id>` and `tesseract decline request <id>` SHALL call `c3po harness root release` or `decline` with that id. `tesseract list unexplained` SHALL list the jfdi runs `c3po harness root unexplained` reports. Tesseract SHALL keep none of that state.
-
-#### Scenario: An intervention in the view
-- **GIVEN** c3po reports intervention 5 from peer p1 at `xyz 1`, refused push by `git`
-- **WHEN** the operator runs `tesseract list requests`
-- **THEN** the line SHALL name `xyz 1` and `refused push by git`
+#### Scenario: A leftover root fill is cleared
+- **GIVEN** the root window has `window-style` `bg=#1c1026`
+- **WHEN** `tesseract enforce root` runs
+- **THEN** the root window SHALL have no `window-style`
 
 ### Requirement: An ask is typed into an idle agent's conversation
 `tesseract ask peer <peer-id> <line>` SHALL type the line into that peer's pane as its agent's next prompt and submit it, and SHALL show it on the border. It SHALL type only when a claude, codex, or grok process runs in the pane, and SHALL refuse a pane without one. While the agent is mid-turn, or the pane is in copy or another mode, the line SHALL wait after any ask already waiting and SHALL be typed when the pane settles, joined with the others into one line. Control characters SHALL become spaces. An empty line, or a peer that is not in a live managed session, SHALL be an error. Tesseract SHALL store no message.
