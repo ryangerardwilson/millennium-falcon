@@ -19,8 +19,6 @@ type View struct {
 	Command     string `json:"command"`
 	Session     string `json:"session"`
 	Agent       string `json:"agent"`
-	Unread      int    `json:"unread"`
-	Assignments int    `json:"assignments"`
 	// Stale is true when the peer's Session started with another harness
 	// than the installed k2so; the operator restarts it by hand.
 	Stale bool `json:"stale"`
@@ -28,17 +26,15 @@ type View struct {
 
 // status is one row of k2so harness peer status --json.
 type status struct {
-	Peer        string `json:"peer"`
-	Kind        string `json:"kind"`
-	Session     string `json:"session"`
-	Agent       string `json:"agent"`
-	Unread      int    `json:"unread"`
-	Assignments int    `json:"assignments"`
-	Stale       bool   `json:"stale"`
+	Peer    string `json:"peer"`
+	Kind    string `json:"kind"`
+	Session string `json:"session"`
+	Agent   string `json:"agent"`
+	Stale   bool   `json:"stale"`
 }
 
 // Peers is every peer of every live managed session, left to right, with
-// k2so's counts.
+// k2so's Session.
 func Peers(api *tmux.API) ([]View, error) {
 	rows, err := liveRows(api)
 	if err != nil {
@@ -64,7 +60,7 @@ func Peers(api *tmux.API) ([]View, error) {
 			kind = "unknown"
 		}
 		views = append(views, View{Address: fmt.Sprintf("%s %d", l.Session, l.Position), Peer: l.Pane.Peer, Kind: kind,
-			Pane: l.Pane.ID, Command: l.Pane.Command, Session: s.Session, Agent: s.Agent, Unread: s.Unread, Assignments: s.Assignments, Stale: s.Stale})
+			Pane: l.Pane.ID, Command: l.Pane.Command, Session: s.Session, Agent: s.Agent, Stale: s.Stale})
 	}
 	return views, nil
 }
@@ -83,8 +79,8 @@ func listPeers(api *tmux.API, asJSON bool, out io.Writer) error {
 	return nil
 }
 
-// viewFields is a view as columns: address, peer, what runs there, the
-// harness Session, the inbox, and running tasks.
+// viewFields is a view as columns: address, peer, what runs there, and the
+// harness Session.
 func viewFields(v View) []string {
 	runs := v.Agent
 	if runs == "" {
@@ -94,7 +90,7 @@ func viewFields(v View) []string {
 	if v.Session != "" {
 		session = "session " + v.Session
 	}
-	fields := []string{v.Address, v.Peer, v.Kind, runs, session, fmt.Sprintf("inbox %d", v.Unread), fmt.Sprintf("tasks %d", v.Assignments)}
+	fields := []string{v.Address, v.Peer, v.Kind, runs, session}
 	if v.Stale {
 		fields = append(fields, "stale: restart")
 	}

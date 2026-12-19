@@ -79,35 +79,27 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 - **THEN** `tesseract resolve peer abc 1` SHALL print p1 and `abc 2` SHALL print p2
 - **AND** no new peer SHALL be opened
 
-### Requirement: A notice is one line on an idle peer's border
-`tesseract notice peer <peer-id> <line>` SHALL show the line on the pane border of that peer once its agent is idle and SHALL NOT type anything into the pane. Control characters SHALL become spaces and the line SHALL be cut to 160 runes. While the agent is mid-turn the line SHALL wait and SHALL be shown when the agent settles. An empty line SHALL clear the notice. A peer that is not in a live managed session SHALL be an error.
-
-#### Scenario: A report notice
-- **GIVEN** peer p1 sits idle at `xyz 1`
-- **WHEN** k2so runs `tesseract notice peer p1 "report 4 from abc 3: k2so harness read 4"`
-- **THEN** `xyz 1`'s border SHALL show that line
-- **AND** the pane's text SHALL be unchanged
-
 ### Requirement: Tesseract places a peer and grants links by address
-`tesseract locate peer <peer-id>` SHALL print the peer's live address. `tesseract grant link <session> <position> <session> <position> report|task|ask` SHALL resolve both addresses to peer ids and SHALL call `k2so harness link grant` with the ids and the kind. `tesseract revoke link <id>` and `tesseract list links` SHALL call `k2so harness link`, the list showing each peer at its live address.
+`tesseract locate peer <peer-id>` SHALL print the peer's live address. `tesseract grant link`, `tesseract revoke link`, and `tesseract list links` SHALL be unknown commands.
 
 #### Scenario: Grant by address
 - **GIVEN** `abc 2` is p3 and `xyz 1` is p2
 - **WHEN** the operator runs `tesseract grant link abc 2 xyz 1 task`
-- **THEN** tesseract SHALL run `k2so harness link grant p3 p2 task`
+- **THEN** the command SHALL exit non-zero
 
 #### Scenario: Grant an ask link
 - **GIVEN** `abc 1` is p1 and `xyz 1` is p2
 - **WHEN** the operator runs `tesseract grant link abc 1 xyz 1 ask`
-- **THEN** tesseract SHALL run `k2so harness link grant p1 p2 ask`
+- **THEN** the command SHALL exit non-zero
 
 ### Requirement: The peer view shows each peer through c3po
-`tesseract list peers [--json]` SHALL print every peer of every live managed session in left-to-right order with its live address, peer id, kind, what runs in its pane, its harness Session, its unread message count, and its running task count. The kind, Session, and counts SHALL come from `k2so harness peer status --json`, and tesseract SHALL store none of them.
+`tesseract list peers [--json]` SHALL print every peer of every live managed session in left-to-right order with its live address, peer id, kind, what runs in its pane, and its harness Session. The kind and Session SHALL come from `k2so harness peer status --json`, and tesseract SHALL store none of them. The view SHALL NOT print an inbox count or a task count.
 
 #### Scenario: Counts beside addresses
-- **GIVEN** `abc 1` is peer p1 and k2so reports p1 with session s1, 2 unread, and 1 running assignment
+- **GIVEN** `abc 1` is peer p1 and k2so reports p1 with session s1
 - **WHEN** the operator runs `tesseract list peers`
-- **THEN** the first line SHALL show `abc 1`, p1, session s1, inbox 2, and tasks 1
+- **THEN** the first line SHALL show `abc 1`, p1, and session s1
+- **AND** the line SHALL NOT show an inbox count or a task count
 
 ### Requirement: The peer view marks stale Sessions
 `tesseract list peers` SHALL mark a peer whose harness Session k2so reports stale with `stale: restart`, and `--json` SHALL carry `stale`. Tesseract SHALL NOT restart the Session.
@@ -133,24 +125,6 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 - **GIVEN** the root window has `window-style` `bg=#1c1026`
 - **WHEN** `tesseract enforce root` runs
 - **THEN** the root window SHALL have no `window-style`
-
-### Requirement: An ask is typed into an idle agent's conversation
-`tesseract ask peer <peer-id> <line>` SHALL type the line into that peer's pane as its agent's next prompt and submit it, and SHALL show it on the border. It SHALL type only when a claude, codex, or grok process runs in the pane, and SHALL refuse a pane without one. While the agent is mid-turn, or the pane is in copy or another mode, the line SHALL wait after any ask already waiting and SHALL be typed when the pane settles, joined with the others into one line. Control characters SHALL become spaces. An empty line, or a peer that is not in a live managed session, SHALL be an error. Tesseract SHALL store no message.
-
-#### Scenario: An ask reaches the agent
-- **GIVEN** peer p1 at `xyz 1` runs an idle agent
-- **WHEN** k2so runs `tesseract ask peer p1 "ask 4 from abc 3: read it with k2so harness read 4 and answer with k2so harness reply 4"`
-- **THEN** the agent SHALL receive that line as its next prompt
-
-#### Scenario: A shell is never typed into
-- **GIVEN** peer p1's pane runs only a shell
-- **WHEN** k2so runs `tesseract ask peer p1 <line>`
-- **THEN** the command SHALL fail and the pane's text SHALL be unchanged
-
-#### Scenario: Asks wait for copy mode
-- **GIVEN** peer p1's pane is in copy mode
-- **WHEN** two asks arrive
-- **THEN** both SHALL wait, and SHALL be typed as one line when copy mode ends
 
 ### Requirement: An agent start manages its session, except root
 An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL run in a managed session; one started outside tmux runs in its own terminal or pipe and SHALL NOT make a tmux session. `tesseract resolve session <pane-id>` SHALL print the live pane's session name, its managed kind (`work`, `root`, or `-` when unmanaged), and the pid of the pane's first process, read from tmux when asked, and SHALL fail for a pane that does not exist. When the pane's session is not managed, the agent start SHALL make it managed with `tesseract manage session <name>`, under that command's rules. A name it refuses SHALL stay unmanaged and unrenamed. The root session is already managed, and an agent start SHALL NOT make another one. `tesseract stamp pane <pane-id>` SHALL print the pane's peer id. When the pane has none, it SHALL first stamp the unstamped panes of the row of its managed session, with root peers in the root session. It SHALL NOT kill or move a pane, and it SHALL refuse a pane of an unmanaged session.

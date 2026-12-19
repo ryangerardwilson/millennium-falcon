@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ryangerardwilson/tesseract/internal/snapshot"
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
@@ -297,99 +296,51 @@ func TestPeerIDSurvivesSnapshotAndRestore(t *testing.T) {
 	}
 }
 
-func paneOption(t *testing.T, api *tmux.API, paneID, name string) string {
-	t.Helper()
-	out, _ := api.Command("show-options", "-p", "-qv", "-t", paneID, name)
-	return strings.TrimSpace(out)
-}
-
-// A notice is one line kept on an idle pane, never typed into it, and no
-// border bar shows it.
-func TestNoticeIsOneLineOnThePane(t *testing.T) {
+// locate peer prints a peer's live address.
+func TestLocatePeerPrintsTheLiveAddress(t *testing.T) {
 	api := privateServer(t)
 	newSession(t, api, "xyz")
 	cli(t, api, "manage", "session", "xyz")
-	r, _ := row(api, "xyz")
-	before := mustTmux(t, api, "capture-pane", "-p", "-t", r[0].ID)
-	if out, code := cli(t, api, "notice", "peer", "peer1", "report 4 from abc 3:\nk2so harness read 4\x1b[31m"); code != 0 {
-		t.Fatal(out)
-	}
-	if got := paneOption(t, api, r[0].ID, noticeOption); got != "report 4 from abc 3: k2so harness read 4 [31m" {
-		t.Fatalf("notice %q", got)
-	}
-	if after := mustTmux(t, api, "capture-pane", "-p", "-t", r[0].ID); after != before {
-		t.Fatalf("the notice reached the pane's text: %q", after)
-	}
-	for _, option := range []string{"pane-border-status", "pane-border-format"} {
-		if out, _ := api.Command("show-options", "-w", "-qv", "-t", "=xyz:", option); strings.TrimSpace(out) != "" {
-			t.Fatalf("a managed window set %s to %q", option, out)
-		}
-	}
-	cli(t, api, "notice", "peer", "peer1", strings.Repeat("y", 400))
-	if got := paneOption(t, api, r[0].ID, noticeOption); len([]rune(got)) != noticeWidth {
-		t.Fatalf("a long notice kept %d runes", len([]rune(got)))
-	}
-	cli(t, api, "notice", "peer", "peer1")
-	if got := paneOption(t, api, r[0].ID, noticeOption); got != "" {
-		t.Fatalf("an empty notice did not clear: %q", got)
-	}
-	mustTmux(t, api, "set-option", "-p", "-t", r[0].ID, pendingOption, "task 9 from abc 3")
-	if err := deliverPending(api, "peer1", time.Millisecond, time.Now().Add(time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	if got := paneOption(t, api, r[0].ID, noticeOption); got != "task 9 from abc 3" || paneOption(t, api, r[0].ID, pendingOption) != "" {
-		t.Fatalf("pending notice not shown: %q", got)
-	}
-	if _, code := cli(t, api, "notice", "peer", "nobody", "x"); code == 0 {
-		t.Fatal("a notice to an unplaced peer")
-	}
 	if out, _ := cli(t, api, "locate", "peer", "peer1"); strings.TrimSpace(out) != "xyz 1" {
 		t.Fatalf("locate %q", out)
 	}
 }
 
-// The operator grants a link by address; tesseract resolves both ends and
-// hands k2so the peer ids.
-func TestGrantLinkByAddress(t *testing.T) {
+// Notice, ask, and link commands are unknown.
+func TestMessagingCommandsAreUnknown(t *testing.T) {
 	api := privateServer(t)
-	for _, name := range []string{"abc", "xyz"} {
-		newSession(t, api, name)
-		cli(t, api, "manage", "session", name)
-	}
-	cli(t, api, "add", "pane", "abc")
-	fakeReply(t, api, "harness-link-grant-peer3", "7\n")
-	out, code := cli(t, api, "grant", "link", "abc", "2", "xyz", "1", "task")
-	if code != 0 || strings.TrimSpace(out) != "7" {
-		t.Fatalf("grant: %d %q", code, out)
-	}
-	if !strings.Contains(fakeCalls(t, api), "harness link grant peer3 peer2 task") {
-		t.Fatalf("calls: %s", fakeCalls(t, api))
-	}
-	if _, code := cli(t, api, "grant", "link", "abc", "9", "xyz", "1", "task"); code == 0 {
-		t.Fatal("a link from an empty position")
-	}
-	fakeReply(t, api, "harness-link-list", "7\tpeer3\tpeer2\ttask\tstanding\n")
-	if out, _ := cli(t, api, "list", "links"); out != "7\tabc 2\txyz 1\ttask\tstanding\n" {
-		t.Fatalf("list links %q", out)
+	for _, args := range [][]string{
+		{"notice", "peer", "peer1", "x"},
+		{"ask", "peer", "peer1", "x"},
+		{"grant", "link", "abc", "2", "xyz", "1", "task"},
+		{"revoke", "link", "7"},
+		{"list", "links"},
+	} {
+		if _, code := cli(t, api, args...); code == 0 {
+			t.Fatalf("%v succeeded", args)
+		}
 	}
 }
 
-// The peer view puts k2so's counts beside each live address.
-func TestListPeersShowsAddressesAndCounts(t *testing.T) {
+// The peer view puts k2so's Session beside each live address.
+func TestListPeersShowsAddressesAndSessions(t *testing.T) {
 	api := privateServer(t)
 	newSession(t, api, "abc")
 	cli(t, api, "manage", "session", "abc")
 	cli(t, api, "add", "pane", "abc")
-	fakeReply(t, api, "harness-peer-status---json", `[{"peer":"peer1","kind":"harnessed","session":"s1","agent":"claude","unread":2,"assignments":1,"stale":true},`+
-		`{"peer":"peer2","kind":"harnessed","session":"","agent":"","unread":0,"assignments":0}]`)
+	fakeReply(t, api, "harness-peer-status---json", `[{"peer":"peer1","kind":"harnessed","session":"s1","agent":"claude","stale":true},`+
+		`{"peer":"peer2","kind":"harnessed","session":"","agent":""}]`)
 	out, code := cli(t, api, "list", "peers")
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if code != 0 || len(lines) != 2 || lines[0] != "abc 1\tpeer1\tharnessed\tclaude\tsession s1\tinbox 2\ttasks 1\tstale: restart" ||
-		!strings.HasPrefix(lines[1], "abc 2\tpeer2\tharnessed\t") || !strings.HasSuffix(lines[1], "\tno session\tinbox 0\ttasks 0") {
+	if code != 0 || len(lines) != 2 || lines[0] != "abc 1\tpeer1\tharnessed\tclaude\tsession s1\tstale: restart" ||
+		!strings.HasPrefix(lines[1], "abc 2\tpeer2\tharnessed\t") || !strings.HasSuffix(lines[1], "\tno session") {
 		t.Fatalf("list peers %d:\n%s", code, out)
 	}
+	if strings.Contains(out, "inbox") || strings.Contains(out, "tasks") {
+		t.Fatalf("list peers still prints inbox or task counts:\n%s", out)
+	}
 	out, _ = cli(t, api, "list", "peers", "--json")
-	if !strings.Contains(out, `"address":"abc 1"`) || !strings.Contains(out, `"unread":2`) {
+	if !strings.Contains(out, `"address":"abc 1"`) || strings.Contains(out, `"unread"`) {
 		t.Fatalf("json %s", out)
 	}
 }

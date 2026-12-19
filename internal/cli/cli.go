@@ -194,26 +194,13 @@ features:
   # fork <session> <position>
   tesseract fork genie 1
 
-  print where a peer sits now, or set its one-line notice once its agent is idle;
-  k2so uses these for report and task notices
-  # locate peer <peer-id> | notice peer <peer-id> <line>
+  print where a peer sits now
+  # locate peer <peer-id>
   tesseract locate peer 3f2a9c0d1e4b5a6c
-  tesseract notice peer 3f2a9c0d1e4b5a6c "report 4 from abc 3: k2so harness read 4"
-
-  type one line into a peer's own conversation and submit it once its agent is idle, only when
-  an agent runs in the pane; k2so uses it for an ask, and the line never holds the body
-  # ask peer <peer-id> <line>
-  tesseract ask peer 3f2a9c0d1e4b5a6c "ask 4 from abc 3: read it with k2so harness read 4 and answer with k2so harness reply 4"
-
-  let one peer send another reports, tasks, or asks through k2so, by address; revoke or list them
-  # grant link <session> <position> <session> <position> report|task|ask | revoke link <id> | list links
-  tesseract grant link abc 3 xyz 1 task
-  tesseract revoke link 7
-  tesseract list links
 
   print every peer of the managed sessions left to right: its address, what runs there, its
-  harness Session, unread messages, and running tasks, as k2so counts them, and "stale: restart"
-  when that Session started with an older harness than the installed k2so
+  harness Session, and "stale: restart" when that Session started with an older harness than
+  the installed k2so
   # list peers [--json]
   tesseract list peers
 

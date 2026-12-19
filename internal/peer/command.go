@@ -4,14 +4,12 @@ import (
 	"fmt"
 	"io"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
 
 // Usage is the valid shapes of the peer commands.
-const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract notice peer <peer-id> <line> | tesseract ask peer <peer-id> <line> | tesseract grant link <session> <position> <session> <position> report|task|ask | tesseract revoke link <id> | tesseract list links | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root | tesseract restart sessions"
+const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root | tesseract restart sessions"
 
 // IsCommand reports whether argv is a peer command.
 func IsCommand(argv []string) bool {
@@ -20,7 +18,7 @@ func IsCommand(argv []string) bool {
 	}
 	switch argv[0] + " " + argv[1] {
 	case "manage session", "start session", "resolve session", "stamp pane", "add pane", "enforce row", "list managed", "resolve peer", "resolve pane", "locate peer",
-		"notice peer", "__deliver notice", "ask peer", "__deliver ask", "grant link", "revoke link", "list links", "list peers",
+		"list peers",
 		"ensure root", "enforce root", "restart sessions":
 		return true
 	}
@@ -97,39 +95,12 @@ func run(argv []string, api *tmux.API, out io.Writer) error {
 			fmt.Fprintf(out, "%s %d\n", l.Session, l.Position)
 		}
 		return err
-	case words == "notice peer" && len(args) >= 1:
-		return Notice(api, args[0], strings.Join(args[1:], " "))
-	case words == "__deliver notice" && len(args) == 1:
-		return deliverPending(api, args[0], 2*time.Second, time.Now().Add(time.Hour))
-	case words == "ask peer" && len(args) >= 2:
-		return Ask(api, args[0], strings.Join(args[1:], " "))
-	case words == "__deliver ask" && len(args) == 1:
-		return deliverAsk(api, args[0], 2*time.Second, time.Now().Add(time.Hour))
-	case words == "grant link" && len(args) == 5 && (args[4] == "report" || args[4] == "task" || args[4] == "ask"):
-		ids := make([]string, 2)
-		for i := range ids {
-			position, err := strconv.Atoi(args[2*i+1])
-			if err != nil {
-				return fmt.Errorf("position %q is not a number", args[2*i+1])
-			}
-			if ids[i], err = Resolve(api, args[2*i], position); err != nil {
-				return err
-			}
-		}
-		got, err := k2so(api, "harness", "link", "grant", ids[0], ids[1], args[4])
-		fmt.Fprint(out, got)
-		return err
-	case words == "revoke link" && len(args) == 1:
-		_, err := k2so(api, "harness", "link", "revoke", args[0])
-		return err
 	case words == "list peers" && (len(args) == 0 || len(args) == 1 && args[0] == "--json"):
 		return listPeers(api, len(args) == 1, out)
 	case words == "ensure root" && len(args) == 0:
 		return EnsureRoot(api)
 	case words == "enforce root" && len(args) == 0:
 		return enforceRoot(api)
-	case words == "list links" && len(args) == 0:
-		return listLinks(api, out)
 	case words == "list managed" && len(args) == 0:
 		all, err := list()
 		for _, m := range all {
@@ -172,28 +143,4 @@ func or(v, fallback string) string {
 		return v
 	}
 	return fallback
-}
-
-// listLinks prints k2so's links with each peer at its live address.
-func listLinks(api *tmux.API, out io.Writer) error {
-	got, err := k2so(api, "harness", "link", "list")
-	if err != nil {
-		return err
-	}
-	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
-		f := strings.Split(line, "\t")
-		if len(f) != 5 {
-			continue
-		}
-		fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\n", f[0], addressOf(api, f[1]), addressOf(api, f[2]), f[3], f[4])
-	}
-	return nil
-}
-
-// addressOf is the peer's live address, or its id when it is not placed.
-func addressOf(api *tmux.API, peerID string) string {
-	if l, err := locate(api, peerID); err == nil {
-		return fmt.Sprintf("%s %d", l.Session, l.Position)
-	}
-	return peerID
 }
