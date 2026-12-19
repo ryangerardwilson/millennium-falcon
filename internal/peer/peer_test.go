@@ -32,23 +32,23 @@ func privateServer(t *testing.T) *tmux.API {
 		t.Fatalf("start private tmux: %v: %s", err, out)
 	}
 	t.Cleanup(func() { _ = exec.Command("tmux", "-S", sock, "kill-server").Run() })
-	fake := filepath.Join(home, "fake-c3po")
+	fake := filepath.Join(home, "fake-k2so")
 	if err := os.MkdirAll(fake, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(fake, "c3po"), []byte(fakeC3po), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(fake, "k2so"), []byte(fakeK2so), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return tmux.NewAPI(map[string]string{"HOME": home, "PATH": os.Getenv("PATH"), "SHELL": "/bin/sh",
-		"TMUX": sock + ",0,0", "TESSERACT_BIN": "/bin/true", "C3PO_BIN": filepath.Join(fake, "c3po"), "FAKE_C3PO": fake})
+		"TMUX": sock + ",0,0", "TESSERACT_BIN": "/bin/true", "K2SO_BIN": filepath.Join(fake, "k2so"), "FAKE_K2SO": fake})
 }
 
-// fakeC3po stands in for c3po: it logs each call, hands out peer ids
+// fakeK2so stands in for k2so: it logs each call, hands out peer ids
 // peer1, peer2, ... for harness peer open, and otherwise prints the file
 // reply.<first-four-words joined by -> when the test wrote one, or fails
 // with fail.<...>.
-const fakeC3po = `#!/bin/sh
-dir="$FAKE_C3PO"
+const fakeK2so = `#!/bin/sh
+dir="$FAKE_K2SO"
 printf '%s\n' "$*" >> "$dir/calls"
 if [ "$1 $2 $3" = "harness peer open" ]; then
   n=$(( $(cat "$dir/n" 2>/dev/null || echo 0) + 1 ))
@@ -62,18 +62,18 @@ if [ -f "$dir/reply.$key" ]; then cat "$dir/reply.$key"; fi
 exit 0
 `
 
-// fakeCalls is every c3po call so far, one per line.
+// fakeCalls is every k2so call so far, one per line.
 func fakeCalls(t *testing.T, api *tmux.API) string {
 	t.Helper()
-	b, _ := os.ReadFile(filepath.Join(api.Env["FAKE_C3PO"], "calls"))
+	b, _ := os.ReadFile(filepath.Join(api.Env["FAKE_K2SO"], "calls"))
 	return string(b)
 }
 
-// fakeReply makes the fake c3po print body for the command whose first
+// fakeReply makes the fake k2so print body for the command whose first
 // words are key, joined by -.
 func fakeReply(t *testing.T, api *tmux.API, key, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(api.Env["FAKE_C3PO"], "reply."+key), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(api.Env["FAKE_K2SO"], "reply."+key), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -265,7 +265,7 @@ func TestAddressResolvesToTheStampedPeer(t *testing.T) {
 		t.Fatal("an unmanaged session resolved")
 	}
 	if !strings.Contains(fakeCalls(t, api), "harness peer open") {
-		t.Fatalf("no peer was opened through c3po: %s", fakeCalls(t, api))
+		t.Fatalf("no peer was opened through k2so: %s", fakeCalls(t, api))
 	}
 }
 
@@ -311,10 +311,10 @@ func TestNoticeIsOneLineOnThePane(t *testing.T) {
 	cli(t, api, "manage", "session", "xyz")
 	r, _ := row(api, "xyz")
 	before := mustTmux(t, api, "capture-pane", "-p", "-t", r[0].ID)
-	if out, code := cli(t, api, "notice", "peer", "peer1", "report 4 from abc 3:\nc3po harness read 4\x1b[31m"); code != 0 {
+	if out, code := cli(t, api, "notice", "peer", "peer1", "report 4 from abc 3:\nk2so harness read 4\x1b[31m"); code != 0 {
 		t.Fatal(out)
 	}
-	if got := paneOption(t, api, r[0].ID, noticeOption); got != "report 4 from abc 3: c3po harness read 4 [31m" {
+	if got := paneOption(t, api, r[0].ID, noticeOption); got != "report 4 from abc 3: k2so harness read 4 [31m" {
 		t.Fatalf("notice %q", got)
 	}
 	if after := mustTmux(t, api, "capture-pane", "-p", "-t", r[0].ID); after != before {
@@ -349,7 +349,7 @@ func TestNoticeIsOneLineOnThePane(t *testing.T) {
 }
 
 // The operator grants a link by address; tesseract resolves both ends and
-// hands c3po the peer ids.
+// hands k2so the peer ids.
 func TestGrantLinkByAddress(t *testing.T) {
 	api := privateServer(t)
 	for _, name := range []string{"abc", "xyz"} {
@@ -374,7 +374,7 @@ func TestGrantLinkByAddress(t *testing.T) {
 	}
 }
 
-// The peer view puts c3po's counts beside each live address.
+// The peer view puts k2so's counts beside each live address.
 func TestListPeersShowsAddressesAndCounts(t *testing.T) {
 	api := privateServer(t)
 	newSession(t, api, "abc")

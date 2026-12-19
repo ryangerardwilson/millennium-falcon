@@ -10,15 +10,15 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
 
-// c3po runs one c3po command with the API's environment and returns its
-// stdout. Tesseract never reads c3po's sqlite: every peer, link, message,
-// and root request question goes through this CLI. C3PO_BIN in the API's
+// k2so runs one k2so command with the API's environment and returns its
+// stdout. Tesseract never reads the harness sqlite: every peer, link, and
+// message question goes through this CLI. K2SO_BIN in the API's
 // environment overrides the binary.
-func c3po(api *tmux.API, args ...string) (string, error) {
-	bin := api.Env["C3PO_BIN"]
+func k2so(api *tmux.API, args ...string) (string, error) {
+	bin := api.Env["K2SO_BIN"]
 	if bin == "" {
-		bin = "c3po"
-		if path, err := lookPath(api, "c3po"); err == nil {
+		bin = "k2so"
+		if path, err := lookPath(api, "k2so"); err == nil {
 			bin = path
 		}
 	}
@@ -31,7 +31,7 @@ func c3po(api *tmux.API, args ...string) (string, error) {
 		if msg == "" {
 			msg = err.Error()
 		}
-		return stdout.String(), fmt.Errorf("c3po %s: %s", strings.Join(args, " "), msg)
+		return stdout.String(), fmt.Errorf("k2so %s: %s", strings.Join(args, " "), msg)
 	}
 	return stdout.String(), nil
 }

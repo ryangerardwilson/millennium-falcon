@@ -33,7 +33,7 @@ func TestAskIsTypedIntoTheAgentsConversation(t *testing.T) {
 	r, _ := row(api, "xyz")
 	pane := r[0].ID
 	before := mustTmux(t, api, "capture-pane", "-p", "-t", pane)
-	if out, code := cli(t, api, "ask", "peer", "peer1", "ask 4 from abc 3: answer with c3po harness reply 4"); code == 0 || !strings.Contains(out, "runs no agent") {
+	if out, code := cli(t, api, "ask", "peer", "peer1", "ask 4 from abc 3: answer with k2so harness reply 4"); code == 0 || !strings.Contains(out, "runs no agent") {
 		t.Fatalf("an ask into a shell: %d %s", code, out)
 	}
 	if after := mustTmux(t, api, "capture-pane", "-p", "-t", pane); after != before {
@@ -51,11 +51,11 @@ func TestAskIsTypedIntoTheAgentsConversation(t *testing.T) {
 			t.Fatal("the stand-in agent never started")
 		}
 	}
-	if out, code := cli(t, api, "ask", "peer", "peer1", "ask 4 from abc 3:\nanswer with c3po harness reply 4\x1b[31m"); code != 0 {
+	if out, code := cli(t, api, "ask", "peer", "peer1", "ask 4 from abc 3:\nanswer with k2so harness reply 4\x1b[31m"); code != 0 {
 		t.Fatal(out)
 	}
-	waitPane(t, api, pane, "got:ask 4 from abc 3: answer with c3po harness reply 4 [31m")
-	if got := paneOption(t, api, pane, noticeOption); got != "ask 4 from abc 3: answer with c3po harness reply 4 [31m" {
+	waitPane(t, api, pane, "got:ask 4 from abc 3: answer with k2so harness reply 4 [31m")
+	if got := paneOption(t, api, pane, noticeOption); got != "ask 4 from abc 3: answer with k2so harness reply 4 [31m" {
 		t.Fatalf("border %q", got)
 	}
 	if _, code := cli(t, api, "ask", "peer", "peer1"); code == 0 {

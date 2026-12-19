@@ -10,7 +10,7 @@ import (
 )
 
 // View is one peer as tesseract list peers shows it: where it sits now from
-// tmux, and what c3po says about it. tesseract keeps none of c3po's state.
+// tmux, and what k2so says about it. tesseract keeps none of k2so's state.
 type View struct {
 	Address     string `json:"address"`
 	Peer        string `json:"peer"`
@@ -22,11 +22,11 @@ type View struct {
 	Unread      int    `json:"unread"`
 	Assignments int    `json:"assignments"`
 	// Stale is true when the peer's Session started with another harness
-	// than the installed c3po; the operator restarts it by hand.
+	// than the installed k2so; the operator restarts it by hand.
 	Stale bool `json:"stale"`
 }
 
-// status is one row of c3po harness peer status --json.
+// status is one row of k2so harness peer status --json.
 type status struct {
 	Peer        string `json:"peer"`
 	Kind        string `json:"kind"`
@@ -38,19 +38,19 @@ type status struct {
 }
 
 // Peers is every peer of every live managed session, left to right, with
-// c3po's counts.
+// k2so's counts.
 func Peers(api *tmux.API) ([]View, error) {
 	rows, err := liveRows(api)
 	if err != nil {
 		return nil, err
 	}
-	out, err := c3po(api, "harness", "peer", "status", "--json")
+	out, err := k2so(api, "harness", "peer", "status", "--json")
 	if err != nil {
 		return nil, err
 	}
 	var statuses []status
 	if err := json.Unmarshal([]byte(out), &statuses); err != nil {
-		return nil, fmt.Errorf("c3po harness peer status: %w", err)
+		return nil, fmt.Errorf("k2so harness peer status: %w", err)
 	}
 	byPeer := map[string]status{}
 	for _, s := range statuses {

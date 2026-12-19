@@ -54,12 +54,12 @@ A managed session SHALL have one window whose panes sit side by side. `tesseract
 - **THEN** the command SHALL exit non-zero
 
 ### Requirement: Each pane of a managed session is a stamped peer
-Every pane of a managed session SHALL carry a peer id from `c3po harness peer open`, with `--root` in the root session, as the tmux pane option `@peer_id`. A pane SHALL be stamped when `manage session`, `add pane`, or `enforce row` finds it without one. A pane running only a shell SHALL still be stamped and SHALL count for position.
+Every pane of a managed session SHALL carry a peer id from `k2so harness peer open`, with `--root` in the root session, as the tmux pane option `@peer_id`. A pane SHALL be stamped when `manage session`, `add pane`, or `enforce row` finds it without one. A pane running only a shell SHALL still be stamped and SHALL count for position.
 
 #### Scenario: A new pane is stamped
 - **GIVEN** `abc` is managed
 - **WHEN** the operator runs `tesseract add pane abc`
-- **THEN** the new pane SHALL carry a peer id that c3po printed
+- **THEN** the new pane SHALL carry a peer id that k2so printed
 
 ### Requirement: An address resolves to a peer id at send time
 `tesseract resolve peer <session> <position>` SHALL print the peer id of the pane at that position, 1 being the leftmost, read from tmux's live left-to-right order. It SHALL fail when the session is not a live managed session or has no pane at that position. `tesseract resolve pane <pane-id>` SHALL print the pane's peer id and SHALL fail outside a managed session. Position SHALL NOT be stored.
@@ -84,36 +84,36 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 
 #### Scenario: A report notice
 - **GIVEN** peer p1 sits idle at `xyz 1`
-- **WHEN** c3po runs `tesseract notice peer p1 "report 4 from abc 3: c3po harness read 4"`
+- **WHEN** k2so runs `tesseract notice peer p1 "report 4 from abc 3: k2so harness read 4"`
 - **THEN** `xyz 1`'s border SHALL show that line
 - **AND** the pane's text SHALL be unchanged
 
 ### Requirement: Tesseract places a peer and grants links by address
-`tesseract locate peer <peer-id>` SHALL print the peer's live address. `tesseract grant link <session> <position> <session> <position> report|task|ask` SHALL resolve both addresses to peer ids and SHALL call `c3po harness link grant` with the ids and the kind. `tesseract revoke link <id>` and `tesseract list links` SHALL call `c3po harness link`, the list showing each peer at its live address.
+`tesseract locate peer <peer-id>` SHALL print the peer's live address. `tesseract grant link <session> <position> <session> <position> report|task|ask` SHALL resolve both addresses to peer ids and SHALL call `k2so harness link grant` with the ids and the kind. `tesseract revoke link <id>` and `tesseract list links` SHALL call `k2so harness link`, the list showing each peer at its live address.
 
 #### Scenario: Grant by address
 - **GIVEN** `abc 2` is p3 and `xyz 1` is p2
 - **WHEN** the operator runs `tesseract grant link abc 2 xyz 1 task`
-- **THEN** tesseract SHALL run `c3po harness link grant p3 p2 task`
+- **THEN** tesseract SHALL run `k2so harness link grant p3 p2 task`
 
 #### Scenario: Grant an ask link
 - **GIVEN** `abc 1` is p1 and `xyz 1` is p2
 - **WHEN** the operator runs `tesseract grant link abc 1 xyz 1 ask`
-- **THEN** tesseract SHALL run `c3po harness link grant p1 p2 ask`
+- **THEN** tesseract SHALL run `k2so harness link grant p1 p2 ask`
 
 ### Requirement: The peer view shows each peer through c3po
-`tesseract list peers [--json]` SHALL print every peer of every live managed session in left-to-right order with its live address, peer id, kind, what runs in its pane, its harness Session, its unread message count, and its running task count. The kind, Session, and counts SHALL come from `c3po harness peer status --json`, and tesseract SHALL store none of them.
+`tesseract list peers [--json]` SHALL print every peer of every live managed session in left-to-right order with its live address, peer id, kind, what runs in its pane, its harness Session, its unread message count, and its running task count. The kind, Session, and counts SHALL come from `k2so harness peer status --json`, and tesseract SHALL store none of them.
 
 #### Scenario: Counts beside addresses
-- **GIVEN** `abc 1` is peer p1 and c3po reports p1 with session s1, 2 unread, and 1 running assignment
+- **GIVEN** `abc 1` is peer p1 and k2so reports p1 with session s1, 2 unread, and 1 running assignment
 - **WHEN** the operator runs `tesseract list peers`
 - **THEN** the first line SHALL show `abc 1`, p1, session s1, inbox 2, and tasks 1
 
 ### Requirement: The peer view marks stale Sessions
-`tesseract list peers` SHALL mark a peer whose harness Session c3po reports stale with `stale: restart`, and `--json` SHALL carry `stale`. Tesseract SHALL NOT restart the Session.
+`tesseract list peers` SHALL mark a peer whose harness Session k2so reports stale with `stale: restart`, and `--json` SHALL carry `stale`. Tesseract SHALL NOT restart the Session.
 
 #### Scenario: A peer on an older harness
-- **GIVEN** c3po reports peer p1's Session stale
+- **GIVEN** k2so reports peer p1's Session stale
 - **WHEN** the operator runs `tesseract list peers`
 - **THEN** p1's line SHALL end with `stale: restart`
 
@@ -139,12 +139,12 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 
 #### Scenario: An ask reaches the agent
 - **GIVEN** peer p1 at `xyz 1` runs an idle agent
-- **WHEN** c3po runs `tesseract ask peer p1 "ask 4 from abc 3: read it with c3po harness read 4 and answer with c3po harness reply 4"`
+- **WHEN** k2so runs `tesseract ask peer p1 "ask 4 from abc 3: read it with k2so harness read 4 and answer with k2so harness reply 4"`
 - **THEN** the agent SHALL receive that line as its next prompt
 
 #### Scenario: A shell is never typed into
 - **GIVEN** peer p1's pane runs only a shell
-- **WHEN** c3po runs `tesseract ask peer p1 <line>`
+- **WHEN** k2so runs `tesseract ask peer p1 <line>`
 - **THEN** the command SHALL fail and the pane's text SHALL be unchanged
 
 #### Scenario: Asks wait for copy mode
@@ -157,21 +157,21 @@ An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL r
 
 #### Scenario: Where a pane is
 - **GIVEN** pane `%5` is the first pane of the unmanaged session `abc`
-- **WHEN** c3po runs `tesseract resolve session %5`
+- **WHEN** k2so runs `tesseract resolve session %5`
 - **THEN** tesseract SHALL print `abc`, `-`, and the pane's pid
 - **AND** after `tesseract manage session abc` it SHALL print `work` for the kind
 
 #### Scenario: A root pane without a peer
 - **GIVEN** a pane of the root session whose `@peer_id` is unset
-- **WHEN** c3po runs `tesseract stamp pane` for it
+- **WHEN** k2so runs `tesseract stamp pane` for it
 - **THEN** the pane SHALL carry a new root peer and tesseract SHALL print it
 
 ### Requirement: An agent outside tmux gets its own managed session
 `tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...>` SHALL make a new detached tmux session in the directory and mark it a managed work session, which stamps its pane. It SHALL then run the command in that pane, in the directory, with each `--env` added, and print the session name and pane id. The name SHALL be the directory's last element with each run of characters other than letters, digits, `-`, and `_` made `-`, with none at either end, or `agent` when nothing is left. When that name is reserved, live, or already recorded, it SHALL be followed by the first free `-2`, `-3`, and so on. A recorded name SHALL count as already recorded only while its tmux session exists or the saved snapshot holds a session of that name for restore to bring back; records SHALL first follow sessions renamed in tmux. A recorded work name with neither SHALL be free, and its `managed_session` row SHALL be removed when `start session` takes the name, so the new session gets a new record. The root record SHALL never be removed. The name SHALL never be `root` or `index`. With `--attach`, the process SHALL become the new session's tmux client. No other live session SHALL be killed, renamed, or rearranged. A missing directory, a missing command, or an `--env` without `=` SHALL be refused.
 
 #### Scenario: A session for a repository
-- **WHEN** a caller runs `tesseract start session /src/my repo.x --env FOO=bar -- c3po claude`
-- **THEN** a managed work session `my-repo-x` SHALL run `c3po claude` with `FOO=bar` in `/src/my repo.x`
+- **WHEN** a caller runs `tesseract start session /src/my repo.x --env FOO=bar -- k2so claude`
+- **THEN** a managed work session `my-repo-x` SHALL run `k2so claude` with `FOO=bar` in `/src/my repo.x`
 - **AND** a second start for the same directory SHALL make `my-repo-x-2`
 
 #### Scenario: A directory named root
@@ -191,22 +191,22 @@ An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL r
 
 ### Requirement: tesseract fork hands a peer's agent to c3po in this pane
 
-`tesseract fork <session> <position>` SHALL take the same address as `tesseract resolve peer`. It SHALL refuse, with a non-zero exit and nothing created, a missing or extra word, a position that is not a positive number, the session `root`, a process with `C3PO_SESSION` set, a process outside tmux, a `TMUX_PANE` that is not a live pane, and an address `tesseract resolve peer` refuses. Otherwise it SHALL exec `c3po fork <session> <position>` in its own process, so the agent c3po starts takes this pane. It SHALL NOT call `tesseract fork` back, create a tmux session, split a pane, or kill, move, or close a pane. c3po SHALL start the agent.
+`tesseract fork <session> <position>` SHALL take the same address as `tesseract resolve peer`. It SHALL refuse, with a non-zero exit and nothing created, a missing or extra word, a position that is not a positive number, the session `root`, a process with `C3PO_SESSION` set, a process outside tmux, a `TMUX_PANE` that is not a live pane, and an address `tesseract resolve peer` refuses. Otherwise it SHALL exec `k2so fork <session> <position>` in its own process, so the agent k2so starts takes this pane. It SHALL NOT call `tesseract fork` back, create a tmux session, split a pane, or kill, move, or close a pane. k2so SHALL start the agent.
 
 #### Scenario: A fork from another managed session
 
 - **GIVEN** managed sessions `abc` and `xyz`, with this pane in `xyz`
 - **WHEN** the operator runs `tesseract fork abc 1`
-- **THEN** tesseract SHALL exec `c3po fork abc 1`
+- **THEN** tesseract SHALL exec `k2so fork abc 1`
 - **AND** no tmux session SHALL be created
 
 #### Scenario: A missing position
 
 - **WHEN** the operator runs `tesseract fork abc`
-- **THEN** it SHALL exit non-zero and SHALL NOT run c3po or create a session
+- **THEN** it SHALL exit non-zero and SHALL NOT run k2so or create a session
 
 #### Scenario: Root is not a target
 
 - **WHEN** the operator runs `tesseract fork root 1`
-- **THEN** it SHALL exit non-zero and SHALL NOT run c3po
+- **THEN** it SHALL exit non-zero and SHALL NOT run k2so
 

@@ -173,43 +173,43 @@ features:
   the pane's pid; stamp a pane of a managed session that has no peer; make a detached
   managed work session named from a directory (next free name, never root; a recorded
   name whose session is gone and will not be restored is taken again) and run the
-  command in its pane, or become its tmux client with --attach. c3po claude, codex, and
+  command in its pane, or become its tmux client with --attach. k2so claude, codex, and
   grok resolve and stamp, so a bare agent name in tmux runs in a managed session
   # resolve session <pane-id> | stamp pane <pane-id> | start session <dir> [--attach] [--env NAME=VALUE]... -- <command...>
   tesseract resolve session %5
   tesseract stamp pane %5
-  tesseract start session ~/OpenSource/c3po --attach -- c3po claude
+  tesseract start session ~/OpenSource/c3po --attach -- k2so claude
 
   print the peer id at a managed session's position from the left, or stamped on a pane;
-  each pane of a managed session is stamped with a c3po peer id when it is made
+  each pane of a managed session is stamped with a k2so peer id when it is made
   # resolve peer <session> <position> | resolve pane <pane-id>
   tesseract resolve peer abc 3
   tesseract resolve pane %5
 
-  fork that peer's agent into this pane: c3po fork starts it here, in a new session and worktree
+  fork that peer's agent into this pane: k2so fork starts it here, in a new session and worktree
   # fork <session> <position>
   tesseract fork genie 1
 
   print where a peer sits now, or set its one-line notice once its agent is idle;
-  c3po uses these for report and task notices
+  k2so uses these for report and task notices
   # locate peer <peer-id> | notice peer <peer-id> <line>
   tesseract locate peer 3f2a9c0d1e4b5a6c
-  tesseract notice peer 3f2a9c0d1e4b5a6c "report 4 from abc 3: c3po harness read 4"
+  tesseract notice peer 3f2a9c0d1e4b5a6c "report 4 from abc 3: k2so harness read 4"
 
   type one line into a peer's own conversation and submit it once its agent is idle, only when
-  an agent runs in the pane; c3po uses it for an ask, and the line never holds the body
+  an agent runs in the pane; k2so uses it for an ask, and the line never holds the body
   # ask peer <peer-id> <line>
-  tesseract ask peer 3f2a9c0d1e4b5a6c "ask 4 from abc 3: read it with c3po harness read 4 and answer with c3po harness reply 4"
+  tesseract ask peer 3f2a9c0d1e4b5a6c "ask 4 from abc 3: read it with k2so harness read 4 and answer with k2so harness reply 4"
 
-  let one peer send another reports, tasks, or asks through c3po, by address; revoke or list them
+  let one peer send another reports, tasks, or asks through k2so, by address; revoke or list them
   # grant link <session> <position> <session> <position> report|task|ask | revoke link <id> | list links
   tesseract grant link abc 3 xyz 1 task
   tesseract revoke link 7
   tesseract list links
 
   print every peer of the managed sessions left to right: its address, what runs there, its
-  harness Session, unread messages, and running tasks, as c3po counts them, and "stale: restart"
-  when that Session started with an older harness than the installed c3po
+  harness Session, unread messages, and running tasks, as k2so counts them, and "stale: restart"
+  when that Session started with an older harness than the installed k2so
   # list peers [--json]
   tesseract list peers
 

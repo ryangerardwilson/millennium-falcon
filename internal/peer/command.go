@@ -116,11 +116,11 @@ func run(argv []string, api *tmux.API, out io.Writer) error {
 				return err
 			}
 		}
-		got, err := c3po(api, "harness", "link", "grant", ids[0], ids[1], args[4])
+		got, err := k2so(api, "harness", "link", "grant", ids[0], ids[1], args[4])
 		fmt.Fprint(out, got)
 		return err
 	case words == "revoke link" && len(args) == 1:
-		_, err := c3po(api, "harness", "link", "revoke", args[0])
+		_, err := k2so(api, "harness", "link", "revoke", args[0])
 		return err
 	case words == "list peers" && (len(args) == 0 || len(args) == 1 && args[0] == "--json"):
 		return listPeers(api, len(args) == 1, out)
@@ -165,9 +165,9 @@ func or(v, fallback string) string {
 	return fallback
 }
 
-// listLinks prints c3po's links with each peer at its live address.
+// listLinks prints k2so's links with each peer at its live address.
 func listLinks(api *tmux.API, out io.Writer) error {
-	got, err := c3po(api, "harness", "link", "list")
+	got, err := k2so(api, "harness", "link", "list")
 	if err != nil {
 		return err
 	}

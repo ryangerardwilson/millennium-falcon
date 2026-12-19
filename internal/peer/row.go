@@ -246,7 +246,7 @@ func EnforceRow(api *tmux.API, session string) error {
 }
 
 // stampRow gives each pane of the row without a peer stamp a new peer
-// from c3po harness peer open, root in the root session, and stamps its id
+// from k2so harness peer open, root in the root session, and stamps its id
 // on the pane as @peer_id. The stamp is set with -o, which tmux refuses
 // when a hook running at the same time stamped the pane first; the extra
 // peer is then closed.
@@ -263,16 +263,16 @@ func stampRow(api *tmux.API, session string) error {
 		if p.Peer != "" {
 			continue
 		}
-		out, err := c3po(api, open...)
+		out, err := k2so(api, open...)
 		if err != nil {
 			return err
 		}
 		id := strings.TrimSpace(out)
 		if id == "" {
-			return fmt.Errorf("c3po harness peer open printed no id")
+			return fmt.Errorf("k2so harness peer open printed no id")
 		}
 		if _, err := api.Command("set-option", "-p", "-o", "-t", p.ID, peerOption, id); err != nil {
-			_, _ = c3po(api, "harness", "peer", "close", id)
+			_, _ = k2so(api, "harness", "peer", "close", id)
 		}
 	}
 	return nil
