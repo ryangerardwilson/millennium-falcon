@@ -2182,6 +2182,7 @@ ShellRoot {
         TokenRadial {
             visible: root.view === "tmux" && !root.musicaShown && !root.slackShown
             title: "CLAUDE"
+            closed: true
             entry: root.claudeWindow("session")
             centerMark: root.claudeWindow("session").mark || "5H"
             link: "https://claude.ai/settings/usage"

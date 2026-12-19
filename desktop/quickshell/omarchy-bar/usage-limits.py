@@ -29,6 +29,9 @@ GLM_PLAN_ACTIVE = False
 # The Codex subscription is not renewed. The radial shows X and this process
 # does not call the Codex usage endpoint.
 CODEX_PLAN_ACTIVE = False
+# The Claude subscription is not renewed. The radial shows X and this process
+# does not call the Claude usage endpoint or the token refresh endpoint.
+CLAUDE_PLAN_ACTIVE = False
 
 EMPTY = {
     "codex": {"ok": False, "remaining": 0, "used": 0, "reset_at": 0, "reset_label": "", "plan": ""},
@@ -786,7 +789,7 @@ def refresh_usage() -> dict:
         "codex": dict(EMPTY["codex"]) if not CODEX_PLAN_ACTIVE else prefer_ok(dict(EMPTY["codex"]), previous.get("codex")),
         "grok": prefer_ok(dict(EMPTY["grok"]), previous.get("grok")),
         "glm": empty_glm() if not GLM_PLAN_ACTIVE else prefer_ok(empty_glm(), previous.get("glm")),
-        "claude": prefer_ok(empty_claude(), previous.get("claude")),
+        "claude": empty_claude() if not CLAUDE_PLAN_ACTIVE else prefer_ok(empty_claude(), previous.get("claude")),
     }
     age = time.time() - CACHE.stat().st_mtime if CACHE.is_file() else CACHE_TTL + 1
     if age > CACHE_TTL:
@@ -800,16 +803,19 @@ def refresh_usage() -> dict:
                 data[name] = prefer_ok(fetch(), previous.get(name))
             except Exception:
                 pass
-    previous_claude = previous.get("claude")
-    settled = settle_claude(previous_claude if isinstance(previous_claude, dict) else None)
-    force_claude = claude_reading_expired(previous_claude) and claude_token_is_live()
-    if force_claude or not claude_on_cooldown():
-        try:
-            data["claude"] = settle_claude(prefer_ok(fetch_claude(force=force_claude), previous_claude))
-        except Exception:
+    if CLAUDE_PLAN_ACTIVE:
+        previous_claude = previous.get("claude")
+        settled = settle_claude(previous_claude if isinstance(previous_claude, dict) else None)
+        force_claude = claude_reading_expired(previous_claude) and claude_token_is_live()
+        if force_claude or not claude_on_cooldown():
+            try:
+                data["claude"] = settle_claude(prefer_ok(fetch_claude(force=force_claude), previous_claude))
+            except Exception:
+                data["claude"] = settled
+        else:
             data["claude"] = settled
     else:
-        data["claude"] = settled
+        data["claude"] = empty_claude()
     try:
         # Readers do not take the lock, so the cache is replaced whole.
         partial = CACHE.with_name(CACHE.name + ".tmp")
@@ -848,6 +854,8 @@ def main() -> None:
         data["glm"] = empty_glm()
     if not CODEX_PLAN_ACTIVE:
         data["codex"] = dict(EMPTY["codex"])
+    if not CLAUDE_PLAN_ACTIVE:
+        data["claude"] = empty_claude()
     print(json.dumps(data, separators=(",", ":")))
 
 
