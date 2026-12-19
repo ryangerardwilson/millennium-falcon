@@ -122,7 +122,7 @@ tesseract open picker
 tesseract open browser
 tesseract open space
 tesseract quickshell list
-tesseract quickshell select root
+tesseract quickshell select super
 tesseract space list
 tesseract space new
 tesseract space focus 3 0x55d0000000d4
@@ -135,7 +135,7 @@ tesseract reload bindings
 tesseract restore sessions
 tesseract snapshot sessions
 tesseract reboot
-tesseract attach session root
+tesseract attach session super
 tesseract list desktop
 tesseract apply desktop
 tesseract slack show
@@ -144,7 +144,7 @@ tesseract manage session abc
 tesseract resolve peer abc 3
 tesseract fork abc 3
 tesseract list peers
-tesseract ensure root
+tesseract ensure super
 tesseract version
 tesseract upgrade
 ```
@@ -433,7 +433,7 @@ tesseract snapshot sessions
 `tesseract restore sessions` restores missing saved sessions and skips names that
 already exist. `tesseract snapshot sessions` saves the current non-index tmux sessions
 only when at least one exists. By default, snapshot and restore close or skip
-detached sessions other than index and root that have not been accessed for more
+detached sessions other than index and super that have not been accessed for more
 than 30 days.
 Attached sessions are always protected, and last-access time persists across
 tmux server restarts so restoring a session does not reset its age.
@@ -458,10 +458,10 @@ Quickshell picker orbits, and the omarchy bar now include both.
 ### Direct Session
 
 ```bash
-tesseract attach session root
+tesseract attach session super
 ```
 
-If `root` already exists, `tesseract` attaches to it outside tmux or switches the current client to it inside tmux. If it does not exist yet, `tesseract` creates `root` first and then takes you there.
+If `super` already exists, `tesseract` attaches to it outside tmux or switches the current client to it inside tmux. If it does not exist yet, `tesseract` creates `super` first and then takes you there.
 
 When killing sessions, `tesseract` moves attached clients off the target session(s) before killing them. If there is no other session available, it creates a temporary fallback session so the kill can complete safely.
 
@@ -560,15 +560,15 @@ tesseract list peers
 tesseract restart sessions
 ```
 
-`manage session` marks the session. Its name is letters, digits, `-`, and `_`, with no spaces, and it may end in a digit: `r2d2` is a name, and `r2d2 1` is its first pane. `root` is reserved. New panes are added at the right. A vertical split, a new window, break-pane, or join-pane is put back into that row. Each pane is stamped with a k2so peer id. `resolve peer` reads the live left-to-right order and prints that id. `fork abc 3`, typed in a shell pane, runs `k2so fork abc 3` there, which starts that peer's agent in this pane as a fork with its own worktree. `list peers` prints every peer's address, what is running there, and its harness Session. A Session that started on an older k2so is marked `stale: restart`. `tesseract restart sessions` restarts every live claude, codex, and grok pane and resumes its conversation. It leaves the pane it was run from, and any pane whose conversation id it cannot read.
+`manage session` marks the session. Its name is letters, digits, `-`, and `_`, with no spaces, and it may end in a digit: `r2d2` is a name, and `r2d2 1` is its first pane. `super` is reserved. New panes are added at the right. A vertical split, a new window, break-pane, or join-pane is put back into that row. Each pane is stamped with a k2so peer id. `resolve peer` reads the live left-to-right order and prints that id. `fork abc 3`, typed in a shell pane, runs `k2so fork abc 3` there, which starts that peer's agent in this pane as a fork with its own worktree. `list peers` prints every peer's address, what is running there, and its harness Session. A Session that started on an older k2so is marked `stale: restart`. `tesseract restart sessions` restarts every live claude, codex, and grok pane and resumes its conversation. It leaves the pane it was run from, and any pane whose conversation id it cannot read.
 
-Typing `claude`, `codex`, or `grok` in tmux starts the agent in a managed session. The bare name runs `k2so claude` (or `codex`, `grok`), which asks tesseract where the pane is with `tesseract resolve session <pane-id>`. In a work session that is not managed yet, k2so runs `tesseract manage session <name>` first; a name `manage session` refuses is a refusal, and nothing is renamed. Outside tmux, k2so runs the agent in that terminal or pipe and makes no tmux session. `tesseract start session <dir> -- <command>` still makes a detached managed work session named from the directory when something asks (letters, digits, `-`, and `_`, the next free `-2`, `-3` when taken, never `root`), stamps its pane, and runs the command there; with `--attach` the process becomes that session's tmux client. A recorded name holds only while its tmux session is live or the saved snapshot will restore it; otherwise `start session` removes the stale record and takes the name. The root record is never removed. The root session is already managed: k2so stamps a root pane that has no peer with `tesseract stamp pane <pane-id>`, and the agent runs there unconfined.
+Typing `claude`, `codex`, or `grok` in tmux starts the agent in a managed session. The bare name runs `k2so claude` (or `codex`, `grok`), which asks tesseract where the pane is with `tesseract resolve session <pane-id>`. In a work session that is not managed yet, k2so runs `tesseract manage session <name>` first; a name `manage session` refuses is a refusal, and nothing is renamed. Outside tmux, k2so runs the agent in that terminal or pipe and makes no tmux session. `tesseract start session <dir> -- <command>` still makes a detached managed work session named from the directory when something asks (letters, digits, `-`, and `_`, the next free `-2`, `-3` when taken, never `super`), stamps its pane, and runs the command there; with `--attach` the process becomes that session's tmux client. A recorded name holds only while its tmux session is live or the saved snapshot will restore it; otherwise `start session` removes the stale record and takes the name. The super record is never removed. The super session is already managed: k2so stamps a super pane that has no peer with `tesseract stamp pane <pane-id>`, and the agent runs there unconfined.
 
 ```bash
-tesseract ensure root
+tesseract ensure super
 ```
 
-`ensure root` makes the permanent root session. Once made, it keeps its name, is not killed, and comes back on restore, on attach, and whenever any session closes. Root panes keep red borders and the same background as work panes.
+`ensure super` makes the permanent super session. Once made, it keeps its name, is not killed, and comes back on restore, on attach, and whenever any session closes. Super panes keep red borders and the same background as work panes.
 
 ## Slack desk
 

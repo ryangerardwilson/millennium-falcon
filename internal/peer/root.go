@@ -7,24 +7,53 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
 
-// The root session is permanent once the operator makes it: tesseract
+// The super session is permanent once the operator makes it: tesseract
 // recreates it on restore, attach, and when any session closes, and
-// refuses to rename or kill it. Root panes keep red borders and the same
+// refuses to rename or kill it. Super panes keep red borders and the same
 // pane background as work panes.
 
-// EnsureRoot makes the root session when it is missing and marks it
-// managed, kind root, with its look and the hook that keeps it. It clears
-// a leftover root pane background.
-func EnsureRoot(api *tmux.API) error {
-	if !api.HasSession(RootSessionName) {
-		if _, err := api.Command("new-session", "-d", "-s", RootSessionName, "-c", api.DefaultStartDirectory()); err != nil {
+// adoptRootSession renames a live root session to super when it is the
+// recorded permanent operator session and super is not already live.
+func adoptRootSession(api *tmux.API) error {
+	if _, err := openDB(); err != nil {
+		return err
+	}
+	if api.HasSession(SuperSessionName) || !api.HasSession("root") {
+		return nil
+	}
+	m, ok, err := lookup(SuperSessionName)
+	if err != nil || !ok {
+		return err
+	}
+	kind := sessionOption(api, "root", kindOption)
+	id := sessionOption(api, "root", managedIDOption)
+	if kind == "work" {
+		return nil
+	}
+	if id != "" && id != m.ID && kind != "root" && kind != "super" {
+		return nil
+	}
+	_, err = api.Command("rename-session", "-t", tmux.SessionTarget("root"), SuperSessionName)
+	return err
+}
+
+// EnsureSuper makes the super session when it is missing and marks it
+// managed, kind super, with its look and the hook that keeps it. It clears
+// a leftover super pane background. A live root operator session is
+// renamed to super first.
+func EnsureSuper(api *tmux.API) error {
+	if err := adoptRootSession(api); err != nil {
+		return err
+	}
+	if !api.HasSession(SuperSessionName) {
+		if _, err := api.Command("new-session", "-d", "-s", SuperSessionName, "-c", api.DefaultStartDirectory()); err != nil {
 			return err
 		}
 	}
-	if _, err := Manage(api, RootSessionName, "root"); err != nil {
+	if _, err := Manage(api, SuperSessionName, "super"); err != nil {
 		return err
 	}
-	target := sessionTarget(RootSessionName)
+	target := sessionTarget(SuperSessionName)
 	if _, err := api.Command("set-option", "-w", "-u", "-t", target, "window-style"); err != nil {
 		return err
 	}
@@ -34,7 +63,7 @@ func EnsureRoot(api *tmux.API) error {
 			return err
 		}
 	}
-	panes, err := row(api, RootSessionName)
+	panes, err := row(api, SuperSessionName)
 	if err != nil {
 		return err
 	}
@@ -43,7 +72,7 @@ func EnsureRoot(api *tmux.API) error {
 		_, _ = api.Command("set-option", "-p", "-u", "-t", p.ID, "@root_mode")
 		_, _ = api.Command("set-option", "-p", "-u", "-t", p.ID, "@peer_request")
 	}
-	keep := fmt.Sprintf("run-shell -b \"%s enforce root >/dev/null 2>&1\"", selfBinary(api))
+	keep := fmt.Sprintf("run-shell -b \"%s enforce super >/dev/null 2>&1\"", selfBinary(api))
 	_, err = api.Command("set-hook", "-g", "session-closed", keep)
 	return err
 }
@@ -56,10 +85,13 @@ func paneOptionValue(api *tmux.API, paneID, name string) string {
 	return strings.TrimSpace(out)
 }
 
-// enforceRoot remakes the root session when its record exists and it is
-// gone, and puts a renamed root back under its name.
-func enforceRoot(api *tmux.API) error {
-	m, ok, err := lookup(RootSessionName)
+// enforceSuper remakes the super session when its record exists and it is
+// gone, and puts a renamed super back under its name.
+func enforceSuper(api *tmux.API) error {
+	if err := adoptRootSession(api); err != nil {
+		return err
+	}
+	m, ok, err := lookup(SuperSessionName)
 	if err != nil || !ok {
 		return err
 	}
@@ -68,11 +100,11 @@ func enforceRoot(api *tmux.API) error {
 		return err
 	}
 	for _, s := range sessions {
-		if s.Name != RootSessionName && sessionOption(api, s.Name, managedIDOption) == m.ID {
-			if _, err := api.Command("rename-session", "-t", tmux.SessionTarget(s.Name), RootSessionName); err != nil {
+		if s.Name != SuperSessionName && sessionOption(api, s.Name, managedIDOption) == m.ID {
+			if _, err := api.Command("rename-session", "-t", tmux.SessionTarget(s.Name), SuperSessionName); err != nil {
 				return err
 			}
 		}
 	}
-	return EnsureRoot(api)
+	return EnsureSuper(api)
 }

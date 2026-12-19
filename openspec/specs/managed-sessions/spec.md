@@ -4,7 +4,7 @@
 TBD - created by archiving change add-managed-sessions. Update Purpose after archive.
 ## Requirements
 ### Requirement: A managed session is recorded
-Tesseract SHALL keep each managed session in the `tesseract-peers` sqlite file with a stable id, a name unique among records, a kind of `work` or `root`, and when it was created. `tesseract manage session <name>` SHALL record a live session as kind `work` and SHALL set the tmux session options `@tesseract_managed` and `@tesseract_kind`. Marking an already managed session SHALL keep its id.
+Tesseract SHALL keep each managed session in the `tesseract-peers` sqlite file with a stable id, a name unique among records, a kind of `work` or `super`, and when it was created. `tesseract manage session <name>` SHALL record a live session as kind `work` and SHALL set the tmux session options `@tesseract_managed` and `@tesseract_kind`. Marking an already managed session SHALL keep its id.
 
 #### Scenario: A session becomes managed
 - **GIVEN** a live session `abc` with one window
@@ -18,7 +18,7 @@ Tesseract SHALL keep each managed session in the `tesseract-peers` sqlite file w
 - **THEN** its id SHALL be unchanged
 
 ### Requirement: Managed names are addressable
-A managed session name SHALL be unique among live sessions, SHALL hold only letters, digits, `-`, and `_` (so no whitespace), MAY end in a digit, and SHALL NOT be `root` or `index`. A name that breaks the rule SHALL be refused with a non-zero exit and nothing recorded. An address SHALL stay two words, the name and the position, so `r2d2 1` is position 1 of `r2d2`.
+A managed session name SHALL be unique among live sessions, SHALL hold only letters, digits, `-`, and `_` (so no whitespace), MAY end in a digit, and SHALL NOT be `super` or `index`. A name that breaks the rule SHALL be refused with a non-zero exit and nothing recorded. An address SHALL stay two words, the name and the position, so `r2d2 1` is position 1 of `r2d2`.
 
 #### Scenario: A trailing digit is accepted
 - **WHEN** the operator runs `tesseract manage session r2d2`
@@ -27,6 +27,10 @@ A managed session name SHALL be unique among live sessions, SHALL hold only lett
 
 #### Scenario: root is reserved
 - **WHEN** the operator runs `tesseract manage session root`
+- **THEN** the command SHALL exit zero and record `root`
+
+#### Scenario: super is reserved
+- **WHEN** the operator runs `tesseract manage session super`
 - **THEN** the command SHALL exit non-zero
 
 ### Requirement: A managed session is one row of panes
@@ -54,7 +58,7 @@ A managed session SHALL have one window whose panes sit side by side. `tesseract
 - **THEN** the command SHALL exit non-zero
 
 ### Requirement: Each pane of a managed session is a stamped peer
-Every pane of a managed session SHALL carry a peer id from `k2so harness peer open`, with `--root` in the root session, as the tmux pane option `@peer_id`. A pane SHALL be stamped when `manage session`, `add pane`, or `enforce row` finds it without one. A pane running only a shell SHALL still be stamped and SHALL count for position.
+Every pane of a managed session SHALL carry a peer id from `k2so harness peer open`, with `--super` in the super session, as the tmux pane option `@peer_id`. A pane SHALL be stamped when `manage session`, `add pane`, or `enforce row` finds it without one. A pane running only a shell SHALL still be stamped and SHALL count for position.
 
 #### Scenario: A new pane is stamped
 - **GIVEN** `abc` is managed
@@ -109,39 +113,8 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 - **WHEN** the operator runs `tesseract list peers`
 - **THEN** p1's line SHALL end with `stale: restart`
 
-### Requirement: The root session is permanent once made
-`tesseract ensure root` SHALL make a session named `root`, managed with kind `root`, whose panes are root peers. Once made, tesseract SHALL refuse to kill or rename it, SHALL refuse any other session the name `root`, and SHALL remake it on restore, on attach, and when any session closes. Root panes SHALL keep red pane borders. Tesseract SHALL NOT set a root window or pane background. `ensure root` and `enforce root` SHALL clear a leftover root `window-style` and a leftover pane `window-style`.
-
-#### Scenario: Root comes back
-- **GIVEN** the root session was made
-- **WHEN** it is killed and tesseract restores sessions
-- **THEN** a session named `root` SHALL exist again
-
-#### Scenario: Root keeps its name
-- **WHEN** something renames `root` and `tesseract enforce root` runs
-- **THEN** the session SHALL be named `root` again
-
-#### Scenario: A leftover root fill is cleared
-- **GIVEN** the root window has `window-style` `bg=#1c1026`
-- **WHEN** `tesseract enforce root` runs
-- **THEN** the root window SHALL have no `window-style`
-
-### Requirement: An agent start manages its session, except root
-An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL run in a managed session; one started outside tmux runs in its own terminal or pipe and SHALL NOT make a tmux session. `tesseract resolve session <pane-id>` SHALL print the live pane's session name, its managed kind (`work`, `root`, or `-` when unmanaged), and the pid of the pane's first process, read from tmux when asked, and SHALL fail for a pane that does not exist. When the pane's session is not managed, the agent start SHALL make it managed with `tesseract manage session <name>`, under that command's rules. A name it refuses SHALL stay unmanaged and unrenamed. The root session is already managed, and an agent start SHALL NOT make another one. `tesseract stamp pane <pane-id>` SHALL print the pane's peer id. When the pane has none, it SHALL first stamp the unstamped panes of the row of its managed session, with root peers in the root session. It SHALL NOT kill or move a pane, and it SHALL refuse a pane of an unmanaged session.
-
-#### Scenario: Where a pane is
-- **GIVEN** pane `%5` is the first pane of the unmanaged session `abc`
-- **WHEN** k2so runs `tesseract resolve session %5`
-- **THEN** tesseract SHALL print `abc`, `-`, and the pane's pid
-- **AND** after `tesseract manage session abc` it SHALL print `work` for the kind
-
-#### Scenario: A root pane without a peer
-- **GIVEN** a pane of the root session whose `@peer_id` is unset
-- **WHEN** k2so runs `tesseract stamp pane` for it
-- **THEN** the pane SHALL carry a new root peer and tesseract SHALL print it
-
 ### Requirement: An agent outside tmux gets its own managed session
-`tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...>` SHALL make a new detached tmux session in the directory and mark it a managed work session, which stamps its pane. It SHALL then run the command in that pane, in the directory, with each `--env` added, and print the session name and pane id. The name SHALL be the directory's last element with each run of characters other than letters, digits, `-`, and `_` made `-`, with none at either end, or `agent` when nothing is left. When that name is reserved, live, or already recorded, it SHALL be followed by the first free `-2`, `-3`, and so on. A recorded name SHALL count as already recorded only while its tmux session exists or the saved snapshot holds a session of that name for restore to bring back; records SHALL first follow sessions renamed in tmux. A recorded work name with neither SHALL be free, and its `managed_session` row SHALL be removed when `start session` takes the name, so the new session gets a new record. The root record SHALL never be removed. The name SHALL never be `root` or `index`. With `--attach`, the process SHALL become the new session's tmux client. No other live session SHALL be killed, renamed, or rearranged. A missing directory, a missing command, or an `--env` without `=` SHALL be refused.
+`tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...>` SHALL make a new detached tmux session in the directory and mark it a managed work session, which stamps its pane. It SHALL then run the command in that pane, in the directory, with each `--env` added, and print the session name and pane id. The name SHALL be the directory's last element with each run of characters other than letters, digits, `-`, and `_` made `-`, with none at either end, or `agent` when nothing is left. When that name is reserved, live, or already recorded, it SHALL be followed by the first free `-2`, `-3`, and so on. A recorded name SHALL count as already recorded only while its tmux session exists or the saved snapshot holds a session of that name for restore to bring back; records SHALL first follow sessions renamed in tmux. A recorded work name with neither SHALL be free, and its `managed_session` row SHALL be removed when `start session` takes the name, so the new session gets a new record. The super record SHALL never be removed. The name SHALL never be `super` or `index`. With `--attach`, the process SHALL become the new session's tmux client. No other live session SHALL be killed, renamed, or rearranged. A missing directory, a missing command, or an `--env` without `=` SHALL be refused.
 
 #### Scenario: A session for a repository
 - **WHEN** a caller runs `tesseract start session /src/my repo.x --env FOO=bar -- k2so claude`
@@ -150,7 +123,11 @@ An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL r
 
 #### Scenario: A directory named root
 - **WHEN** a caller starts a session for a directory named `root`
-- **THEN** the session SHALL be named `root-2` and the root session SHALL be untouched
+- **THEN** the session SHALL be named `root`
+
+#### Scenario: A directory named super
+- **WHEN** a caller starts a session for a directory named `super`
+- **THEN** the session SHALL be named `super-2` and the super session SHALL be untouched
 
 #### Scenario: A recorded name whose session is gone
 - **GIVEN** `my-repo-x` and `my-repo-x-2` are recorded, `my-repo-x-2` is live, and no tmux session or saved snapshot entry is named `my-repo-x`
@@ -164,31 +141,31 @@ An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL r
 - **THEN** the session SHALL be named `abc-2` and the record of `abc` SHALL stay for restore
 
 ### Requirement: tesseract fork hands a peer's agent to c3po in this pane
-
-`tesseract fork <session> <position>` SHALL take the same address as `tesseract resolve peer`. It SHALL refuse, with a non-zero exit and nothing created, a missing or extra word, a position that is not a positive number, the session `root`, a process with `C3PO_SESSION` set, a process outside tmux, a `TMUX_PANE` that is not a live pane, and an address `tesseract resolve peer` refuses. Otherwise it SHALL exec `k2so fork <session> <position>` in its own process, so the agent k2so starts takes this pane. It SHALL NOT call `tesseract fork` back, create a tmux session, split a pane, or kill, move, or close a pane. k2so SHALL start the agent.
+`tesseract fork <session> <position>` SHALL take the same address as `tesseract resolve peer`. It SHALL refuse, with a non-zero exit and nothing created, a missing or extra word, a position that is not a positive number, the session `super`, a process with `C3PO_SESSION` set, a process outside tmux, a `TMUX_PANE` that is not a live pane, and an address `tesseract resolve peer` refuses. Otherwise it SHALL exec `k2so fork <session> <position>` in its own process, so the agent k2so starts takes this pane. It SHALL NOT call `tesseract fork` back, create a tmux session, split a pane, or kill, move, or close a pane. k2so SHALL start the agent.
 
 #### Scenario: A fork from another managed session
-
 - **GIVEN** managed sessions `abc` and `xyz`, with this pane in `xyz`
 - **WHEN** the operator runs `tesseract fork abc 1`
 - **THEN** tesseract SHALL exec `k2so fork abc 1`
 - **AND** no tmux session SHALL be created
 
 #### Scenario: A missing position
-
 - **WHEN** the operator runs `tesseract fork abc`
 - **THEN** it SHALL exit non-zero and SHALL NOT run k2so or create a session
 
 #### Scenario: Root is not a target
+- **WHEN** the operator runs `tesseract fork super 1`
+- **THEN** it SHALL exit non-zero and SHALL NOT run k2so
 
-- **WHEN** the operator runs `tesseract fork root 1`
+#### Scenario: Super is not a target
+- **WHEN** the operator runs `tesseract fork super 1`
 - **THEN** it SHALL exit non-zero and SHALL NOT run k2so
 
 ### Requirement: Restart sessions resumes every live agent
 `tesseract restart sessions` SHALL restart every live pane that is running `claude`, `codex`, or `grok`, and SHALL resume that pane's conversation. A Grok pane SHALL start in the workspace directory that stored the session. The pane named by `TMUX_PANE` SHALL be left alone. A pane with no agent SHALL be left alone. An agent pane whose conversation id cannot be read SHALL be left running, SHALL be named in the output, and the command SHALL exit 1. The command SHALL NOT kill a tmux session. `tesseract list peers` SHALL still not restart a Session.
 
 #### Scenario: A stale Grok pane is resumed
-- **GIVEN** pane `root 1` is running Grok session `g1` from workspace `/work`
+- **GIVEN** pane `super 1` is running Grok session `g1` from workspace `/work`
 - **WHEN** the operator runs `tesseract restart sessions` from another pane
 - **THEN** that pane SHALL run `grok --resume g1` in `/work`
 
@@ -202,4 +179,40 @@ An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL r
 - **GIVEN** a pane is running only a shell
 - **WHEN** the operator runs `tesseract restart sessions`
 - **THEN** that pane SHALL still be running the shell
+
+### Requirement: The super session is permanent once made
+`tesseract ensure super` SHALL make a session named `super`, managed with kind `super`, whose panes are super peers. Once made, tesseract SHALL refuse to kill or rename it, SHALL refuse any other session the name `super`, and SHALL remake it on restore, on attach, and when any session closes. Super panes SHALL keep red pane borders. Tesseract SHALL NOT set a super window or pane background. `ensure super` and `enforce super` SHALL clear a leftover super `window-style` and a leftover pane `window-style`. When a live session named `root` is the recorded permanent operator session and `super` is not live, tesseract SHALL rename that session to `super` and rewrite its record.
+
+#### Scenario: Super comes back
+- **GIVEN** the super session was made
+- **WHEN** it is killed and tesseract restores sessions
+- **THEN** a session named `super` SHALL exist again
+
+#### Scenario: Super keeps its name
+- **WHEN** something renames `super` and `tesseract enforce super` runs
+- **THEN** the session SHALL be named `super` again
+
+#### Scenario: A leftover super fill is cleared
+- **GIVEN** the super window has `window-style` `bg=#1c1026`
+- **WHEN** `tesseract enforce super` runs
+- **THEN** the super window SHALL have no `window-style`
+
+#### Scenario: A live root session is renamed
+- **GIVEN** the permanent operator session is live and named `root`
+- **WHEN** `tesseract ensure super` runs
+- **THEN** that session SHALL be named `super`
+
+### Requirement: An agent start manages its session, except super
+An agent started with a bare `claude`, `codex`, or `grok` in a tmux pane SHALL run in a managed session; one started outside tmux runs in its own terminal or pipe and SHALL NOT make a tmux session. `tesseract resolve session <pane-id>` SHALL print the live pane's session name, its managed kind (`work`, `super`, or `-` when unmanaged), and the pid of the pane's first process, read from tmux when asked, and SHALL fail for a pane that does not exist. When the pane's session is not managed, the agent start SHALL make it managed with `tesseract manage session <name>`, under that command's rules. A name it refuses SHALL stay unmanaged and unrenamed. The super session is already managed, and an agent start SHALL NOT make another one. `tesseract stamp pane <pane-id>` SHALL print the pane's peer id. When the pane has none, it SHALL first stamp the unstamped panes of the row of its managed session, with super peers in the super session. It SHALL NOT kill or move a pane, and it SHALL refuse a pane of an unmanaged session.
+
+#### Scenario: Where a pane is
+- **GIVEN** pane `%5` is the first pane of the unmanaged session `abc`
+- **WHEN** k2so runs `tesseract resolve session %5`
+- **THEN** tesseract SHALL print `abc`, `-`, and the pane's pid
+- **AND** after `tesseract manage session abc` it SHALL print `work` for the kind
+
+#### Scenario: A super pane without a peer
+- **GIVEN** a pane of the super session whose `@peer_id` is unset
+- **WHEN** k2so runs `tesseract stamp pane` for it
+- **THEN** the pane SHALL carry a new super peer and tesseract SHALL print it
 

@@ -41,8 +41,8 @@ func Fork(api *tmux.API, args []string) error {
 	if err != nil || position < 1 {
 		return fmt.Errorf("position %q is not a positive number; valid shape: %s", args[1], ForkUsage)
 	}
-	if args[0] == "root" {
-		return errors.New("root is not a fork target")
+	if args[0] == SuperSessionName {
+		return errors.New("super is not a fork target")
 	}
 	if api.Env["C3PO_SESSION"] != "" {
 		return errors.New("this shell is inside a harness session; the operator runs tesseract fork from a shell pane")

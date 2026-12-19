@@ -10,8 +10,8 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
 
-// RootSessionName is the permanent session that holds root agents.
-const RootSessionName = tmux.RootSessionName
+// SuperSessionName is the permanent session that holds super agents.
+const SuperSessionName = tmux.SuperSessionName
 
 // Session options tesseract sets on a managed session, and the pane option
 // that carries a pane's peer id.
@@ -246,7 +246,7 @@ func EnforceRow(api *tmux.API, session string) error {
 }
 
 // stampRow gives each pane of the row without a peer stamp a new peer
-// from k2so harness peer open, root in the root session, and stamps its id
+// from k2so harness peer open, super in the super session, and stamps its id
 // on the pane as @peer_id. The stamp is set with -o, which tmux refuses
 // when a hook running at the same time stamped the pane first; the extra
 // peer is then closed.
@@ -256,8 +256,8 @@ func stampRow(api *tmux.API, session string) error {
 		return err
 	}
 	open := []string{"harness", "peer", "open"}
-	if sessionOption(api, session, kindOption) == "root" {
-		open = append(open, "--root")
+	if sessionOption(api, session, kindOption) == "super" {
+		open = append(open, "--super")
 	}
 	for _, p := range r {
 		if p.Peer != "" {

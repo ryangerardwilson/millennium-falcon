@@ -7,14 +7,14 @@ import (
 )
 
 // InactiveSessionDays is how long a detached session may go unaccessed
-// before snapshot and restore drop it. The index and root sessions are kept.
+// before snapshot and restore drop it. The index and super sessions are kept.
 const InactiveSessionDays = 30
 
 const inactiveSessionMaxAge = InactiveSessionDays * 24 * time.Hour
 
 // keptSession reports whether name is never dropped for inactivity.
 func keptSession(name string) bool {
-	return name == tmux.IndexSessionName || name == tmux.RootSessionName
+	return name == tmux.IndexSessionName || name == tmux.SuperSessionName
 }
 
 func savedSessionAccesses(saved *SavedSnapshot) map[string]int64 {

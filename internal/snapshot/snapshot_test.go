@@ -194,7 +194,7 @@ func TestInactiveSessionNames(t *testing.T) {
 		{Name: "recent", LastAttached: int(cutoff + 1)},
 		{Name: "attached", Attached: 1, LastAttached: int(cutoff - 100)},
 		{Name: tmux.IndexSessionName, LastAttached: int(cutoff - 100)},
-		{Name: tmux.RootSessionName, LastAttached: int(cutoff - 100)},
+		{Name: tmux.SuperSessionName, LastAttached: int(cutoff - 100)},
 		{Name: "restored-stale", Created: int(now.Unix())},
 		{Name: "restored-recent", Created: int(cutoff - 100)},
 		{Name: "new-stale", Created: int(cutoff - 1)},
@@ -235,7 +235,7 @@ func TestRetainedSavedSnapshotMigratesAndPrunes(t *testing.T) {
 			{Name: "stale", LastAccessed: cutoff - 1},
 			{Name: "exact", LastAccessed: cutoff},
 			{Name: tmux.IndexSessionName, LastAccessed: cutoff - 100},
-			{Name: tmux.RootSessionName, LastAccessed: cutoff - 100},
+			{Name: tmux.SuperSessionName, LastAccessed: cutoff - 100},
 		},
 	}
 
@@ -247,7 +247,7 @@ func TestRetainedSavedSnapshotMigratesAndPrunes(t *testing.T) {
 	for _, session := range retained.Sessions {
 		gotNames = append(gotNames, session.Name)
 	}
-	wantNames := []string{"legacy", "exact", tmux.IndexSessionName, tmux.RootSessionName}
+	wantNames := []string{"legacy", "exact", tmux.IndexSessionName, tmux.SuperSessionName}
 	if !reflect.DeepEqual(gotNames, wantNames) {
 		t.Fatalf("retained sessions = %v, want %v", gotNames, wantNames)
 	}

@@ -1,13 +1,14 @@
 // Package peer keeps tesseract's managed sessions: the record of which tmux
 // sessions are managed, the row layout rule that makes "abc 3" an address,
-// and the peer id stamped on each pane. c3po owns peers, links, messages,
-// and root runs; tesseract owns layout and asks c3po through its CLI.
+// and the peer id stamped on each pane. k2so owns peers; tesseract owns
+// layout and asks k2so through its CLI.
 package peer
 
 import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ryangerardwilson/tesseract/internal/appdb"
@@ -18,13 +19,13 @@ import (
 const databaseName = "tesseract-peers"
 
 // A managed session keeps its id while its name stays. kind is work or
-// root; root is the one permanent root session.
+// super; super is the one permanent super session.
 const managedSessionModel = "model managed_session\n" +
 	"  id text primary key\n" +
 	"  name text not null\n" +
 	"  kind text not null\n" +
 	"  created_at integer not null\n" +
-	"  check (kind in ('work', 'root'))\n" +
+	"  check (kind in ('work', 'super'))\n" +
 	"  check (id <> '' and name <> '')\n" +
 	"  index managed_session_name unique name\n"
 
@@ -41,7 +42,39 @@ func openDB() (string, error) {
 	if err := appdb.Prepare(path, databaseName, managedSessionModel); err != nil {
 		return "", err
 	}
+	if err := migrateOperatorKind(path); err != nil {
+		return "", err
+	}
 	return path, nil
+}
+
+// migrateOperatorKind rebuilds managed_session when its check still allows
+// root, and rewrites a root record to super. The check cannot be altered.
+func migrateOperatorKind(path string) error {
+	var rows []struct {
+		SQL string `json:"sql"`
+	}
+	if err := appdb.QueryJSON(path, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'managed_session'", &rows); err != nil {
+		return err
+	}
+	if len(rows) == 0 || !strings.Contains(rows[0].SQL, "'root'") {
+		return nil
+	}
+	return appdb.Exec(path, "BEGIN IMMEDIATE;\n"+
+		"CREATE TABLE managed_session_new (\n"+
+		"  id TEXT PRIMARY KEY,\n"+
+		"  name TEXT NOT NULL,\n"+
+		"  kind TEXT NOT NULL CHECK (kind IN ('work', 'super')),\n"+
+		"  created_at INTEGER NOT NULL,\n"+
+		"  CHECK (id <> '' AND name <> '')\n"+
+		");\n"+
+		"INSERT INTO managed_session_new(id, name, kind, created_at) "+
+		"SELECT id, CASE WHEN name = 'root' THEN 'super' ELSE name END, "+
+		"CASE WHEN kind = 'root' THEN 'super' ELSE kind END, created_at FROM managed_session;\n"+
+		"DROP TABLE managed_session;\n"+
+		"ALTER TABLE managed_session_new RENAME TO managed_session;\n"+
+		"CREATE UNIQUE INDEX managed_session_name ON managed_session(name);\n"+
+		"COMMIT;")
 }
 
 func newID() string {
@@ -101,7 +134,7 @@ func list() ([]Managed, error) {
 }
 
 // forget removes the work record for name, so a new session can take the
-// name. The root record is never removed.
+// name. The super record is never removed.
 func forget(name string) error {
 	path, err := openDB()
 	if err != nil {

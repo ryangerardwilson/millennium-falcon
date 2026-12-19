@@ -20,7 +20,7 @@ import (
 // the tmux session, its name, and its row.
 
 // Place is the session a pane sits in: its name, its managed kind (work,
-// root, or "" when it is not managed), and the pid of the pane's first
+// super, or "" when it is not managed), and the pid of the pane's first
 // process, so the caller can check it really runs in that pane.
 type Place struct {
 	Session string
@@ -59,13 +59,17 @@ func StampPane(api *tmux.API, pane string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if p.Kind == "" && p.Session == RootSessionName {
-		if err := EnsureRoot(api); err != nil {
+	if p.Session == "root" || p.Kind == "" && p.Session == SuperSessionName {
+		if _, ok, err := lookup(SuperSessionName); err != nil {
 			return "", err
-		}
-		p, err = PaneSession(api, pane)
-		if err != nil {
-			return "", err
+		} else if p.Session == SuperSessionName || ok {
+			if err := EnsureSuper(api); err != nil {
+				return "", err
+			}
+			p, err = PaneSession(api, pane)
+			if err != nil {
+				return "", err
+			}
 		}
 	}
 	if p.Kind == "" {
@@ -149,10 +153,10 @@ func sessionBase(dir string) string {
 }
 
 // freeName is the first of base, base-2, base-3, ... that is a valid
-// managed name, never root or index, and neither a live session nor a
+// managed name, never super or index, and neither a live session nor a
 // record that still holds its name. Records first follow sessions renamed
 // in tmux. A record holds its name while that session is live or the saved
-// snapshot will bring it back; the root record always does. A work record
+// snapshot will bring it back; the super record always does. A work record
 // with neither is stale: freeName removes it and takes the name.
 func freeName(api *tmux.API, dir string) (string, error) {
 	if err := syncNames(api); err != nil {

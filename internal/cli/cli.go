@@ -72,12 +72,12 @@ features:
 
   attach to a named session, or create it first if needed
   # attach session <session_name>
-  tesseract attach session root
+  tesseract attach session super
 
   expose tmux session data and actions for user-owned Quickshell config
   # quickshell list | quickshell select <session_name>
   tesseract quickshell list
-  tesseract quickshell select root
+  tesseract quickshell select super
 
   print the hyprland workspaces and their apps as JSON, focus one app, or move one window to a workspace
   # space list | space focus <workspace_id> <address> | space move <workspace_id> <address>
@@ -165,7 +165,7 @@ features:
   tesseract tool unbind codex composer queue
 
   mark a session managed: one window, panes side by side, a name of letters, digits,
-  '-' and '_' (r2d2 is fine; root is reserved); add a pane at the right; put the row back
+  '-' and '_' (r2d2 is fine; super is reserved); add a pane at the right; put the row back
   after a split, new window, break-pane, or join-pane; print the managed record
   # manage session <name> | add pane <session> [<dir>] | enforce row <session> | list managed
   tesseract manage session abc
@@ -173,9 +173,9 @@ features:
   tesseract enforce row abc
   tesseract list managed
 
-  where an agent start lands: the pane's session, its managed kind (work, root, or -), and
+  where an agent start lands: the pane's session, its managed kind (work, super, or -), and
   the pane's pid; stamp a pane of a managed session that has no peer; make a detached
-  managed work session named from a directory (next free name, never root; a recorded
+  managed work session named from a directory (next free name, never super; a recorded
   name whose session is gone and will not be restored is taken again) and run the
   command in its pane, or become its tmux client with --attach. k2so claude, codex, and
   grok resolve and stamp, so a bare agent name in tmux runs in a managed session
@@ -204,11 +204,11 @@ features:
   # list peers [--json]
   tesseract list peers
 
-  make the permanent root session for root agents; once made it keeps its name, is not killed,
-  and comes back on restore, attach, and when any session closes. Root panes keep red borders
+  make the permanent super session for super agents; once made it keeps its name, is not killed,
+  and comes back on restore, attach, and when any session closes. Super panes keep red borders
   and the same background as work panes
-  # ensure root | enforce root
-  tesseract ensure root
+  # ensure super | enforce super
+  tesseract ensure super
 
   inside the browser, create or rename a named session
   # n | r

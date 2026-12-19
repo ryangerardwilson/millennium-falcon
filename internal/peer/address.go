@@ -96,7 +96,7 @@ func Reapply(api *tmux.API) error {
 	if err := syncNames(api); err != nil {
 		return err
 	}
-	if err := enforceRoot(api); err != nil {
+	if err := enforceSuper(api); err != nil {
 		return err
 	}
 	records, err := list()

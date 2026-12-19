@@ -137,7 +137,7 @@ func TestManagedNamesAreAddressable(t *testing.T) {
 	if got, code := cli(t, api, "resolve", "peer", "r2d2", "1"); code != 0 || strings.TrimSpace(got) != "peer1" {
 		t.Fatalf("r2d2 1 = %q %d, want peer1", got, code)
 	}
-	for _, name := range []string{"root", "index", "a b", "x.y", "r2d2 1"} {
+	for _, name := range []string{"super", "index", "a b", "x.y", "r2d2 1"} {
 		if _, code := cli(t, api, "manage", "session", name); code == 0 {
 			t.Fatalf("%q was accepted", name)
 		}
@@ -345,32 +345,32 @@ func TestListPeersShowsAddressesAndSessions(t *testing.T) {
 	}
 }
 
-// The root session is made on demand, kind root, and is permanent: it
+// The super session is made on demand, kind super, and is permanent: it
 // keeps its name, is not killed by tesseract, and comes back.
-func TestRootSessionIsPermanent(t *testing.T) {
+func TestSuperSessionIsPermanent(t *testing.T) {
 	api := privateServer(t)
-	if _, code := cli(t, api, "ensure", "root"); code != 0 {
-		t.Fatal("ensure root")
+	if _, code := cli(t, api, "ensure", "super"); code != 0 {
+		t.Fatal("ensure super")
 	}
-	m, ok, _ := lookup("root")
-	if !ok || m.Kind != "root" || !strings.Contains(fakeCalls(t, api), "harness peer open --root") {
-		t.Fatalf("root record %+v, calls %s", m, fakeCalls(t, api))
+	m, ok, _ := lookup("super")
+	if !ok || m.Kind != "super" || !strings.Contains(fakeCalls(t, api), "harness peer open --super") {
+		t.Fatalf("super record %+v, calls %s", m, fakeCalls(t, api))
 	}
 	for _, option := range []string{"pane-border-status", "pane-border-format"} {
-		if out, _ := api.Command("show-options", "-w", "-qv", "-t", "=root:", option); strings.TrimSpace(out) != "" {
-			t.Fatalf("root set %s to %q", option, out)
+		if out, _ := api.Command("show-options", "-w", "-qv", "-t", "=super:", option); strings.TrimSpace(out) != "" {
+			t.Fatalf("super set %s to %q", option, out)
 		}
 	}
-	if _, err := tmux.KillSessionSafely(api, "root"); err == nil {
-		t.Fatal("tesseract killed root")
+	if _, err := tmux.KillSessionSafely(api, "super"); err == nil {
+		t.Fatal("tesseract killed super")
 	}
-	if err := api.RenameSession("root", "other"); err == nil {
-		t.Fatal("root was renamed")
+	if err := api.RenameSession("super", "other"); err == nil {
+		t.Fatal("super was renamed")
 	}
 	newSession(t, api, "abc")
 	cli(t, api, "manage", "session", "abc")
-	if err := api.RenameSession("abc", "root"); err == nil {
-		t.Fatal("a session took root's name")
+	if err := api.RenameSession("abc", "super"); err == nil {
+		t.Fatal("a session took super's name")
 	}
 	if err := api.RenameSession("abc", "a b"); err == nil {
 		t.Fatal("a managed session took a name with a space")
@@ -381,37 +381,64 @@ func TestRootSessionIsPermanent(t *testing.T) {
 	if got, err := Resolve(api, "def9", 1); err != nil || got == "" {
 		t.Fatalf("a renamed managed session lost its record: %v", err)
 	}
-	mustTmux(t, api, "rename-session", "-t", "=root", "elsewhere")
-	if _, code := cli(t, api, "enforce", "root"); code != 0 || !api.HasSession("root") || api.HasSession("elsewhere") {
-		t.Fatal("a renamed root was not put back")
+	mustTmux(t, api, "rename-session", "-t", "=super", "elsewhere")
+	if _, code := cli(t, api, "enforce", "super"); code != 0 || !api.HasSession("super") || api.HasSession("elsewhere") {
+		t.Fatal("a renamed super was not put back")
 	}
-	mustTmux(t, api, "kill-session", "-t", "=root")
-	if err := Reapply(api); err != nil || !api.HasSession("root") {
-		t.Fatalf("root was not restored: %v", err)
+	mustTmux(t, api, "kill-session", "-t", "=super")
+	if err := Reapply(api); err != nil || !api.HasSession("super") {
+		t.Fatalf("super was not restored: %v", err)
 	}
-	if got := mustTmux(t, api, "show-hooks", "-g", "session-closed"); !strings.Contains(got, "enforce root") {
+	if got := mustTmux(t, api, "show-hooks", "-g", "session-closed"); !strings.Contains(got, "enforce super") {
 		t.Fatalf("session-closed hook %q", got)
 	}
 }
 
-// Root panes keep no background fill. A leftover root window-style is
-// cleared, and the release keys are gone.
-func TestRootPanesHaveNoFill(t *testing.T) {
+// A live root operator session is renamed to super, and a stored root
+// record becomes super.
+func TestEnsureSuperRenamesALiveRootSession(t *testing.T) {
 	api := privateServer(t)
-	if _, code := cli(t, api, "ensure", "root"); code != 0 {
-		t.Fatal("ensure root")
+	path := filepath.Join(os.Getenv("SQLX_ROOT"), "data", "tesseract-peers.sqlite")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	mustTmux(t, api, "set-option", "-w", "-t", "=root:", "window-style", "bg=#1c1026")
-	r, _ := row(api, "root")
+	schema := "CREATE TABLE managed_session (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('work', 'root')), created_at INTEGER NOT NULL, CHECK (id <> '' AND name <> ''));" +
+		"CREATE UNIQUE INDEX managed_session_name ON managed_session(name);" +
+		"INSERT INTO managed_session(id, name, kind, created_at) VALUES ('abc123', 'root', 'root', 1);"
+	if out, err := exec.Command("sqlite3", path, schema).CombinedOutput(); err != nil {
+		t.Fatalf("old record: %v: %s", err, out)
+	}
+	newSession(t, api, "root")
+	mustTmux(t, api, "set-option", "-t", "=root:", managedOption, "1")
+	mustTmux(t, api, "set-option", "-t", "=root:", kindOption, "root")
+	mustTmux(t, api, "set-option", "-t", "=root:", managedIDOption, "abc123")
+	if _, code := cli(t, api, "ensure", "super"); code != 0 || !api.HasSession("super") || api.HasSession("root") {
+		t.Fatal("a live root session was not renamed to super")
+	}
+	m, ok, _ := lookup("super")
+	if !ok || m.ID != "abc123" || m.Kind != "super" {
+		t.Fatalf("super record %+v", m)
+	}
+}
+
+// Super panes keep no background fill. A leftover super window-style is
+// cleared, and the release keys are gone.
+func TestSuperPanesHaveNoFill(t *testing.T) {
+	api := privateServer(t)
+	if _, code := cli(t, api, "ensure", "super"); code != 0 {
+		t.Fatal("ensure super")
+	}
+	mustTmux(t, api, "set-option", "-w", "-t", "=super:", "window-style", "bg=#1c1026")
+	r, _ := row(api, "super")
 	mustTmux(t, api, "set-option", "-p", "-t", r[0].ID, "window-style", "bg=#0b1a2e")
-	if _, code := cli(t, api, "enforce", "root"); code != 0 {
-		t.Fatal("enforce root")
+	if _, code := cli(t, api, "enforce", "super"); code != 0 {
+		t.Fatal("enforce super")
 	}
-	if got, _ := api.Command("show-options", "-w", "-qv", "-t", "=root:", "window-style"); strings.TrimSpace(got) != "" {
-		t.Fatalf("root kept window-style %q", got)
+	if got, _ := api.Command("show-options", "-w", "-qv", "-t", "=super:", "window-style"); strings.TrimSpace(got) != "" {
+		t.Fatalf("super kept window-style %q", got)
 	}
 	if got := paneOptionValue(api, r[0].ID, "window-style"); got != "" {
-		t.Fatalf("root pane kept window-style %q", got)
+		t.Fatalf("super pane kept window-style %q", got)
 	}
 	if _, code := cli(t, api, "start", "root", "peer", "jfdi", "--", "true"); code == 0 {
 		t.Fatal("start root still runs")
@@ -424,8 +451,8 @@ func TestRootPanesHaveNoFill(t *testing.T) {
 		t.Fatalf("release key binding %q", got)
 	}
 	for _, key := range []string{"K", "R"} {
-		if got := mustTmux(t, api, "list-keys", "-T", "prefix", key); !strings.Contains(got, "root") {
-			t.Fatalf("%s does not guard root: %q", key, got)
+		if got := mustTmux(t, api, "list-keys", "-T", "prefix", key); !strings.Contains(got, "super") {
+			t.Fatalf("%s does not guard super: %q", key, got)
 		}
 	}
 }

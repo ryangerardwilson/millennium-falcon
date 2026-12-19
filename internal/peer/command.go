@@ -9,7 +9,7 @@ import (
 )
 
 // Usage is the valid shapes of the peer commands.
-const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root | tesseract restart sessions"
+const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract list peers [--json] | tesseract ensure super | tesseract enforce super | tesseract restart sessions"
 
 // IsCommand reports whether argv is a peer command.
 func IsCommand(argv []string) bool {
@@ -19,7 +19,7 @@ func IsCommand(argv []string) bool {
 	switch argv[0] + " " + argv[1] {
 	case "manage session", "start session", "resolve session", "stamp pane", "add pane", "enforce row", "list managed", "resolve peer", "resolve pane", "locate peer",
 		"list peers",
-		"ensure root", "enforce root", "restart sessions":
+		"ensure super", "enforce super", "restart sessions":
 		return true
 	}
 	return false
@@ -97,10 +97,10 @@ func run(argv []string, api *tmux.API, out io.Writer) error {
 		return err
 	case words == "list peers" && (len(args) == 0 || len(args) == 1 && args[0] == "--json"):
 		return listPeers(api, len(args) == 1, out)
-	case words == "ensure root" && len(args) == 0:
-		return EnsureRoot(api)
-	case words == "enforce root" && len(args) == 0:
-		return enforceRoot(api)
+	case words == "ensure super" && len(args) == 0:
+		return EnsureSuper(api)
+	case words == "enforce super" && len(args) == 0:
+		return enforceSuper(api)
 	case words == "list managed" && len(args) == 0:
 		all, err := list()
 		for _, m := range all {

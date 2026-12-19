@@ -683,12 +683,12 @@ func (api *API) KillSessionIfDetached(sessionName string) (bool, error) {
 	return !api.HasSession(sessionName), nil
 }
 
-// RenameSession renames a session. The root session keeps its name, no
+// RenameSession renames a session. The super session keeps its name, no
 // session takes it, and a managed session's new name follows the managed
 // naming rule.
 func (api *API) RenameSession(currentName, newName string) error {
-	if currentName == RootSessionName || newName == RootSessionName {
-		return fmt.Errorf("%s is the permanent root session's name", RootSessionName)
+	if currentName == SuperSessionName || newName == SuperSessionName {
+		return fmt.Errorf("%s is the permanent super session's name", SuperSessionName)
 	}
 	if api.SessionIsManaged(currentName) {
 		if err := ValidManagedName(newName); err != nil {
@@ -699,8 +699,8 @@ func (api *API) RenameSession(currentName, newName string) error {
 	return err
 }
 
-// RootSessionName is the permanent session that holds root agents.
-const RootSessionName = "root"
+// SuperSessionName is the permanent session that holds super agents.
+const SuperSessionName = "super"
 
 // managedNameRE is a name that reads unambiguously before a position: only
 // letters, digits, '-' and '_', never a space, so "r2d2 1" is position 1 of
@@ -710,8 +710,8 @@ var managedNameRE = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 // ValidManagedName says why name cannot be a managed work session, or nil.
 func ValidManagedName(name string) error {
 	switch {
-	case name == RootSessionName:
-		return fmt.Errorf("%s is reserved for the root session", name)
+	case name == SuperSessionName:
+		return fmt.Errorf("%s is reserved for the super session", name)
 	case name == IndexSessionName:
 		return fmt.Errorf("%s is reserved for the index session", name)
 	case !managedNameRE.MatchString(name):
@@ -924,7 +924,7 @@ func KillSessionsSafely(api *API, sessionNames []string) (string, error) {
 		return "", fmt.Errorf("No sessions selected")
 	}
 	for _, name := range targets {
-		if name == IndexSessionName || name == RootSessionName {
+		if name == IndexSessionName || name == SuperSessionName {
 			return "", fmt.Errorf("Cannot kill managed session: %s", name)
 		}
 	}

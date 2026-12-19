@@ -60,7 +60,7 @@ func TestForkHandsTheAddressToC3po(t *testing.T) {
 }
 
 // A missing position, an extra word, a position that is not a number,
-// root, a shell inside a harness Session, no tmux pane, and an address
+// super, a shell inside a harness Session, no tmux pane, and an address
 // with no pane each exit non-zero, run no k2so fork, and make no session.
 func TestForkRefusesWithoutAnAddress(t *testing.T) {
 	api := privateServer(t)
@@ -78,7 +78,7 @@ func TestForkRefusesWithoutAnAddress(t *testing.T) {
 		{[]string{"abc"}, map[string]string{"TMUX_PANE": pane}},
 		{[]string{"abc", "1", "2"}, map[string]string{"TMUX_PANE": pane}},
 		{[]string{"abc", "one"}, map[string]string{"TMUX_PANE": pane}},
-		{[]string{"root", "1"}, map[string]string{"TMUX_PANE": pane}},
+		{[]string{"super", "1"}, map[string]string{"TMUX_PANE": pane}},
 		{[]string{"abc", "1"}, map[string]string{"TMUX_PANE": pane, "C3PO_SESSION": "s1"}},
 		{[]string{"abc", "1"}, map[string]string{"TMUX_PANE": ""}},
 		{[]string{"abc", "1"}, map[string]string{"TMUX_PANE": "%999"}},
