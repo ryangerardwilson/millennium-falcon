@@ -11,7 +11,7 @@ import (
 )
 
 // Usage is the valid shapes of the peer commands.
-const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract notice peer <peer-id> <line> | tesseract ask peer <peer-id> <line> | tesseract grant link <session> <position> <session> <position> report|task|ask | tesseract revoke link <id> | tesseract list links | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root"
+const Usage = "tesseract fork <session> <position> | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract notice peer <peer-id> <line> | tesseract ask peer <peer-id> <line> | tesseract grant link <session> <position> <session> <position> report|task|ask | tesseract revoke link <id> | tesseract list links | tesseract list peers [--json] | tesseract ensure root | tesseract enforce root | tesseract restart sessions"
 
 // IsCommand reports whether argv is a peer command.
 func IsCommand(argv []string) bool {
@@ -21,7 +21,7 @@ func IsCommand(argv []string) bool {
 	switch argv[0] + " " + argv[1] {
 	case "manage session", "start session", "resolve session", "stamp pane", "add pane", "enforce row", "list managed", "resolve peer", "resolve pane", "locate peer",
 		"notice peer", "__deliver notice", "ask peer", "__deliver ask", "grant link", "revoke link", "list links", "list peers",
-		"ensure root", "enforce root":
+		"ensure root", "enforce root", "restart sessions":
 		return true
 	}
 	return false
@@ -136,6 +136,15 @@ func run(argv []string, api *tmux.API, out io.Writer) error {
 			fmt.Fprintf(out, "%s\t%s\t%s\n", m.Name, m.Kind, m.ID)
 		}
 		return err
+	case words == "restart sessions" && len(args) == 0:
+		left, err := RestartSessions(api, out)
+		if err != nil {
+			return err
+		}
+		if left > 0 {
+			return fmt.Errorf("%d agent panes left running", left)
+		}
+		return nil
 	}
 	return fmt.Errorf("valid shape: %s", Usage)
 }

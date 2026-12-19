@@ -557,13 +557,14 @@ tesseract list managed
 tesseract resolve peer abc 3
 tesseract fork abc 3
 tesseract list peers
+tesseract restart sessions
 tesseract grant link abc 3 xyz 1 task
 tesseract grant link abc 3 xyz 1 ask
 tesseract revoke link 7
 tesseract list links
 ```
 
-`manage session` marks the session. Its name is letters, digits, `-`, and `_`, with no spaces, and it may end in a digit: `r2d2` is a name, and `r2d2 1` is its first pane. `root` is reserved. New panes are added at the right. A vertical split, a new window, break-pane, or join-pane is put back into that row. Each pane is stamped with a k2so peer id. `resolve peer` reads the live left-to-right order and prints that id. `fork abc 3`, typed in a shell pane, runs `k2so fork abc 3` there, which starts that peer's agent in this pane as a fork with its own worktree. `list peers` prints every peer's address, what is running there, unread reports, and running tasks. A Session that started on an older k2so is marked `stale: restart`.
+`manage session` marks the session. Its name is letters, digits, `-`, and `_`, with no spaces, and it may end in a digit: `r2d2` is a name, and `r2d2 1` is its first pane. `root` is reserved. New panes are added at the right. A vertical split, a new window, break-pane, or join-pane is put back into that row. Each pane is stamped with a k2so peer id. `resolve peer` reads the live left-to-right order and prints that id. `fork abc 3`, typed in a shell pane, runs `k2so fork abc 3` there, which starts that peer's agent in this pane as a fork with its own worktree. `list peers` prints every peer's address, what is running there, unread reports, and running tasks. A Session that started on an older k2so is marked `stale: restart`. `tesseract restart sessions` restarts every live claude, codex, and grok pane and resumes its conversation. It leaves the pane it was run from, and any pane whose conversation id it cannot read.
 
 Typing `claude`, `codex`, or `grok` in tmux starts the agent in a managed session. The bare name runs `k2so claude` (or `codex`, `grok`), which asks tesseract where the pane is with `tesseract resolve session <pane-id>`. In a work session that is not managed yet, k2so runs `tesseract manage session <name>` first; a name `manage session` refuses is a refusal, and nothing is renamed. Outside tmux, k2so runs the agent in that terminal or pipe and makes no tmux session. `tesseract start session <dir> -- <command>` still makes a detached managed work session named from the directory when something asks (letters, digits, `-`, and `_`, the next free `-2`, `-3` when taken, never `root`), stamps its pane, and runs the command there; with `--attach` the process becomes that session's tmux client. A recorded name holds only while its tmux session is live or the saved snapshot will restore it; otherwise `start session` removes the stale record and takes the name. The root record is never removed. The root session is already managed: k2so stamps a root pane that has no peer with `tesseract stamp pane <pane-id>`, and the agent runs there unconfined.
 

@@ -57,6 +57,10 @@ features:
   # restore sessions
   tesseract restore sessions
 
+  restart every live claude, codex, and grok pane and resume its conversation
+  # restart sessions
+  tesseract restart sessions
+
   save the current tmux sessions now
   # snapshot sessions
   tesseract snapshot sessions
