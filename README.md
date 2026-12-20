@@ -135,6 +135,7 @@ tesseract reload bindings
 tesseract restore sessions
 tesseract snapshot sessions
 tesseract reboot
+tesseract shutdown
 tesseract attach session super
 tesseract list desktop
 tesseract apply desktop
@@ -471,13 +472,15 @@ If `super` already exists, `tesseract` attaches to it outside tmux or switches t
 
 When killing sessions, `tesseract` moves attached clients off the target session(s) before killing them. If there is no other session available, it creates a temporary fallback session so the kill can complete safely.
 
-## Reboot
+## Reboot and shutdown
 
 ```bash
 tesseract reboot
+tesseract shutdown
 ```
 
-`tesseract reboot` saves first and reboots only when every save succeeded:
+`tesseract reboot` saves first and reboots only when every save succeeded.
+`tesseract shutdown` does the same save, then powers off:
 
 1. `tesseract snapshot sessions`, then a checked s3 upload of tesseract's own
    databases (`tesseract`, `tesseract-peers`, `tesseract-desktop`,
@@ -489,10 +492,11 @@ tesseract reboot
    keep tracks must be caught up.
 
 It prints one line naming what was saved, then runs `sync` and
-`systemctl reboot`. A failed step, or any keep name still lagging, is printed
-and nothing reboots. When polkit or an inhibitor refuses `systemctl reboot`,
-the command says so and exits non-zero; it never forces a reboot. On the next
-boot `tesseract-restore.service` restores the sessions from the saved record.
+`systemctl reboot` or `systemctl poweroff`. A failed step, or any keep name
+still lagging, is printed and the machine stays up. When polkit or an
+inhibitor refuses the power action, the command says so and exits non-zero;
+it never forces a reboot or a poweroff. On the next boot
+`tesseract-restore.service` restores the sessions from the saved record.
 
 ## Desktop
 

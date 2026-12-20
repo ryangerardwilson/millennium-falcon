@@ -23,7 +23,7 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/version"
 )
 
-const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract reboot | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + tool.Usage + " | " + peer.Usage
+const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract reboot | tesseract shutdown | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + tool.Usage + " | " + peer.Usage
 
 const helpText = `tesseract
 tmux session picker and restore utility
@@ -69,6 +69,11 @@ features:
   a failed save or a database still unkept stops it before the reboot
   # reboot
   tesseract reboot
+
+  save the sessions, wait until nebula keep has copied every database it tracks, then shut down;
+  a failed save or a database still unkept stops it before the shutdown
+  # shutdown
+  tesseract shutdown
 
   attach to a named session, or create it first if needed
   # attach session <session_name>
@@ -294,6 +299,8 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 		return restoreDesktop(out, errOut), true
 	case len(argv) == 1 && argv[0] == "reboot":
 		return reboot.Run(reboot.Local(api), out, errOut), true
+	case len(argv) == 1 && argv[0] == "shutdown":
+		return reboot.Shutdown(reboot.Local(api), out, errOut), true
 	case argv[0] == "tool":
 		return tool.Run(argv[1:], out, errOut), true
 	case argv[0] == "slack":

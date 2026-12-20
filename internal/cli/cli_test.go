@@ -191,3 +191,14 @@ func TestHelpListsReboot(t *testing.T) {
 		t.Fatal("help or usage is missing tesseract reboot")
 	}
 }
+
+func TestHelpListsShutdown(t *testing.T) {
+	var out bytes.Buffer
+	var errOut bytes.Buffer
+
+	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
+
+	if !strings.Contains(out.String(), "tesseract shutdown") || !strings.Contains(usage, "tesseract shutdown") {
+		t.Fatal("help or usage is missing tesseract shutdown")
+	}
+}
