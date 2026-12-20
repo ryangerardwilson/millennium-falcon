@@ -8,9 +8,9 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
 
-    // Follow mode is the hold overlay. It draws the planets and leaves the
-    // keyboard with Hyprland, so Super+Shift+H and Super+Shift+L still move
-    // the workspace.
+    // Follow mode is the hold overlay. It draws the planets over the live
+    // workspace and leaves the keyboard with Hyprland, so Super+Shift+H and
+    // Super+Shift+L still move the workspace.
     readonly property bool follow: Quickshell.env("TESSERACT_SPACE_FOLLOW") === "1"
     readonly property int followFrom: parseInt(Quickshell.env("TESSERACT_SPACE_FROM") || "0")
 
@@ -36,6 +36,7 @@ ShellRoot {
             anchors.fill: parent
             command: Quickshell.env("TESSERACT_SPACE_COMMAND") || "tesseract"
             followActive: root.follow
+            voidOpacity: root.follow ? 0 : 0.97
             restoreWorkspace: root.follow ? root.followFrom : 0
             onHideRequested: {
                 panel.WlrLayershell.keyboardFocus = WlrKeyboardFocus.None;

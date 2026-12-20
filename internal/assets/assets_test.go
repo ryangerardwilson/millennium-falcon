@@ -158,3 +158,57 @@ func TestSpaceNavigatorIsTheOneOwnerTheOverlayHosts(t *testing.T) {
 		}
 	}
 }
+
+// Follow mode is the hold overlay over the live workspace, so the host
+// clears the black void. The interactive overlay keeps it.
+func TestFollowOverlayClearsTheBlackVoid(t *testing.T) {
+	target := t.TempDir()
+
+	if err := Write(target); err != nil {
+		t.Fatal(err)
+	}
+	shell, err := os.ReadFile(filepath.Join(target, "quickshell", "space-navigator", "shell.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(shell), "voidOpacity: root.follow ? 0 : 0.97") {
+		t.Fatal("follow overlay does not clear the black void")
+	}
+}
+
+// Follow mode is the hold overlay, so it opens and turns with a short snap.
+// The interactive overlay keeps the longer opening.
+func TestFollowOverlaySnapsOpenAndTurnsQuickly(t *testing.T) {
+	target := t.TempDir()
+
+	if err := Write(target); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(target, "quickshell", "space-navigator")
+	stage, err := os.ReadFile(filepath.Join(dir, "SpaceStage.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	navigator, err := os.ReadFile(filepath.Join(dir, "SpaceNavigator.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := string(stage)
+	for _, want := range []string{
+		"property bool follow: false",
+		"presenceIn.duration = stage.follow ? 120 : 420",
+		"approachIn.duration = stage.follow ? 240 : 1150",
+		"spinIn.duration = stage.follow ? 260 : 1500",
+		"duration: 180",
+	} {
+		if !strings.Contains(source, want) {
+			t.Fatalf("SpaceStage.qml does not snap the follow overlay: missing %q", want)
+		}
+	}
+	if !strings.Contains(string(navigator), "follow: navigator.followActive") {
+		t.Fatal("SpaceNavigator.qml does not put the stage in follow mode")
+	}
+	if !strings.Contains(string(navigator), "interval: 40") {
+		t.Fatal("follow mode does not read the space again quickly")
+	}
+}

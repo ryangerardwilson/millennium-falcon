@@ -533,7 +533,7 @@ Item {
     // Follow mode reads the space again so a workspace change moves the
     // selection. The interactive navigator does not poll.
     Timer {
-        interval: 120
+        interval: 40
         running: navigator.followActive && navigator.followOpened
         repeat: true
         onTriggered: {
@@ -560,6 +560,7 @@ Item {
         id: stage
 
         anchors.fill: parent
+        follow: navigator.followActive
         workspaces: navigator.shownWorkspaces
         activeId: navigator.activeId
         column: navigator.column

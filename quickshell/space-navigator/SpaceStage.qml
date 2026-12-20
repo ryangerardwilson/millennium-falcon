@@ -12,6 +12,8 @@ Item {
     // How dark the void behind the system is. A host with its own backdrop
     // clears it.
     property real voidOpacity: 0.97
+    // Follow mode is the hold overlay. It opens and turns with a short snap.
+    property bool follow: false
     property var workspaces: []
     property int activeId: 0
     property int column: 0
@@ -81,8 +83,8 @@ Item {
     signal rushed()
 
     // arrive opens the system: the camera falls in toward the nucleus while
-    // the orbit settles out of a slow spin onto the selected workspace, and
-    // then the shells unfurl.
+    // the orbit settles out of a spin onto the selected workspace, and then
+    // the shells unfurl. Follow mode uses a short snap.
     function arrive() {
         sink.stop();
         orbitEase.enabled = false;
@@ -91,10 +93,19 @@ Item {
         stage.heldColumn = stage.column;
         stage.depth = stage.layerSteps;
         stage.leavingDepth = stage.layerSteps;
+        presenceIn.duration = stage.follow ? 120 : 420;
+        approachIn.duration = stage.follow ? 240 : 1150;
+        spinIn.from = stage.follow ? -0.4 : -1.7;
+        spinIn.duration = stage.follow ? 260 : 1500;
+        unfurlWait.duration = stage.follow ? 30 : 420;
+        unfurlIn.duration = stage.follow ? 180 : 800;
         opening.restart();
         // The nucleus blooms as its shells start to open.
         stage.bloom = 0;
-        stage.bloomAt(420, 1, 240, 1100);
+        if (stage.follow)
+            stage.bloomAt(60, 1, 120, 280);
+        else
+            stage.bloomAt(420, 1, 240, 1100);
     }
 
     // bloomAt blooms the nucleus from wherever its bloom stands: after
@@ -377,7 +388,7 @@ Item {
         }
         stage.heldColumn = stage.column;
         stage.orbit = stage.columnSteps;
-        stage.bloomAt(0, 0.6, 260, 700);
+        stage.bloomAt(0, 0.7, 140, 280);
     }
     onCarryingChanged: {
         if (stage.carrying)
@@ -610,14 +621,14 @@ Item {
 
     }
 
-    // The orbit turns with an ease in and out, and a turn that is retargeted
-    // mid-way keeps its speed.
+    // The orbit turns quickly and settles, and a turn that is retargeted
+    // mid-way starts from wherever the picture stands.
     Behavior on orbit {
         id: orbitEase
 
-        SmoothedAnimation {
-            duration: 400
-            velocity: -1
+        NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
         }
 
     }
@@ -648,6 +659,8 @@ Item {
         id: opening
 
         NumberAnimation {
+            id: presenceIn
+
             target: stage
             property: "presence"
             from: 0
@@ -657,6 +670,8 @@ Item {
         }
 
         NumberAnimation {
+            id: approachIn
+
             target: eye
             property: "approach"
             from: 1
@@ -666,6 +681,8 @@ Item {
         }
 
         NumberAnimation {
+            id: spinIn
+
             target: stage
             property: "spin"
             from: -1.7
@@ -682,10 +699,14 @@ Item {
             }
 
             PauseAnimation {
+                id: unfurlWait
+
                 duration: 420
             }
 
             NumberAnimation {
+                id: unfurlIn
+
                 target: stage
                 property: "unfurl"
                 from: 0

@@ -53,6 +53,7 @@ Item {
     property bool keysShown: false
     property int screenPin: 0
     property real voidOpacity: 1
+    property bool follow: false
 
     signal rushed()
 

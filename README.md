@@ -253,7 +253,8 @@ Sessions with actively working AI panes (Codex or Grok Build) show the same comp
 ### Space Navigator
 
 The Super+T menu does not open this navigator. Super+Shift+H and Super+Shift+L
-show its planets while those keys are held, and hide them on release.
+show its planets over the current workspace while those keys are held, and
+hide them on release. That hold overlay opens and turns with a short snap.
 `tesseract open space` still opens the interactive navigator.
 
 ```bash
@@ -299,9 +300,10 @@ Core actions:
 - `q` or `esc`: close and leave the desktop as it was
 - `?`: open a modal that lists these keys, with the `SHIFT` keys while an app is carried; a second `?` closes it. No key legend is painted at rest. While it is open, `esc` closes the whole menu and every other key does nothing. The terminal navigator shows its key footer only after `?`, and a second `?` hides it
 
-The overlay opens with the camera falling in toward the nucleus while the
-orbit settles out of a slow spin onto the active workspace. It draws its
-spheres and rings with Qt Quick shapes and does not need Qt Quick 3D.
+The interactive overlay opens with the camera falling in toward the nucleus
+while the orbit settles out of a slow spin onto the active workspace. The
+hold overlay opens with a short snap. Both draw their spheres and rings with
+Qt Quick shapes and do not need Qt Quick 3D.
 Moving and carrying never change anything; `enter`, Ctrl+M, the second `s`,
 `n`, `c`, and `dd` are the only changes. A window put down at the front of another workspace is moved
 with one dispatch. Put down behind another window, or in a new place on its
