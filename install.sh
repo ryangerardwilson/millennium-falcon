@@ -334,6 +334,7 @@ install_omarchy_theme() {
   fi
   if [[ "${TESSERACT_INSTALL_ACTIVATE_THEME:-1}" == "1" ]] && command -v omarchy >/dev/null 2>&1; then
     TESSERACT_SKIP_LOGIN_THEME=1 TESSERACT_DESKTOP_APPLYING=1 omarchy theme set tesseract
+    TESSERACT_SKIP_LOGIN_THEME=1 "$hook_dir/tesseract-theme" tesseract >/dev/null 2>&1 || true
   fi
 }
 

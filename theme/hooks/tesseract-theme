@@ -13,8 +13,25 @@ if [[ -x "$HOME/.local/bin/rgwos-ensure-chromium" ]]; then
   "$HOME/.local/bin/rgwos-ensure-chromium" >/dev/null 2>&1 || true
 fi
 
-# Undo omarchy-theme-set-tmux opaque bg=#000000 so Alacritty default-bg cells stay transparent.
+# Undo omarchy-theme-set-tmux opaque window-style and per-pane OSC 11 bg=#000000
+# so Alacritty default-bg cells stay transparent while text and explicit fills stay solid.
 if command -v tmux >/dev/null 2>&1 && tmux list-sessions >/dev/null 2>&1; then
   tmux set-option -g window-style "fg=#ffffff,bg=default" >/dev/null 2>&1 || true
   tmux set-option -g window-active-style "fg=#ffffff,bg=default" >/dev/null 2>&1 || true
+  while IFS= read -r pane_tty; do
+    if [[ $pane_tty == /dev/pts/* && -w $pane_tty ]]; then
+      printf '\033]111\007' >"$pane_tty" 2>/dev/null || true
+    fi
+  done < <(tmux list-panes -a -F '#{pane_tty}' 2>/dev/null | sort -u)
+  # Wait briefly for tmux to consume OSC 111 from pane PTYs before redrawing clients.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if ! tmux list-panes -a -F '#{pane_bg}' 2>/dev/null | grep -vq '^default$'; then
+      break
+    fi
+    sleep 0.02
+  done
+  while IFS= read -r client; do
+    [[ -n $client ]] || continue
+    tmux refresh-client -t "$client" >/dev/null 2>&1 || true
+  done < <(tmux list-clients -F '#{client_name}' 2>/dev/null || true)
 fi

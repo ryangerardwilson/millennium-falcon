@@ -50,13 +50,15 @@ func tryInstaller(t *testing.T, homeDir string, pathPrefix string, args ...strin
 	cmd := exec.Command("/usr/bin/bash", append([]string{installer}, args...)...)
 	env := make([]string, 0, len(os.Environ())+4)
 	for _, entry := range os.Environ() {
-		if strings.HasPrefix(entry, "BASH_ENV=") || strings.HasPrefix(entry, "HOME=") || strings.HasPrefix(entry, "PATH=") || strings.HasPrefix(entry, "TESSERACT_INSTALL_ACTIVATE_THEME=") || strings.HasPrefix(entry, "TESSERACT_INSTALL_LOGIN_THEME=") {
+		if strings.HasPrefix(entry, "BASH_ENV=") || strings.HasPrefix(entry, "HOME=") || strings.HasPrefix(entry, "PATH=") || strings.HasPrefix(entry, "TESSERACT_INSTALL_LOGIN_THEME=") {
 			continue
 		}
 		env = append(env, entry)
 	}
 	env = append(env, "HOME="+homeDir)
-	env = append(env, "TESSERACT_INSTALL_ACTIVATE_THEME=0")
+	if os.Getenv("TESSERACT_INSTALL_ACTIVATE_THEME") == "" {
+		env = append(env, "TESSERACT_INSTALL_ACTIVATE_THEME=0")
+	}
 	env = append(env, "TESSERACT_INSTALL_LOGIN_THEME=0")
 	if os.Getenv("TESSERACT_FAKE_COMMIT") == "" {
 		env = append(env, "TESSERACT_FAKE_COMMIT="+fakeCommit)
@@ -519,6 +521,29 @@ func TestInstallerReplacesTheBinaryByRename(t *testing.T) {
 	}
 	if strings.Contains(text, `go build -o "${INSTALL_DIR}/${APP}"`) || strings.Contains(text, `cp "$binary_path" "${INSTALL_DIR}/${APP}"`) {
 		t.Fatal("install.sh still writes the live binary in place")
+	}
+}
+
+func TestInstallerRunsThemeHookAfterActivatingTheme(t *testing.T) {
+	homeDir, sourceBinary := installerHome(t)
+	binDir := t.TempDir()
+	orderLog := filepath.Join(t.TempDir(), "order.log")
+	t.Setenv("ORDER_LOG", orderLog)
+	t.Setenv("TESSERACT_INSTALL_ACTIVATE_THEME", "1")
+	writeExecutable(t, filepath.Join(binDir, "omarchy"), "#!/usr/bin/env bash\nprintf 'omarchy:%s\n' \"$*\" >> \"$ORDER_LOG\"\n")
+	writeExecutable(t, filepath.Join(binDir, "tmux"), "#!/usr/bin/env bash\nprintf 'tmux:%s\n' \"$*\" >> \"$ORDER_LOG\"\nexit 0\n")
+
+	_ = runInstaller(t, homeDir, binDir, "from", sourceBinary)
+
+	data, err := os.ReadFile(orderLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logText := string(data)
+	omarchyIdx := strings.Index(logText, "omarchy:theme set tesseract")
+	tmuxIdx := strings.Index(logText, "tmux:set-option -g window-style fg=#ffffff,bg=default")
+	if omarchyIdx < 0 || tmuxIdx < 0 || tmuxIdx < omarchyIdx {
+		t.Fatalf("expected tesseract-theme hook tmux reset after omarchy theme set tesseract:\n%s", logText)
 	}
 }
 
