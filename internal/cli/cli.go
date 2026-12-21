@@ -170,8 +170,8 @@ features:
 
   keep the Grok, Claude, Codex, and Antigravity themes, Grok memory, Claude and Antigravity permission mode,
   and the Codex key bindings in the tool record; apply writes only the keys tesseract owns in
-  each tool's files and never runs Omarchy; Claude's keybindings.json is claude/keybindings.json
-  in git, and install.sh installs it
+  each tool's files and never runs Omarchy; Claude's and Antigravity's keybindings.json are
+  claude/keybindings.json and agy/keybindings.json in git, and install.sh installs them
   # tool list | tool snapshot [grok|claude|codex|agy] | tool apply [grok|claude|codex|agy]
   tesseract tool list
   tesseract tool snapshot

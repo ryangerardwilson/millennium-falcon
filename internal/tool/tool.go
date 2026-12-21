@@ -1,6 +1,6 @@
 // Package tool keeps the agent tool record: the theme, permission, key, and memory settings of
 // Grok, Claude, Codex, and Antigravity that tesseract owns inside files each tool also
-// writes. A whole file tesseract owns, such as ~/.claude/keybindings.json,
+// writes. A whole file tesseract owns, such as ~/.claude/keybindings.json or ~/.gemini/antigravity-cli/keybindings.json,
 // lives in git instead and is not in the record. The
 // record lives in its own sqlite database, tesseract-tools, kept by
 // internal/appdb. It is not the desktop record and runs no Omarchy command.
@@ -29,6 +29,10 @@ const Usage = "tesseract tool list | tesseract tool snapshot [grok|claude|codex|
 
 // errClaudeKeysInGit answers bind and unbind for claude.
 const errClaudeKeysInGit = "claude keybindings live in claude/keybindings.json in the tesseract repo; " +
+	"edit it there, land it on origin/main, and install.sh installs it"
+
+// errAgyKeysInGit answers bind and unbind for agy.
+const errAgyKeysInGit = "agy keybindings live in agy/keybindings.json in the tesseract repo; " +
 	"edit it there, land it on origin/main, and install.sh installs it"
 
 // Run runs one tool command, argv after the word tool, and returns its exit
@@ -331,11 +335,13 @@ func bind(args []string, out io.Writer, errOut io.Writer) error {
 }
 
 // bindingRow is the row a bind writes. A codex chord list is
-// comma-separated. claude is refused: its keybindings file is in git.
+// comma-separated. claude and agy are refused: their keybindings files are in git.
 func bindingRow(args []string) (Binding, error) {
 	switch args[0] {
 	case "claude":
 		return Binding{}, fmt.Errorf("tool bind claude: %s", errClaudeKeysInGit)
+	case "agy":
+		return Binding{}, fmt.Errorf("tool bind agy: %s", errAgyKeysInGit)
 	case "codex":
 		if err := codexScope(args[1]); err != nil {
 			return Binding{}, err
@@ -368,6 +374,8 @@ func unbind(args []string, out io.Writer, errOut io.Writer) error {
 	switch name {
 	case "claude":
 		return fmt.Errorf("tool unbind claude: %s", errClaudeKeysInGit)
+	case "agy":
+		return fmt.Errorf("tool unbind agy: %s", errAgyKeysInGit)
 	case "codex":
 		if err := codexScope(scope); err != nil {
 			return err

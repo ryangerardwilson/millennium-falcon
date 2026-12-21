@@ -1,0 +1,6 @@
+{
+  "navigation.half_page_up": ["ctrl+k", "shift+up"],
+  "navigation.half_page_down": ["ctrl+j", "shift+down"],
+  "prompt.insert_newline": ["shift+enter"],
+  "subagent.approve_fast": []
+}

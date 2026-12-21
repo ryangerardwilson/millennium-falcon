@@ -57,8 +57,9 @@ Whole files tesseract owns, which no other program writes, live in this repo
 and are installed only from a clean commit on `origin/main`. Run from a checkout,
 `install.sh` installs `hypr/tesseract.lua` as `~/.config/hypr/tesseract.lua`, with
 `@HOME@` replaced by your home, `hypr/launch-chromium-devtools.sh` as
-`~/.config/hypr/launch-chromium-devtools.sh`, and `claude/keybindings.json` as
-`~/.claude/keybindings.json`. It refuses when those files are uncommitted or HEAD
+`~/.config/hypr/launch-chromium-devtools.sh`, `claude/keybindings.json` as
+`~/.claude/keybindings.json`, and `agy/keybindings.json` as
+`~/.gemini/antigravity-cli/keybindings.json`. It refuses when those files are uncommitted or HEAD
 is not on `origin/main`. Sqlite keeps only single keys inside files another
 program also writes, and never the same bytes as git.
 
@@ -683,10 +684,11 @@ tesseract tool unbind codex composer queue
 - `apply` changes only the owned keys and leaves every other byte alone. It
   never reads Codex's other tables, so provider tokens and hook state stay out
   of the record and the output.
-- `~/.claude/keybindings.json` is a whole file tesseract owns, so its source is
-  `claude/keybindings.json` in this repo and `install.sh` installs it. `tool
-  snapshot` and `tool apply` never read or write it, and `tool bind claude` and
-  `tool unbind claude` are refused.
+- `~/.claude/keybindings.json` and `~/.gemini/antigravity-cli/keybindings.json`
+  are whole files tesseract owns, so their sources are `claude/keybindings.json`
+  and `agy/keybindings.json` in this repo and `install.sh` installs them. `tool
+  snapshot` and `tool apply` never read or write them, and `tool bind`/`unbind`
+  for `claude` and `agy` are refused.
 - Only `pager.toml` is created when missing.
   `config.toml` and Claude `settings.json` must exist, or the command fails and
   changes nothing. Naming Antigravity when its settings file is missing also fails.

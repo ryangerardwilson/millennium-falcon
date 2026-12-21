@@ -58,7 +58,7 @@ func TestApplyAfterSnapshotKeepsEveryByte(t *testing.T) {
 	if want := "grok: up to date\nclaude: up to date\ncodex: up to date\nagy: up to date\n"; out != want {
 		t.Fatalf("apply printed %q, want %q", out, want)
 	}
-	for rel, want := range map[string]string{grokConfig: grokConfigFixture, claudeSettings: claudeSettingsFixture, claudeKeysPath: claudeKeysFixture, codexConfig: codexConfigFixture, agySettings: agySettingsFixture} {
+	for rel, want := range map[string]string{grokConfig: grokConfigFixture, claudeSettings: claudeSettingsFixture, claudeKeysPath: claudeKeysFixture, codexConfig: codexConfigFixture, agySettings: agySettingsFixture, agyKeysPath: agyKeysFixture} {
 		if got := env.read(rel); got != want {
 			t.Errorf("%s changed:\n%s", rel, got)
 		}
@@ -200,6 +200,31 @@ func TestClaudeKeybindingsAreNotInTheRecord(t *testing.T) {
 	}
 	if got := env.mustRun("list"); strings.Contains(got, "claude\tbind") {
 		t.Fatalf("the record holds claude bindings:\n%s", got)
+	}
+}
+
+func TestAgyKeybindingsAreNotInTheRecord(t *testing.T) {
+	env := newEnv(t)
+	env.mustRun("snapshot", "agy")
+	if err := os.Remove(env.path(agyKeysPath)); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, argv := range [][]string{
+		{"bind", "agy", "Global", "ctrl+k", "navigation.half_page_up"},
+		{"unbind", "agy", "Global", "ctrl+k"},
+	} {
+		code, _, errOut := env.run(argv...)
+		if code == 0 || !strings.Contains(errOut, "agy/keybindings.json in the tesseract repo") {
+			t.Fatalf("%v: code = %d, stderr = %q", argv, code, errOut)
+		}
+	}
+	env.mustRun("apply", "agy")
+	if _, err := os.Stat(env.path(agyKeysPath)); !os.IsNotExist(err) {
+		t.Fatalf("apply wrote agy keybindings.json: %v", err)
+	}
+	if got := env.mustRun("list"); strings.Contains(got, "agy\tbind") {
+		t.Fatalf("the record holds agy bindings:\n%s", got)
 	}
 }
 

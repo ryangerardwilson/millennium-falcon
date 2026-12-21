@@ -95,6 +95,18 @@ const claudeKeysFixture = `{
 }
 `
 
+// agyKeysPath is the Antigravity keybindings file install.sh installs from
+// git. No tool command reads or writes it; the tests keep one in place to prove it.
+const agyKeysPath = ".gemini/antigravity-cli/keybindings.json"
+
+const agyKeysFixture = `{
+  "navigation.half_page_up": ["ctrl+k", "shift+up"],
+  "navigation.half_page_down": ["ctrl+j", "shift+down"],
+  "prompt.insert_newline": ["shift+enter"],
+  "subagent.approve_fast": []
+}
+`
+
 const agySettingsFixture = `{
   "altScreenMode": "always",
   "colorScheme": "terminal",
@@ -180,6 +192,7 @@ func newEnv(t *testing.T) *testEnv {
 	env.write(claudeKeysPath, claudeKeysFixture)
 	env.write(codexConfig, codexConfigFixture)
 	env.write(agySettings, agySettingsFixture)
+	env.write(agyKeysPath, agyKeysFixture)
 	return env
 }
 
