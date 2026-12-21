@@ -494,6 +494,8 @@ func TestInstallerInstallsTheOwnedFilesWithHomeExpanded(t *testing.T) {
 	for rel, dest := range map[string]string{
 		"hypr/launch-chromium-devtools.sh": filepath.Join(homeDir, ".config", "hypr", "launch-chromium-devtools.sh"),
 		"claude/keybindings.json":          filepath.Join(homeDir, ".claude", "keybindings.json"),
+		"alacritty/alacritty.toml":         filepath.Join(homeDir, ".config", "alacritty", "alacritty.toml"),
+		"zathura/zathurarc":                filepath.Join(homeDir, ".config", "zathura", "zathurarc"),
 	} {
 		want, err := os.ReadFile(rel)
 		if err != nil {
@@ -593,7 +595,7 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 }
 
 func TestOwnedFilesHoldNoHomePathOrSecret(t *testing.T) {
-	for _, rel := range []string{"hypr/tesseract.lua", "hypr/launch-chromium-devtools.sh", "claude/keybindings.json", "keyd/keyd.config"} {
+	for _, rel := range []string{"hypr/tesseract.lua", "hypr/launch-chromium-devtools.sh", "claude/keybindings.json", "keyd/keyd.config", "alacritty/alacritty.toml", "zathura/zathurarc"} {
 		data, err := os.ReadFile(rel)
 		if err != nil {
 			t.Fatal(err)

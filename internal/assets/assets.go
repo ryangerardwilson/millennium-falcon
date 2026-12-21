@@ -83,6 +83,26 @@ func WriteChromium(appDir, binDir string) error {
 	return writeIfChanged(filepath.Join(binDir, "tesseract-ensure-chromium"), script, 0o755)
 }
 
+// WriteAlacritty writes the embedded personal Alacritty configuration into
+// configDir/alacritty/alacritty.toml when missing or changed.
+func WriteAlacritty(configDir string) error {
+	data, err := root.Assets.ReadFile("alacritty/alacritty.toml")
+	if err != nil {
+		return err
+	}
+	return writeIfChanged(filepath.Join(configDir, "alacritty", "alacritty.toml"), data, 0o644)
+}
+
+// WriteZathura writes the embedded personal Zathura configuration into
+// configDir/zathura/zathurarc when missing or changed.
+func WriteZathura(configDir string) error {
+	data, err := root.Assets.ReadFile("zathura/zathurarc")
+	if err != nil {
+		return err
+	}
+	return writeIfChanged(filepath.Join(configDir, "zathura", "zathurarc"), data, 0o644)
+}
+
 func writeIfChanged(path string, data []byte, mode fs.FileMode) error {
 	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, data) {
 		if info, statErr := os.Stat(path); statErr == nil && info.Mode().Perm() == mode {

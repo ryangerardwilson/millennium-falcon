@@ -285,7 +285,7 @@ require_binary_on_main() {
 # OWNED_FILES are whole files tesseract owns and no other program writes.
 # Git holds them, and they are installed only from a clean commit on
 # origin/main.
-OWNED_FILES=(hypr/tesseract.lua hypr/launch-chromium-devtools.sh claude/keybindings.json)
+OWNED_FILES=(hypr/tesseract.lua hypr/launch-chromium-devtools.sh claude/keybindings.json alacritty/alacritty.toml zathura/zathurarc)
 
 # check_owned_files refuses an install whose checkout holds the owned files
 # but is dirty there or not on origin/main. A root without them, such as a
@@ -308,7 +308,7 @@ install_owned_files() {
   local root body tmp
   root="$(installer_root)"
   [[ -f "$root/${OWNED_FILES[0]}" ]] || return 0
-  mkdir -p "$HOME/.config/hypr" "$HOME/.claude"
+  mkdir -p "$HOME/.config/hypr" "$HOME/.claude" "$HOME/.config/alacritty" "$HOME/.config/zathura"
   body="$(cat "$root/hypr/tesseract.lua")"
   tmp="$(mktemp "$HOME/.config/hypr/.tesseract.lua.XXXXXX")"
   printf '%s\n' "${body//@HOME@/"$HOME"}" > "$tmp"
@@ -316,6 +316,8 @@ install_owned_files() {
   mv -f "$tmp" "$HOME/.config/hypr/tesseract.lua"
   install -m 0755 "$root/hypr/launch-chromium-devtools.sh" "$HOME/.config/hypr/launch-chromium-devtools.sh"
   install -m 0644 "$root/claude/keybindings.json" "$HOME/.claude/keybindings.json"
+  install -m 0644 "$root/alacritty/alacritty.toml" "$HOME/.config/alacritty/alacritty.toml"
+  install -m 0644 "$root/zathura/zathurarc" "$HOME/.config/zathura/zathurarc"
 }
 
 install_omarchy_theme() {
