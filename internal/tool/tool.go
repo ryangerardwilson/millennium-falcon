@@ -257,7 +257,10 @@ func apply(names []string, explicit bool, out io.Writer, errOut io.Writer) error
 			break
 		}
 	}
-	return EnsureL337MCP(home, names)
+	if err := EnsureL337MCP(home, names); err != nil {
+		return err
+	}
+	return EnsureC3poAstHooks(home, names)
 }
 
 // change runs one set, bind, or unbind. A tool with no rows yet is read from

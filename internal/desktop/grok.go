@@ -13,5 +13,9 @@ func applyGrok(_ Record, _ io.Writer) error {
 	if err := tool.EnsureGrokLauncher(home); err != nil {
 		return err
 	}
-	return tool.EnsureL337MCP(home, []string{"grok", "claude", "codex", "agy"})
+	all := []string{"grok", "claude", "codex", "agy"}
+	if err := tool.EnsureL337MCP(home, all); err != nil {
+		return err
+	}
+	return tool.EnsureC3poAstHooks(home, all)
 }
