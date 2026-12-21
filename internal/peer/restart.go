@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
+	"github.com/ryangerardwilson/tesseract/internal/snapshot"
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
 
@@ -21,6 +23,8 @@ func RestartSessions(api *tmux.API, out io.Writer) (int, error) {
 	here := api.Env["TMUX_PANE"]
 	left := 0
 	restarted := 0
+	restartedSessions := make([]string, 0)
+	seenSession := map[string]bool{}
 	for _, pane := range panes {
 		if pane.SessionName == tmux.IndexSessionName {
 			continue
@@ -39,11 +43,19 @@ func RestartSessions(api *tmux.API, out io.Writer) (int, error) {
 			left++
 			continue
 		}
+		_ = snapshot.MarkRestoredSeen(api.Env["HOME"], []string{pane.SessionName}, time.Now())
 		if err := respawnAgent(api, pane.PaneID, dir, command); err != nil {
 			return left, err
 		}
+		if !seenSession[pane.SessionName] {
+			seenSession[pane.SessionName] = true
+			restartedSessions = append(restartedSessions, pane.SessionName)
+		}
 		fmt.Fprintf(out, "%s\trestarted\n", address)
 		restarted++
+	}
+	if len(restartedSessions) > 0 {
+		_ = snapshot.MarkRestoredSeen(api.Env["HOME"], restartedSessions, time.Now())
 	}
 	if restarted == 0 && left == 0 {
 		fmt.Fprintln(out, "no agent sessions to restart")

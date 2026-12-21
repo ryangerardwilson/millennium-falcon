@@ -110,6 +110,13 @@ func RecordAgentActivity(home string, activity []AgentActivity, now time.Time) (
 	return unseen, nil
 }
 
+// MarkRestoredSeen marks each restored or restarted session as seen at now,
+// so startup work while detached is not reported as unseen until the operator
+// attaches that session.
+func MarkRestoredSeen(home string, sessions []string, now time.Time) error {
+	return markRestoredSeen(home, sessions, now)
+}
+
 // markRestoredSeen marks each session that restore brought back as seen at
 // now. A session restore skipped or did not reach keeps its state.
 func markRestoredSeen(home string, restored []string, now time.Time) error {

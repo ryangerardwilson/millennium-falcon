@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/ryangerardwilson/tesseract/internal/snapshot"
 )
 
 func TestAgyIDFromTargetsPrefersConversationDBOverPresenceLock(t *testing.T) {
@@ -89,5 +92,65 @@ func TestRestartSessionsResumesClaudePaneViaSessionFile(t *testing.T) {
 	start := mustTmux(t, api, "display-message", "-p", "-t", pane, "#{pane_start_command}")
 	if !strings.Contains(start, "claude --resume") || !strings.Contains(start, id) {
 		t.Fatalf("start command %q", start)
+	}
+}
+
+func TestRestartSessionsMarksRestartedSessionSeen(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SQLX_ROOT", filepath.Join(dir, "sqlx"))
+	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(dir, "run"))
+	id := "01a00000-0000-7000-8000-000000000099"
+	log := filepath.Join(dir, "grok.log")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"" + log + "\"\nwhile true; do sleep 1; done\n"
+	grokBin := filepath.Join(dir, "grok")
+	if err := os.WriteFile(grokBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	api := privateServer(t)
+	api.Env["HOME"] = dir
+	newSession(t, api, "abc")
+	pane := mustTmux(t, api, "display-message", "-p", "-t", "=abc:", "#{pane_id}")
+	mustTmux(t, api, "respawn-pane", "-k", "-t", pane, grokBin, "--resume", id)
+	waitLog(t, log, "--resume "+id)
+
+	if _, err := snapshot.WriteRuntimeSnapshot(api, nil); err != nil {
+		t.Fatalf("WriteRuntimeSnapshot: %v", err)
+	}
+	// Prior working poll before restart.
+	now := time.Now()
+	if _, err := snapshot.RecordAgentActivity(dir, []snapshot.AgentActivity{{Name: "abc", Total: 1, Working: 1}}, now.Add(-time.Minute)); err != nil {
+		t.Fatalf("RecordAgentActivity pre: %v", err)
+	}
+
+	out, code := cli(t, api, "restart", "sessions")
+	if code != 0 || !strings.Contains(out, "abc 1\trestarted") {
+		t.Fatalf("restart: %d %s", code, out)
+	}
+
+	// Detached startup spin followed by settling idle must NOT mark abc unseen.
+	if _, err := snapshot.RecordAgentActivity(dir, []snapshot.AgentActivity{{Name: "abc", Total: 1, Working: 1}}, now.Add(5*time.Second)); err != nil {
+		t.Fatalf("RecordAgentActivity boot: %v", err)
+	}
+	unseen, err := snapshot.RecordAgentActivity(dir, []snapshot.AgentActivity{{Name: "abc", Total: 1, Working: 0}}, now.Add(10*time.Second))
+	if err != nil {
+		t.Fatalf("RecordAgentActivity settle: %v", err)
+	}
+	if unseen["abc"] {
+		t.Fatalf("restarted session abc was wrongly marked unseen")
+	}
+
+	// Once attached, subsequent detached work that settles IS unseen.
+	if _, err := snapshot.RecordAgentActivity(dir, []snapshot.AgentActivity{{Name: "abc", Attached: true, Total: 1}}, now.Add(20*time.Second)); err != nil {
+		t.Fatalf("RecordAgentActivity attach: %v", err)
+	}
+	if _, err := snapshot.RecordAgentActivity(dir, []snapshot.AgentActivity{{Name: "abc", Total: 1, Working: 1}}, now.Add(30*time.Second)); err != nil {
+		t.Fatalf("RecordAgentActivity work: %v", err)
+	}
+	unseen, err = snapshot.RecordAgentActivity(dir, []snapshot.AgentActivity{{Name: "abc", Total: 1, Working: 0}}, now.Add(40*time.Second))
+	if err != nil {
+		t.Fatalf("RecordAgentActivity real settle: %v", err)
+	}
+	if !unseen["abc"] {
+		t.Fatalf("expected real post-attach work to mark abc unseen")
 	}
 }
