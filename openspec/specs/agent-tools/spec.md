@@ -5,7 +5,7 @@ Define the agent tool record: the Grok, Claude, Codex, and Antigravity theme, pe
 ## Requirements
 ### Requirement: The tool commands are the only writer of owned tool keys
 
-`tesseract tool` SHALL be the only writer the operator uses for the theme, permission, and key settings tesseract owns inside Grok, Claude, Codex, and Antigravity files that the tool also writes. The owned keys SHALL be exactly: in `~/.grok/config.toml`, `[ui] theme`, `[ui] vim_mode`, and `[features] terminal_theme`; in `~/.grok/pager.toml`, `[scrollback.blocks.prompt] bg`; in `~/.claude/settings.json`, `theme`, `tui`, `permissions.defaultMode`, and `skipDangerousModePermissionPrompt`; in `~/.codex/config.toml`, the top-level `theme` and the tables `[tui.keymap.global]`, `[tui.keymap.composer]`, and `[tui.keymap.pager]`; in `~/.gemini/antigravity-cli/settings.json`, `colorScheme`, `altScreenMode`, `toolPermission`, and `artifactReviewPolicy`. `~/.claude/keybindings.json` is a whole file tesseract owns: its source SHALL be `claude/keybindings.json` in the tesseract repo, installed by `install.sh`, and no tool command SHALL read or write it. `tesseract set theme` SHALL remain the Omarchy theme. The tool commands MUST NOT go through `tesseract set theme`, the desktop record, or any Omarchy command, and the desktop parser MUST reject them.
+`tesseract tool` SHALL be the only writer the operator uses for the theme, permission, key, and memory settings tesseract owns inside Grok, Claude, Codex, and Antigravity files that the tool also writes. The owned keys SHALL be exactly: in `~/.grok/config.toml`, `[ui] theme`, `[ui] vim_mode`, `[features] terminal_theme`, and `[memory_v2] enabled`; in `~/.grok/pager.toml`, `[scrollback.blocks.prompt] bg`; in `~/.claude/settings.json`, `theme`, `tui`, `permissions.defaultMode`, and `skipDangerousModePermissionPrompt`; in `~/.codex/config.toml`, the top-level `theme` and the tables `[tui.keymap.global]`, `[tui.keymap.composer]`, and `[tui.keymap.pager]`; in `~/.gemini/antigravity-cli/settings.json`, `colorScheme`, `altScreenMode`, `toolPermission`, and `artifactReviewPolicy`. `~/.claude/keybindings.json` is a whole file tesseract owns: its source SHALL be `claude/keybindings.json` in the tesseract repo, installed by `install.sh`, and no tool command SHALL read or write it. `tesseract set theme` SHALL remain the Omarchy theme. The tool commands MUST NOT go through `tesseract set theme`, the desktop record, or any Omarchy command, and the desktop parser MUST reject them.
 
 #### Scenario: set theme stays the Omarchy theme
 
@@ -42,7 +42,7 @@ Tesseract SHALL keep the tool record in the sqlite database `tesseract-tools` at
 
 ### Requirement: snapshot reads and apply writes only owned keys
 
-`tesseract tool snapshot [grok|claude|codex|agy]` SHALL read the owned keys of the named tool, or of Grok, Claude, Codex, and Antigravity when no tool is named, and replace that tool's rows. `tesseract tool apply [grok|claude|codex|agy]` SHALL write the named tool's rows, or those four tools' rows, into their files. Apply SHALL change only the owned keys and MUST leave every other byte of each file unchanged. A Claude apply that writes `permissions.defaultMode` MUST leave every other key inside `permissions` unchanged. Snapshot and apply MUST NOT copy any other key into the record, a log, or the output, and MUST NOT read, write, or create `~/.claude/keybindings.json`. A missing file SHALL be created only for `~/.grok/pager.toml`. When `~/.grok/config.toml`, `~/.claude/settings.json`, or `~/.codex/config.toml` is missing, the command MUST fail and MUST change nothing. When no tool is named and `~/.gemini/antigravity-cli/settings.json` is missing, snapshot and apply SHALL skip Antigravity and say so on stderr. When Antigravity is named and that file is missing, the command MUST fail and MUST change nothing. Key order in `settings.json` MUST be kept for keys tesseract does not own.
+`tesseract tool snapshot [grok|claude|codex|agy]` SHALL read the owned keys of the named tool, or of Grok, Claude, Codex, and Antigravity when no tool is named, and replace that tool's rows. `tesseract tool apply [grok|claude|codex|agy]` SHALL write the named tool's rows, or those four tools' rows, into their files. Apply SHALL change only the owned keys and MUST leave every other byte of each file unchanged. A Claude apply that writes `permissions.defaultMode` MUST leave every other key inside `permissions` unchanged. A Grok apply that writes `[memory_v2] enabled` MUST leave `[memory] enabled` and every other Grok memory key unchanged. Snapshot and apply MUST NOT copy any other key into the record, a log, or the output, and MUST NOT read, write, or create `~/.claude/keybindings.json`. A missing file SHALL be created only for `~/.grok/pager.toml`. When `~/.grok/config.toml`, `~/.claude/settings.json`, or `~/.codex/config.toml` is missing, the command MUST fail and MUST change nothing. When no tool is named and `~/.gemini/antigravity-cli/settings.json` is missing, snapshot and apply SHALL skip Antigravity and say so on stderr. When Antigravity is named and that file is missing, the command MUST fail and MUST change nothing. Key order in `settings.json` MUST be kept for keys tesseract does not own. When `[memory_v2] enabled` is absent, snapshot MUST record no Grok memory row.
 
 #### Scenario: Apply leaves the Codex provider token alone
 
@@ -86,6 +86,19 @@ Tesseract SHALL keep the tool record in the sqlite database `tesseract-tools` at
 - **THEN** `permissions.defaultMode` MUST be `bypassPermissions`
 - **AND** `permissions.allow` MUST stay at the same place with the same bytes
 
+#### Scenario: Snapshot skips a missing Grok memory key
+
+- **GIVEN** `~/.grok/config.toml` has no `[memory_v2] enabled`
+- **WHEN** the operator runs `tesseract tool snapshot grok`
+- **THEN** the record MUST hold no Grok memory row
+
+#### Scenario: Apply leaves the older Grok memory key alone
+
+- **GIVEN** `~/.grok/config.toml` holds `[memory] enabled = false` and the record holds Grok memory `true`
+- **WHEN** the operator runs `tesseract tool apply grok`
+- **THEN** `[memory_v2] enabled` MUST be `true`
+- **AND** `[memory] enabled` MUST stay `false` at the same place with the same bytes
+
 ### Requirement: list prints the tool record
 
 `tesseract tool list` SHALL print every row, one tab-separated line per row: the tool, `setting`, the name, and the value; or `codex`, `bind`, the Codex scope, the action, and the comma-separated chords.
@@ -98,7 +111,7 @@ Tesseract SHALL keep the tool record in the sqlite database `tesseract-tools` at
 
 ### Requirement: set and codex bind write the record and apply that tool
 
-`tesseract tool set grok theme <name>`, `set grok vim on|off`, `set grok prompt-bg <value>`, `set claude theme <name>`, `set claude tui <name>`, `set claude permission-mode <name>`, `set claude skip-permission-prompt on|off`, `set codex theme <name>`, `set agy color-scheme <name>`, `set agy alt-screen <name>`, `set agy tool-permission <name>`, and `set agy artifact-review <name>` SHALL write one setting row. `tesseract tool bind codex <scope> <action> <chord>[,<chord>...]` SHALL write one binding row, and `tesseract tool unbind codex <scope> <action>` SHALL remove one. Each SHALL then apply that one tool. When the tool has no rows yet, its files SHALL be read into the record first. `tesseract tool bind claude` and `tesseract tool unbind claude` MUST fail with an error that names `claude/keybindings.json` and MUST write nothing. Grok has no keybindings file; `vim` is its key setting.
+`tesseract tool set grok theme <name>`, `set grok vim on|off`, `set grok memory on|off`, `set grok prompt-bg <value>`, `set claude theme <name>`, `set claude tui <name>`, `set claude permission-mode <name>`, `set claude skip-permission-prompt on|off`, `set codex theme <name>`, `set agy color-scheme <name>`, `set agy alt-screen <name>`, `set agy tool-permission <name>`, and `set agy artifact-review <name>` SHALL write one setting row. `tesseract tool bind codex <scope> <action> <chord>[,<chord>...]` SHALL write one binding row, and `tesseract tool unbind codex <scope> <action>` SHALL remove one. Each SHALL then apply that one tool. When the tool has no rows yet, its files SHALL be read into the record first. `tesseract tool bind claude` and `tesseract tool unbind claude` MUST fail with an error that names `claude/keybindings.json` and MUST write nothing. Grok has no keybindings file; `vim` is its key setting. `set grok memory on` SHALL store `true`, and `set grok memory off` SHALL store `false`. When `[memory_v2]` is missing, apply SHALL create that table and write `enabled`.
 
 #### Scenario: Vim mode is turned off
 
@@ -126,6 +139,20 @@ Tesseract SHALL keep the tool record in the sqlite database `tesseract-tools` at
 - **WHEN** the operator runs `tesseract tool set agy color-scheme terminal`
 - **THEN** `colorScheme` MUST be `terminal`
 - **AND** the other key MUST be unchanged
+
+#### Scenario: Grok memory is turned on
+
+- **GIVEN** `~/.grok/config.toml` has `[memory_v2] enabled = false` and another key
+- **WHEN** the operator runs `tesseract tool set grok memory on`
+- **THEN** that line MUST read `enabled = true`
+- **AND** the other key MUST be unchanged
+
+#### Scenario: A missing Grok memory table is created
+
+- **GIVEN** `~/.grok/config.toml` has no `[memory_v2]` table
+- **WHEN** the operator runs `tesseract tool set grok memory on`
+- **THEN** the file MUST end with `[memory_v2]` and `enabled = true`
+- **AND** every earlier byte of the file MUST be unchanged
 
 ### Requirement: The tool record holds no Claude keybindings
 

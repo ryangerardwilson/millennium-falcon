@@ -168,7 +168,7 @@ features:
   tesseract clean plan
   tesseract clean disk
 
-  keep the Grok, Claude, Codex, and Antigravity themes, Claude and Antigravity permission mode,
+  keep the Grok, Claude, Codex, and Antigravity themes, Grok memory, Claude and Antigravity permission mode,
   and the Codex key bindings in the tool record; apply writes only the keys tesseract owns in
   each tool's files and never runs Omarchy; Claude's keybindings.json is claude/keybindings.json
   in git, and install.sh installs it
@@ -176,12 +176,13 @@ features:
   tesseract tool list
   tesseract tool snapshot
   tesseract tool apply codex
-  # tool set grok theme <name> | tool set grok vim on|off | tool set grok prompt-bg <value>
+  # tool set grok theme <name> | tool set grok vim on|off | tool set grok memory on|off | tool set grok prompt-bg <value>
   # tool set claude theme <name> | tool set claude tui <name> | tool set claude permission-mode <name>
   # tool set claude skip-permission-prompt on|off | tool set codex theme <name>
   # tool set agy color-scheme <name> | tool set agy alt-screen <name>
   # tool set agy tool-permission <name> | tool set agy artifact-review <name>
   tesseract tool set grok vim on
+  tesseract tool set grok memory on
   tesseract tool set codex theme mono-dark
   # tool bind codex <scope> <action> <chord>[,<chord>...] | tool unbind codex <scope> <action>
   tesseract tool bind codex pager scroll_up up,k,ctrl-k

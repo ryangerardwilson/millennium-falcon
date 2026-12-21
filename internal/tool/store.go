@@ -12,8 +12,8 @@ import (
 const databaseName = "tesseract-tools"
 
 // tool_setting holds one row per tool and name: theme, vim_mode,
-// terminal_theme, and prompt_bg for grok, theme, tui, and permission mode
-// for claude, theme for codex, and color scheme, screen mode, and permission
+// terminal_theme, memory, and prompt_bg for grok, theme, tui, and permission
+// mode for claude, theme for codex, and color scheme, screen mode, and permission
 // mode for agy.
 const settingModel = "model tool_setting\n" +
 	"  id integer primary key\n" +

@@ -171,7 +171,7 @@ func TestHelpListsToolCommands(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	for _, command := range []string{"tesseract tool list", "tesseract tool snapshot", "tesseract tool apply", "tesseract tool set grok vim", "tesseract tool set codex theme", "tesseract tool bind codex", "tesseract tool unbind codex"} {
+	for _, command := range []string{"tesseract tool list", "tesseract tool snapshot", "tesseract tool apply", "tesseract tool set grok vim", "tesseract tool set grok memory", "tesseract tool set codex theme", "tesseract tool bind codex", "tesseract tool unbind codex"} {
 		if !strings.Contains(out.String(), command) {
 			t.Errorf("help is missing %q", command)
 		}

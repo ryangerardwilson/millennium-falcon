@@ -633,7 +633,7 @@ the old s3 object are left in place. Install disables the old desk timer.
 
 ## Agent tools
 
-The Grok, Claude, Codex, and Antigravity TUI themes, the Claude and Antigravity
+The Grok, Claude, Codex, and Antigravity TUI themes, Grok memory, the Claude and Antigravity
 permission modes, and the Codex key bindings are their own tool kind. They never
 go through `tesseract set theme`, the desktop record, or Omarchy; `tesseract set theme`
 stays the Omarchy theme. Antigravity `colorScheme` `terminal` follows the terminal
@@ -648,6 +648,7 @@ tesseract tool vim snapshot
 tesseract tool vim apply
 tesseract tool set grok theme terminal
 tesseract tool set grok vim on
+tesseract tool set grok memory on
 tesseract tool set grok prompt-bg none
 tesseract tool set claude theme dark
 tesseract tool set claude tui fullscreen
@@ -664,7 +665,7 @@ tesseract tool unbind codex composer queue
 
 | Tool | File | Owned keys |
 | --- | --- | --- |
-| Grok | `~/.grok/config.toml` | `[ui] theme`, `[ui] vim_mode`, `[features] terminal_theme` |
+| Grok | `~/.grok/config.toml` | `[ui] theme`, `[ui] vim_mode`, `[features] terminal_theme`, `[memory_v2] enabled` |
 | Grok | `~/.grok/pager.toml` | `[scrollback.blocks.prompt] bg` |
 | Claude | `~/.claude/settings.json` | `theme`, `tui`, `permissions.defaultMode`, `skipDangerousModePermissionPrompt` |
 | Codex | `~/.codex/config.toml` | top-level `theme`, `[tui.keymap.global]`, `[tui.keymap.composer]`, `[tui.keymap.pager]` |
@@ -685,6 +686,7 @@ tesseract tool unbind codex composer queue
   `config.toml` and Claude `settings.json` must exist, or the command fails and
   changes nothing. Naming Antigravity when its settings file is missing also fails.
 - Grok has no keybindings file; `vim` is its key setting.
+- Grok memory is `[memory_v2] enabled`. `set grok memory on|off` writes `true` or `false`, and apply leaves `[memory] enabled` unchanged.
 - `tool vim snapshot` records `.vimrc`, `.vimrc.d`, `.config/vim`, and the
   `.vim` ftplugin, after, colors, plugin, and syntax directories. `tool vim
   apply` writes those files back. View, undo, and swap files stay local.

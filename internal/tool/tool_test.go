@@ -486,3 +486,72 @@ func TestOpenWidensAnOlderToolCheck(t *testing.T) {
 		t.Fatal("widening the tool check dropped the Grok theme")
 	}
 }
+
+func TestSnapshotSkipsAMissingGrokMemoryKey(t *testing.T) {
+	env := newEnv(t)
+
+	env.mustRun("snapshot", "grok")
+
+	if strings.Contains(env.mustRun("list"), "grok\tsetting\tmemory\t") {
+		t.Fatal("snapshot recorded a Grok memory row for a missing key")
+	}
+}
+
+func TestSnapshotReadsGrokMemoryAndLeavesOtherMemoryKeys(t *testing.T) {
+	env := newEnv(t)
+	config := grokConfigFixture + "\n[memory]\nenabled = false\n\n[memory_v2]\nenabled = true\nbatch_dream_enabled = true\n"
+	env.write(grokConfig, config)
+
+	out := env.mustRun("snapshot", "grok")
+
+	if want := "grok: 4 settings, 0 bindings\n"; out != want {
+		t.Fatalf("snapshot printed %q, want %q", out, want)
+	}
+	got := env.mustRun("list")
+	if !strings.Contains(got, "grok\tsetting\tmemory\ttrue") {
+		t.Fatalf("list missing Grok memory:\n%s", got)
+	}
+	if strings.Contains(got, "batch_dream") || strings.Contains(got, "enabled = false") {
+		t.Fatalf("list copied an unowned memory key:\n%s", got)
+	}
+}
+
+func TestSetGrokMemoryCreatesTheMissingTable(t *testing.T) {
+	env := newEnv(t)
+
+	env.mustRun("set", "grok", "memory", "on")
+
+	want := grokConfigFixture + "\n[memory_v2]\nenabled = true\n"
+	if got := env.read(grokConfig); got != want {
+		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, want)
+	}
+	if !strings.Contains(env.mustRun("list"), "grok\tsetting\tmemory\ttrue") {
+		t.Fatal("set memory on did not record the row")
+	}
+}
+
+func TestSetGrokMemoryOffChangesOnlyThatLine(t *testing.T) {
+	env := newEnv(t)
+	config := grokConfigFixture + "\n[memory_v2]\nenabled = true\n"
+	env.write(grokConfig, config)
+
+	env.mustRun("set", "grok", "memory", "off")
+
+	want := replaceOnce(t, config, "enabled = true\n", "enabled = false\n")
+	if got := env.read(grokConfig); got != want {
+		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestApplyGrokMemoryLeavesTheOlderMemoryKey(t *testing.T) {
+	env := newEnv(t)
+	config := grokConfigFixture + "\n[memory]\nenabled = false\n"
+	env.write(grokConfig, config)
+
+	env.mustRun("set", "grok", "memory", "on")
+
+	want := config + "\n[memory_v2]\nenabled = true\n"
+	if got := env.read(grokConfig); got != want {
+		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, want)
+	}
+}
