@@ -169,8 +169,12 @@ func TestInstallerInstallsSystemVitalsWidget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("missing installed SystemVitals.qml: %v", err)
 	}
-	if !strings.Contains(string(qmlBytes), `"SYSTEM"`) {
-		t.Fatalf("SystemVitals.qml missing SYSTEM header")
+	qmlText := string(qmlBytes)
+	if !strings.Contains(qmlText, `"Cpu"`) || !strings.Contains(qmlText, `Font.SmallCaps`) {
+		t.Fatalf("SystemVitals.qml missing WorldClock-style metric columns")
+	}
+	if strings.Contains(qmlText, "border.width") || strings.Contains(qmlText, "border.color") {
+		t.Fatalf("SystemVitals.qml must not render an outer border")
 	}
 
 	scriptPath := filepath.Join(launcherDir, "system-vitals.py")

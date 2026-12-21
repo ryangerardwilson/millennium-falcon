@@ -506,7 +506,7 @@ The installed `launch-or-focus.sh` SHALL treat `files` as Folio. It MUST focus a
 - **THEN** neither file MUST be rewritten
 
 ### Requirement: The Super+T launcher displays a system vitals widget above the Slack panel
-In the Super+T launcher's `tmux` view, `desktop/quickshell/omarchy-launcher/shell.qml` SHALL render a `SystemVitals` widget anchored directly above `SlackNotifications` on the right edge, matching its panel width and monochrome dark-glass visual chrome, and visible whenever `root.view === "tmux" && !root.musicaShown && !root.slackShown`. The widget SHALL poll `desktop/quickshell/omarchy-launcher/system-vitals.py` while the `tmux` view is active and SHALL display exact numeric readings alongside percentages for CPU, memory, disk, and battery. When no battery is present on the host, the battery row MUST remain visible in a dimmed unavailable state without failing the other three metrics.
+In the Super+T launcher's `tmux` view, `desktop/quickshell/omarchy-launcher/shell.qml` SHALL render a borderless `SystemVitals` widget anchored directly above `SlackNotifications` on the right edge, styled like `WorldClock` (floating typographic columns separated by 1px vertical hairlines with no outer border or background box), and visible whenever `root.view === "tmux" && !root.musicaShown && !root.slackShown`. The widget SHALL poll `desktop/quickshell/omarchy-launcher/system-vitals.py` while the `tmux` view is active and SHALL display exact numeric readings alongside percentages for CPU, memory, disk, and battery. When no battery is present on the host, the battery column MUST remain visible in a dimmed unavailable state without failing the other three metrics.
 
 #### Scenario: System vitals collector reports exact numbers and percentages
 - **GIVEN** a Linux host with `/proc/stat`, `/proc/meminfo`, a mounted root filesystem, and a battery under `/sys/class/power_supply/BAT*`
@@ -523,7 +523,7 @@ In the Super+T launcher's `tmux` view, `desktop/quickshell/omarchy-launcher/shel
 #### Scenario: SystemVitals anchors above SlackNotifications in the launcher
 - **GIVEN** `desktop/quickshell/omarchy-launcher/shell.qml`
 - **WHEN** the launcher renders the `tmux` view
-- **THEN** `SystemVitals` MUST be anchored to the right edge above `SlackNotifications`
+- **THEN** `SystemVitals` MUST be anchored to the right edge above `SlackNotifications` without a border or background box
 - **AND** `install.sh` MUST install `SystemVitals.qml` and executable `system-vitals.py` into `~/.config/quickshell/omarchy-launcher/`
 
 ### Requirement: Top bar activity widget names running background processes

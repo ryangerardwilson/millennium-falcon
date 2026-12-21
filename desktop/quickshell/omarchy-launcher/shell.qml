@@ -2293,12 +2293,13 @@ ShellRoot {
         SystemVitals {
             id: systemVitals
             visible: root.view === "tmux" && !root.musicaShown && !root.slackShown
+            accent: root.accent
             vitals: root.systemVitals
             refreshing: vitalsProc.running
             anchors.right: parent.right
             anchors.bottom: slackNotifications.top
             anchors.rightMargin: 24
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: 22
         }
 
         SlackNotifications {
