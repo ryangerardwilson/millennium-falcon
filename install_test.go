@@ -60,6 +60,9 @@ func tryInstaller(t *testing.T, homeDir string, pathPrefix string, args ...strin
 		env = append(env, "TESSERACT_INSTALL_ACTIVATE_THEME=0")
 	}
 	env = append(env, "TESSERACT_INSTALL_LOGIN_THEME=0")
+	if os.Getenv("TESSERACT_INSTALL_CHROMIUM") == "" {
+		env = append(env, "TESSERACT_INSTALL_CHROMIUM=0")
+	}
 	if os.Getenv("TESSERACT_FAKE_COMMIT") == "" {
 		env = append(env, "TESSERACT_FAKE_COMMIT="+fakeCommit)
 	}
@@ -254,7 +257,7 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(hook), `== "tesseract"`) || !strings.Contains(string(hook), "rgwos-ensure-chromium") {
+	if !strings.Contains(string(hook), `== "tesseract"`) || !strings.Contains(string(hook), "tesseract-ensure-chromium") || strings.Contains(string(hook), "rgwos-ensure-chromium") {
 		t.Fatalf("theme hook:\n%s", hook)
 	}
 }
@@ -544,6 +547,48 @@ func TestInstallerRunsThemeHookAfterActivatingTheme(t *testing.T) {
 	tmuxIdx := strings.Index(logText, "tmux:set-option -g window-style fg=#ffffff,bg=default")
 	if omarchyIdx < 0 || tmuxIdx < 0 || tmuxIdx < omarchyIdx {
 		t.Fatalf("expected tesseract-theme hook tmux reset after omarchy theme set tesseract:\n%s", logText)
+	}
+}
+
+func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
+	homeDir, sourceBinary := installerHome(t)
+	policyDir := t.TempDir()
+	copyURL := filepath.Join(homeDir, ".local", "share", "omarchy", "default", "chromium", "extensions", "copy-url")
+	if err := os.MkdirAll(copyURL, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	grokBin := filepath.Join(homeDir, ".grok", "bin", "grok")
+	if err := os.MkdirAll(filepath.Dir(grokBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, grokBin, "#!/usr/bin/env bash\necho grok-build\n")
+	t.Setenv("TESSERACT_INSTALL_CHROMIUM", "1")
+	t.Setenv("TESSERACT_CHROMIUM_POLICY_DIR", policyDir)
+	t.Setenv("TESSERACT_CHROMIUM_COPY_URL", copyURL)
+
+	_ = runInstaller(t, homeDir, "", "from", sourceBinary)
+
+	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "bin", "tesseract-ensure-chromium")); err != nil {
+		t.Fatalf("missing tesseract-ensure-chromium: %v", err)
+	}
+	flags, err := os.ReadFile(filepath.Join(homeDir, ".config", "chromium-flags.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extDir := filepath.Join(homeDir, ".tesseract", "app", "chromium", "extension")
+	if !strings.Contains(string(flags), "--load-extension="+copyURL+","+extDir+","+filepath.Join(extDir, "theme")) {
+		t.Fatalf("chromium-flags.conf:\n%s", flags)
+	}
+	if _, err := os.Stat(filepath.Join(policyDir, "tesseract-extension-settings.json")); err != nil {
+		t.Fatalf("missing tesseract-extension-settings.json: %v", err)
+	}
+	link, err := os.Readlink(filepath.Join(homeDir, ".local", "bin", "grok"))
+	if err != nil || link != grokBin {
+		t.Fatalf("grok link = %q %v", link, err)
+	}
+	dispatch, err := os.ReadFile(filepath.Join(homeDir, ".local", "state", "omarchy", "agent-accounts", "bin", "grok"))
+	if err != nil || !strings.Contains(string(dispatch), `exec "$HOME/.grok/bin/grok" "$@"`) {
+		t.Fatalf("grok dispatcher: %v\n%s", err, dispatch)
 	}
 }
 

@@ -27,7 +27,7 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		"internal/cli":               {"internal/assets", "internal/browser", "internal/clean", "internal/desktop", "internal/display", "internal/gitgate", "internal/keyd", "internal/musica/cli", "internal/peer", "internal/quickshell", "internal/reboot", "internal/slack", "internal/snapshot", "internal/space", "internal/spacenav", "internal/tmux", "internal/tool", "internal/version"},
 		"internal/slack":             {"internal/slack/app"},
 		"internal/slack/app":         {"internal/version"},
-		"internal/desktop":           {"internal/appdb", "internal/gitgate"},
+		"internal/desktop":           {"internal/appdb", "internal/assets", "internal/gitgate", "internal/tool"},
 		"internal/display":           nil,
 		"internal/gitgate":           nil,
 		"internal/keyd":              nil,

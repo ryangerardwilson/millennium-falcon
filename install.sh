@@ -460,8 +460,57 @@ EOF
   fi
 }
 
+install_chromium() {
+  local root
+  root="$(installer_root)/chromium"
+  if [[ -d "$root" ]]; then
+    mkdir -p "$APP_DIR/chromium/extension/src" "$APP_DIR/chromium/extension/theme" "$APP_DIR/chromium/policies/managed" "$APP_DIR/chromium/bin"
+    install -m 0644 "$root/extension/manifest.json" "$APP_DIR/chromium/extension/manifest.json"
+    install -m 0644 "$root/extension/src/background.js" "$APP_DIR/chromium/extension/src/background.js"
+    install -m 0644 "$root/extension/src/content.js" "$APP_DIR/chromium/extension/src/content.js"
+    install -m 0644 "$root/extension/theme/manifest.json" "$APP_DIR/chromium/extension/theme/manifest.json"
+    cp -f "$root/policies/managed/"*.json "$APP_DIR/chromium/policies/managed/"
+    chmod 0644 "$APP_DIR/chromium/policies/managed/"*.json
+    install -m 0755 "$root/bin/tesseract-ensure-chromium" "$APP_DIR/chromium/bin/tesseract-ensure-chromium"
+  fi
+  if [[ -f "$APP_DIR/chromium/bin/tesseract-ensure-chromium" ]]; then
+    mkdir -p "$INSTALL_DIR"
+    install -m 0755 "$APP_DIR/chromium/bin/tesseract-ensure-chromium" "$INSTALL_DIR/tesseract-ensure-chromium"
+  fi
+  if [[ "${TESSERACT_INSTALL_CHROMIUM:-1}" == "1" && -x "$INSTALL_DIR/tesseract-ensure-chromium" ]]; then
+    "$INSTALL_DIR/tesseract-ensure-chromium"
+  fi
+}
+
+install_grok_launcher() {
+  local grok_bin="$HOME/.grok/bin/grok"
+  [[ -e "$grok_bin" && ! -d "$grok_bin" ]] || return 0
+  mkdir -p "$PUBLIC_BIN_DIR"
+  ln -sfn "$grok_bin" "$PUBLIC_BIN_DIR/grok"
+  local dispatch_dir="$HOME/.local/state/omarchy/agent-accounts/bin"
+  mkdir -p "$dispatch_dir"
+  local tmp
+  tmp="$(mktemp "$dispatch_dir/.grok.tesseract-XXXXXX")"
+  cat > "$tmp" <<'EOF'
+#!/bin/bash
+# Managed by tesseract: select the Omarchy Grok account, then exec the Grok Build CLI.
+if [[ -z ${GROK_HOME:-} ]] && command -v omarchy-agent-account-home >/dev/null 2>&1; then
+  account_home=$(omarchy-agent-account-home grok)
+  export OMARCHY_AGENT_GROK_HOME="$account_home"
+  if [[ -n $account_home ]]; then
+    export GROK_HOME="$account_home"
+  fi
+fi
+exec "$HOME/.grok/bin/grok" "$@"
+EOF
+  chmod 0755 "$tmp"
+  mv -f "$tmp" "$dispatch_dir/grok"
+}
+
 finalize_install() {
   install_assets
+  install_chromium
+  install_grok_launcher
   install_slack_desk
   install_omarchy_theme
   install_owned_files

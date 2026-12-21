@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# Ensure the tesseract Chromium extension + black theme install contract.
+# Survives Omarchy refresh (flags rewrite) and theme-set (color.json rewrite).
+#
+# Optional env overrides (used by tests):
+#   TESSERACT_CHROMIUM_HOME, TESSERACT_CHROMIUM_FLAGS_FILE,
+#   TESSERACT_CHROMIUM_TEMPLATE_DIR, TESSERACT_CHROMIUM_POLICY_DIR,
+#   TESSERACT_CHROMIUM_COPY_URL, TESSERACT_CHROMIUM_EXT,
+#   TESSERACT_CHROMIUM_THEME, TESSERACT_CHROMIUM_LOCAL_STATE
+set -euo pipefail
+
+HOME_DIR="${TESSERACT_CHROMIUM_HOME:-${HOME:-}}"
+[[ -n "$HOME_DIR" ]] || { printf 'tesseract-ensure-chromium: HOME is unset\n' >&2; exit 1; }
+
+FLAGS_FILE="${TESSERACT_CHROMIUM_FLAGS_FILE:-$HOME_DIR/.config/chromium-flags.conf}"
+TEMPLATE_DIR="${TESSERACT_CHROMIUM_TEMPLATE_DIR:-$HOME_DIR/.tesseract/app/chromium/policies/managed}"
+POLICY_DIR="${TESSERACT_CHROMIUM_POLICY_DIR:-/etc/chromium/policies/managed}"
+LOCAL_STATE="${TESSERACT_CHROMIUM_LOCAL_STATE:-$HOME_DIR/.config/chromium/Local State}"
+CHROME_URLS_EXPERIMENT="extensions-on-chrome-urls"
+
+if [[ -n "${TESSERACT_CHROMIUM_COPY_URL:-}" ]]; then
+  COPY_URL="$TESSERACT_CHROMIUM_COPY_URL"
+elif [[ -d "$HOME_DIR/.local/share/omarchy/default/chromium/extensions/copy-url" ]]; then
+  COPY_URL="$HOME_DIR/.local/share/omarchy/default/chromium/extensions/copy-url"
+else
+  COPY_URL="/usr/share/omarchy/default/chromium/extensions/copy-url"
+fi
+
+TESSERACT_EXT="${TESSERACT_CHROMIUM_EXT:-$HOME_DIR/.tesseract/app/chromium/extension}"
+TESSERACT_THEME="${TESSERACT_CHROMIUM_THEME:-$HOME_DIR/.tesseract/app/chromium/extension/theme}"
+LOAD_EXTENSION="$COPY_URL,$TESSERACT_EXT,$TESSERACT_THEME"
+
+die() {
+  printf 'tesseract-ensure-chromium: %s\n' "$*" >&2
+  exit 1
+}
+
+ensure_paths() {
+  [[ -d "$COPY_URL" ]] || die "missing copy-url extension dir: $COPY_URL"
+  [[ -f "$TESSERACT_EXT/manifest.json" ]] || die "missing keyboard extension: $TESSERACT_EXT"
+  [[ -f "$TESSERACT_THEME/manifest.json" ]] || die "missing theme extension: $TESSERACT_THEME"
+  [[ -d "$TEMPLATE_DIR" ]] || die "missing managed policy templates: $TEMPLATE_DIR"
+}
+
+write_flags() {
+  local tmp ozone1 ozone2 features password_store default_check line
+  mkdir -p "$(dirname "$FLAGS_FILE")"
+  tmp="$(mktemp)"
+
+  ozone1="--ozone-platform=wayland"
+  ozone2="--ozone-platform-hint=wayland"
+  features="--enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder"
+  password_store="--password-store=gnome-libsecret"
+  default_check="--no-default-browser-check"
+
+  {
+    printf '%s\n' "$ozone1" "$ozone2" "$features"
+    printf '%s\n' "--load-extension=$LOAD_EXTENSION"
+    printf '%s\n' "$password_store" "$default_check"
+
+    if [[ -f "$FLAGS_FILE" ]]; then
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ -z "$line" || "$line" =~ ^# ]] && continue
+        case "$line" in
+          --ozone-platform=*|--ozone-platform-hint=*|--load-extension=*)
+            continue
+            ;;
+          --password-store=gnome-libsecret|--no-default-browser-check)
+            continue
+            ;;
+          --enable-features=TouchpadOverscrollHistoryNavigation|\
+          --enable-features=TouchpadOverscrollHistoryNavigation,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder|\
+          --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder)
+            continue
+            ;;
+        esac
+        # Preserve other durable flags (for example oauth client flags).
+        printf '%s\n' "$line"
+      done <"$FLAGS_FILE"
+    fi
+  } >"$tmp"
+
+  install -m 0644 "$tmp" "$FLAGS_FILE"
+  rm -f "$tmp"
+}
+
+# /etc/chromium/policies/managed is 0755 root:root. Isolated tests point
+# TESSERACT_CHROMIUM_POLICY_DIR at a writable fixture; live runs use sudo -n.
+policy_cmd() {
+  if [[ -w "$POLICY_DIR" ]]; then
+    "$@"
+  elif sudo -n true >/dev/null 2>&1; then
+    sudo -n "$@"
+  else
+    die "Chromium managed policy dir not writable: $POLICY_DIR (need sudo -n); user-level flags and Local State were updated"
+  fi
+}
+
+unpacked_extension_id() {
+  python3 -I - "$1" <<'PY'
+import hashlib, os, sys
+real = os.path.realpath(sys.argv[1])
+digest = hashlib.sha256(real.encode("utf-8")).hexdigest()[:32]
+print("".join(chr(ord("a") + int(ch, 16)) for ch in digest))
+PY
+}
+
+install_policies() {
+  local src base tmp ext_id theme_id
+  [[ -d "$POLICY_DIR" ]] || die "missing Chromium managed policy dir: $POLICY_DIR"
+
+  shopt -s nullglob
+  local files=("$TEMPLATE_DIR"/*.json)
+  shopt -u nullglob
+  (( ${#files[@]} > 0 )) || die "no policy templates in $TEMPLATE_DIR"
+
+  ext_id="$(unpacked_extension_id "$TESSERACT_EXT")"
+  theme_id="$(unpacked_extension_id "$TESSERACT_THEME")"
+
+  for src in "${files[@]}"; do
+    base="$(basename "$src")"
+    tmp="$(mktemp)"
+    python3 -I - "$src" "$tmp" "$ext_id" "$theme_id" <<'PY'
+from pathlib import Path
+import sys
+src, dst, ext_id, theme_id = sys.argv[1:]
+text = Path(src).read_text(encoding="utf-8")
+text = text.replace("@TESSERACT_EXT_ID@", ext_id).replace("@TESSERACT_THEME_ID@", theme_id)
+Path(dst).write_text(text, encoding="utf-8")
+PY
+    policy_cmd install -m 0644 "$tmp" "$POLICY_DIR/$base"
+    rm -f "$tmp"
+  done
+
+  # Omarchy theme-set-browser rewrites color.json and blocks the extension theme.
+  # Also remove retired rgwos policy files.
+  policy_cmd rm -f \
+    "$POLICY_DIR/color.json" \
+    "$POLICY_DIR/rgwos-chromium-extension.json" \
+    "$POLICY_DIR/rgwos-extension-settings.json" \
+    "$POLICY_DIR/rgwos-notifications.json"
+}
+
+# Local State is Chromium's own file, and Chromium has no other interface for
+# this labs experiment. A supported switch or policy for extensions-on-chrome-urls
+# would remove this write.
+enable_chrome_urls_experiment() {
+  mkdir -p "$(dirname "$LOCAL_STATE")"
+  python3 -I - "$LOCAL_STATE" "$CHROME_URLS_EXPERIMENT" <<'PY' || die "cannot update Chromium Local State: $LOCAL_STATE"
+import json
+import sys
+from pathlib import Path
+
+path, experiment = Path(sys.argv[1]), sys.argv[2]
+state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+browser = state.get("browser")
+if not isinstance(browser, dict):
+    browser = state["browser"] = {}
+experiments = browser.get("enabled_labs_experiments")
+if not isinstance(experiments, list):
+    experiments = browser["enabled_labs_experiments"] = []
+if experiment in experiments and path.exists():
+    sys.exit(0)
+if experiment not in experiments:
+    experiments.append(experiment)
+path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+PY
+}
+
+main() {
+  ensure_paths
+  write_flags
+  enable_chrome_urls_experiment
+  install_policies
+
+  printf 'tesseract-ensure-chromium: ok\n'
+  printf '  flags: %s\n' "$FLAGS_FILE"
+  printf '  load-extension: %s\n' "$LOAD_EXTENSION"
+  printf '  local state: %s (%s)\n' "$LOCAL_STATE" "$CHROME_URLS_EXPERIMENT"
+  printf '  policies: %s (color.json and retired rgwos policies removed if present)\n' "$POLICY_DIR"
+}
+
+main "$@"

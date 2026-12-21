@@ -242,7 +242,18 @@ func apply(names []string, explicit bool, out io.Writer, errOut io.Writer) error
 		writes = append(writes, planned...)
 		applied = append(applied, name)
 	}
-	return commit(applied, writes, out)
+	if err := commit(applied, writes, out); err != nil {
+		return err
+	}
+	for _, name := range names {
+		if name == "grok" {
+			if err := EnsureGrokLauncher(home); err != nil {
+				return fmt.Errorf("grok: %w", err)
+			}
+			break
+		}
+	}
+	return nil
 }
 
 // change runs one set, bind, or unbind. A tool with no rows yet is read from

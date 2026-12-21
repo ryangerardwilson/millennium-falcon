@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -42,8 +43,56 @@ func Write(targetDir string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, 0o644)
+		mode := fs.FileMode(0o644)
+		if strings.HasPrefix(path, "chromium/bin/") || strings.HasPrefix(path, "tmux/scripts/") {
+			mode = 0o755
+		}
+		return os.WriteFile(target, data, mode)
 	})
+}
+
+// WriteChromium materializes the embedded Chromium extension, companion black
+// theme, managed policy templates, and ensure script into appDir/chromium and
+// installs the executable ensure script into binDir/tesseract-ensure-chromium.
+func WriteChromium(appDir, binDir string) error {
+	err := fs.WalkDir(root.Assets, "chromium", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(appDir, filepath.FromSlash(path))
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		data, err := root.Assets.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if strings.HasPrefix(path, "chromium/bin/") {
+			mode = 0o755
+		}
+		return writeIfChanged(target, data, mode)
+	})
+	if err != nil {
+		return err
+	}
+	script, err := root.Assets.ReadFile("chromium/bin/tesseract-ensure-chromium")
+	if err != nil {
+		return err
+	}
+	return writeIfChanged(filepath.Join(binDir, "tesseract-ensure-chromium"), script, 0o755)
+}
+
+func writeIfChanged(path string, data []byte, mode fs.FileMode) error {
+	if existing, err := os.ReadFile(path); err == nil && bytes.Equal(existing, data) {
+		if info, statErr := os.Stat(path); statErr == nil && info.Mode().Perm() == mode {
+			return nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, mode)
 }
 
 func renderPlaceholders(data []byte, indexKey, publicLauncher string) []byte {

@@ -78,6 +78,8 @@ var applySteps = []step{
 	{name: "hooks", run: installHooks},
 	{name: "theme", run: applyTheme},
 	{name: "btop", run: applyBtop},
+	{name: "chromium", run: applyChromium},
+	{name: "grok", run: applyGrok},
 	{name: "font", run: applyFont},
 	{name: "background", run: applyBackground},
 	{name: "plugins", run: applyPlugins},
