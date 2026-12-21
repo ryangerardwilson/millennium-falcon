@@ -1,0 +1,3 @@
+- [x] Allow `super` in tesseract and k2so fork argument checks
+- [x] Cover `tesseract fork super 1 agy` with a pane test
+- [x] Validate and archive

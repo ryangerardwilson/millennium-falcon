@@ -141,9 +141,9 @@ The pane snapshot SHALL keep `harness_session_id`, `worktree`, `scratch_dir`, an
 - **THEN** the session SHALL be named `abc-2` and the record of `abc` SHALL stay for restore
 
 ### Requirement: tesseract fork hands a peer's agent to c3po in this pane
-`tesseract fork <session> <position>` SHALL take the same address as `tesseract resolve peer`. It SHALL refuse, with a non-zero exit and nothing created, a missing or extra word, a position that is not a positive number, the session `super`, a process with `C3PO_SESSION` set, a process outside tmux, a `TMUX_PANE` that is not a live pane, and an address `tesseract resolve peer` refuses. Otherwise it SHALL exec `k2so fork <session> <position>` in its own process, so the agent k2so starts takes this pane. It SHALL NOT call `tesseract fork` back, create a tmux session, split a pane, or kill, move, or close a pane. k2so SHALL start the agent.
+`tesseract fork <session> <position>` SHALL take the same address as `tesseract resolve peer`. It SHALL refuse, with a non-zero exit and nothing created, a missing or extra word, a position that is not a positive number, a process with `C3PO_SESSION` set, a process outside tmux, a `TMUX_PANE` that is not a live pane, and an address `tesseract resolve peer` refuses. The session `super` SHALL be a valid source. Otherwise it SHALL exec `k2so fork <session> <position>` in its own process, so the agent k2so starts takes this pane. It SHALL NOT call `tesseract fork` back, create a tmux session, split a pane, or kill, move, or close a pane. k2so SHALL start the agent.
 
-`tesseract fork <session> <position> <agent>` SHALL accept only `claude`, `grok`, `agy`, or `codex` as `<agent>`. It SHALL refuse, with a non-zero exit and no pane, peer, or session created: an unknown agent, extra words, a position that is not a positive number, `super` as `<session>`, a process with `C3PO_SESSION` set, an address `tesseract resolve peer` refuses, or a source that `k2so fork --check <session> <position> <agent>` refuses. Before modifying tmux, `tesseract fork <session> <position> <agent>` SHALL verify the source and conversation with `k2so fork --check <session> <position> <agent>`. When the check succeeds, it SHALL add a new pane at the right of `<session>`'s row using the existing add-pane and row enforcement behavior, SHALL start `k2so fork <session> <position> <agent>` in that new pane, SHALL leave the source pane running, and SHALL NOT create a new tmux session.
+`tesseract fork <session> <position> <agent>` SHALL accept only `claude`, `grok`, `agy`, or `codex` as `<agent>`. It SHALL refuse, with a non-zero exit and no pane, peer, or session created: an unknown agent, extra words, a position that is not a positive number, a process with `C3PO_SESSION` set, an address `tesseract resolve peer` refuses, or a source that `k2so fork --check <session> <position> <agent>` refuses. The session `super` SHALL be a valid source, and the new pane SHALL be added to `super`. Before modifying tmux, `tesseract fork <session> <position> <agent>` SHALL verify the source and conversation with `k2so fork --check <session> <position> <agent>`. When the check succeeds, it SHALL add a new pane at the right of `<session>`'s row using the existing add-pane and row enforcement behavior, SHALL start `k2so fork <session> <position> <agent>` in that new pane, SHALL leave the source pane running, and SHALL NOT create a new tmux session.
 
 The managed tmux source (`tmux/tmux.conf.d/40-pane-controls.conf`) prefix menu (`bind f`) SHALL resolve the active pane's managed session and position and SHALL run `tesseract fork <session> <position> <agent>` with choices `claude`, `codex`, `grok`, and `agy`.
 
@@ -160,12 +160,15 @@ The managed tmux source (`tmux/tmux.conf.d/40-pane-controls.conf`) prefix menu (
 - **THEN** it SHALL exit non-zero and SHALL NOT run k2so or create a session
 
 #### Scenario: Root is not a target
+- **GIVEN** pane `super 1` resolves to a live peer
 - **WHEN** the operator runs `tesseract fork super 1`
-- **THEN** it SHALL exit non-zero and SHALL NOT run k2so
+- **THEN** tesseract SHALL exec `k2so fork super 1`
 
 #### Scenario: Super is not a target
-- **WHEN** the operator runs `tesseract fork super 1`
-- **THEN** it SHALL exit non-zero and SHALL NOT run k2so
+- **GIVEN** pane `super 1` resolves to a live peer and `k2so fork --check super 1 agy` succeeds
+- **WHEN** the operator runs `tesseract fork super 1 agy`
+- **THEN** `super` SHALL gain a new pane running `k2so fork super 1 agy`
+- **AND** `super 1` SHALL keep running
 
 #### Scenario: Named-agent fork opens a new pane in the target session
 - **GIVEN** managed sessions `abc` and `xyz`, with the operator's shell pane in `xyz` and `k2so fork --check abc 1 agy` succeeds
@@ -181,7 +184,7 @@ The managed tmux source (`tmux/tmux.conf.d/40-pane-controls.conf`) prefix menu (
 - **AND** `abc` SHALL still have one pane and no new peer or session SHALL be created
 
 #### Scenario: Unknown agent and super are refused for named-agent fork
-- **WHEN** the operator runs `tesseract fork abc 1 bogus` or `tesseract fork super 1 claude`
+- **WHEN** the operator runs `tesseract fork abc 1 bogus`
 - **THEN** the command SHALL exit non-zero, SHALL NOT call `k2so`, and SHALL create no pane or session
 
 #### Scenario: Continue is not a command

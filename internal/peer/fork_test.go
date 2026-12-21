@@ -64,7 +64,7 @@ func TestForkHandsTheAddressToC3po(t *testing.T) {
 }
 
 // A missing position, an extra word, a position that is not a number,
-// super, a shell inside a harness Session, no tmux pane, and an address
+// a shell inside a harness Session, no tmux pane, and an address
 // with no pane each exit non-zero, run no k2so fork, and make no session.
 func TestForkRefusesWithoutAnAddress(t *testing.T) {
 	api := privateServer(t)
@@ -166,6 +166,29 @@ func TestForkNamedAgentAddsPaneInTargetSession(t *testing.T) {
 	waitForCall(t, api.Env, "fork abc 1 agy\n")
 }
 
+func TestForkNamedAgentFromSuperAddsPane(t *testing.T) {
+	api := privateServer(t)
+	mustTmux(t, api, "set-environment", "-g", "FAKE_K2SO", api.Env["FAKE_K2SO"])
+	if out, code := cli(t, api, "ensure", "super"); code != 0 {
+		t.Fatalf("ensure super: %s", out)
+	}
+	before, err := row(api, "super")
+	if err != nil || len(before) != 1 {
+		t.Fatalf("super row: %+v %v", before, err)
+	}
+	api.Env["TMUX_PANE"] = before[0].ID
+	var out, errOut bytes.Buffer
+	if code := ForkCommand([]string{"super", "1", "agy"}, api, &out, &errOut); code != 0 {
+		t.Fatalf("fork super 1 agy exited %d: out=%q err=%q", code, out.String(), errOut.String())
+	}
+	after, err := row(api, "super")
+	if err != nil || len(after) != 2 || after[0].ID != before[0].ID {
+		t.Fatalf("super row after fork: %+v %v", after, err)
+	}
+	waitForCall(t, api.Env, "fork --check super 1 agy\n")
+	waitForCall(t, api.Env, "fork super 1 agy\n")
+}
+
 func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) {
 	api := privateServer(t)
 	newSession(t, api, "abc")
@@ -188,7 +211,6 @@ func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) 
 		{[]string{"abc", "0", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
 		{[]string{"abc", "one", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
 		{[]string{"abc", "9", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
-		{[]string{"super", "1", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
 		{[]string{"abc", "1", "claude"}, map[string]string{"TMUX_PANE": abcPane, "C3PO_SESSION": "s1"}},
 	} {
 		for k, v := range tc.env {

@@ -40,10 +40,10 @@ func ForkCommand(args []string, api *tmux.API, out, errOut io.Writer) int {
 
 // Fork checks the address and this pane and then execs k2so fork with the
 // address, so the agent k2so starts takes this pane. The address is the
-// one tesseract resolve peer takes, and super is not a target. It refuses
-// inside a harness Session, outside tmux, in a pane tmux does not know, and
-// for an address that resolves to no peer. It never calls tesseract fork,
-// makes a session, or touches another pane: k2so starts the agent.
+// one tesseract resolve peer takes, including super. It refuses inside a
+// harness Session, outside tmux, in a pane tmux does not know, and for an
+// address that resolves to no peer. It never calls tesseract fork, makes a
+// session, or touches another pane: k2so starts the agent.
 func Fork(api *tmux.API, args []string) error {
 	if len(args) != 2 {
 		return fmt.Errorf("valid shape: %s", ForkUsage)
@@ -51,9 +51,6 @@ func Fork(api *tmux.API, args []string) error {
 	position, err := strconv.Atoi(args[1])
 	if err != nil || position < 1 {
 		return fmt.Errorf("position %q is not a positive number; valid shape: %s", args[1], ForkUsage)
-	}
-	if args[0] == SuperSessionName {
-		return errors.New("super is not a fork target")
 	}
 	if api.Env["C3PO_SESSION"] != "" {
 		return errors.New("this shell is inside a harness session; the operator runs tesseract fork from a shell pane")
@@ -85,9 +82,6 @@ func Fork(api *tmux.API, args []string) error {
 func forkAgent(api *tmux.API, session, rawPos, agent string) (string, error) {
 	if api.Env["C3PO_SESSION"] != "" {
 		return "", errors.New("this shell is inside a harness session; run tesseract fork from a shell pane or tmux binding")
-	}
-	if session == SuperSessionName {
-		return "", errors.New("super is not a fork target")
 	}
 	position, err := strconv.Atoi(rawPos)
 	if err != nil || position < 1 {

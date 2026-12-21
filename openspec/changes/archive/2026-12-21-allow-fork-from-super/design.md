@@ -1,0 +1,1 @@
+The refusal was an early name check in `fork` and `forkAgent`, copied by `k2so fork`. Removing those checks lets `resolve peer` and `k2so fork --check` decide whether `super 1` is a live conversation. A named-agent fork still adds the new pane to the source session, so `tesseract fork super 1 agy` adds the pane to `super`.
