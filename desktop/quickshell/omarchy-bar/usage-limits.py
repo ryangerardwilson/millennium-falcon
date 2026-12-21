@@ -720,7 +720,7 @@ def usage_windows(entry) -> bool:
 def cached() -> dict | None:
     if not CACHE.is_file():
         return None
-    if claude_credentials_newer_than(CACHE):
+    if CLAUDE_PLAN_ACTIVE and claude_credentials_newer_than(CACHE):
         return None
     age = time.time() - CACHE.stat().st_mtime
     if age > CACHE_TTL:
@@ -736,12 +736,15 @@ def cached() -> dict | None:
     data["claude"] = settle_claude(data.get("claude"))
     # A window that already reset is not the latest 5-hour state. A live
     # token can read the new window without waiting out a stale cooldown.
-    if expired and claude_token_is_live():
+    if CLAUDE_PLAN_ACTIVE and expired and claude_token_is_live():
         return None
     claude = data.get("claude")
     # A failed reading is not a result to keep showing. The cooldown still
     # stops the HTTP call; the next poll after it elapses fetches again.
-    if isinstance(claude, dict) and not claude.get("ok"):
+    # An inactive Claude plan stores that empty reading on purpose. Treating
+    # it as a miss rewrites the cache on every poll, so a failed Grok
+    # reading never ages out and the Grok radial stays fetching.
+    if CLAUDE_PLAN_ACTIVE and isinstance(claude, dict) and not claude.get("ok"):
         return None
     return data
 
