@@ -47,6 +47,28 @@ func TestWriteAndRenderTmuxConfig(t *testing.T) {
 		t.Fatalf("rendered picker fragment missing replacements:\n%s", pickerText)
 	}
 
+	paneControlsData, err := os.ReadFile(filepath.Join(target, "tmux.conf.d", "40-pane-controls.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	paneControlsText := string(paneControlsData)
+	if strings.Contains(paneControlsText, "__TM_PUBLIC_LAUNCHER__") {
+		t.Fatalf("pane controls placeholder not replaced:\n%s", paneControlsText)
+	}
+	if strings.Contains(paneControlsText, "continue") {
+		t.Fatalf("pane controls still references continue:\n%s", paneControlsText)
+	}
+	for _, want := range []string{
+		`fork \"\$1\" \"\$2\" claude`,
+		`fork \"\$1\" \"\$2\" codex`,
+		`fork \"\$1\" \"\$2\" grok`,
+		`fork \"\$1\" \"\$2\" agy`,
+	} {
+		if !strings.Contains(paneControlsText, want) {
+			t.Fatalf("pane controls missing %q:\n%s", want, paneControlsText)
+		}
+	}
+
 	for _, name := range []string{"even-horizontal-panes", "equalize-panes"} {
 		helperInfo, err := os.Stat(filepath.Join(target, "scripts", name))
 		if err != nil {

@@ -192,6 +192,25 @@ func TestHelpListsReboot(t *testing.T) {
 	}
 }
 
+func TestHelpListsForkAndNotContinue(t *testing.T) {
+	var out bytes.Buffer
+	var errOut bytes.Buffer
+
+	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
+
+	if !strings.Contains(out.String(), "tesseract fork genie 1 claude") || !strings.Contains(usage, "tesseract fork <session> <position> [<agent>]") {
+		t.Fatalf("help or usage is missing tesseract fork [<agent>]:\n%s\n%s", out.String(), usage)
+	}
+	if strings.Contains(out.String(), "tesseract continue") || strings.Contains(usage, "tesseract continue") {
+		t.Fatalf("help or usage still mentions tesseract continue")
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := Run([]string{"continue", "abc", "1", "claude"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut); code == 0 {
+		t.Fatal("expected tesseract continue to be refused")
+	}
+}
+
 func TestHelpListsShutdown(t *testing.T) {
 	var out bytes.Buffer
 	var errOut bytes.Buffer

@@ -214,9 +214,11 @@ features:
   tesseract resolve peer abc 3
   tesseract resolve pane %5
 
-  fork that peer's agent into this pane: k2so fork starts it here, in a new session and worktree
-  # fork <session> <position>
+  fork that peer's agent into this pane with two arguments, or start claude, grok,
+  agy, or codex in a new pane of that same managed session with three
+  # fork <session> <position> [<agent>]
   tesseract fork genie 1
+  tesseract fork genie 1 claude
 
   print where a peer sits now
   # locate peer <peer-id>
@@ -325,7 +327,7 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 	case argv[0] == "slack":
 		return slack.Command(argv[1:]), true
 	case argv[0] == "fork":
-		return peer.ForkCommand(argv[1:], api, errOut), true
+		return peer.ForkCommand(argv[1:], api, out, errOut), true
 	case peer.IsCommand(argv):
 		return peer.Run(argv, api, out, errOut), true
 	case desktop.IsCommand(argv):

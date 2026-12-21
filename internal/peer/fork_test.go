@@ -1,10 +1,13 @@
 package peer
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
@@ -48,7 +51,8 @@ func TestForkHandsTheAddressToC3po(t *testing.T) {
 	api.Env["TMUX_PANE"] = mustTmux(t, api, "display-message", "-p", "-t", "=xyz:", "#{pane_id}")
 	before := sessionNames(t, api)
 	ran := recordFork(t)
-	if code := ForkCommand([]string{"abc", "1"}, api, os.Stderr); code != 0 || *ran != 1 {
+	var out bytes.Buffer
+	if code := ForkCommand([]string{"abc", "1"}, api, &out, os.Stderr); code != 0 || *ran != 1 {
 		t.Fatalf("fork: %d, k2so ran %d times", code, *ran)
 	}
 	if calls := fakeCalls(t, api); !strings.HasSuffix(calls, "fork abc 1\n") {
@@ -87,7 +91,7 @@ func TestForkRefusesWithoutAnAddress(t *testing.T) {
 		for k, v := range c.env {
 			api.Env[k] = v
 		}
-		if code := ForkCommand(c.args, api, &strings.Builder{}); code == 0 {
+		if code := ForkCommand(c.args, api, &bytes.Buffer{}, &strings.Builder{}); code == 0 {
 			t.Fatalf("%v %v was not refused", c.args, c.env)
 		}
 		delete(api.Env, "C3PO_SESSION")
@@ -97,5 +101,125 @@ func TestForkRefusesWithoutAnAddress(t *testing.T) {
 	}
 	if after := sessionNames(t, api); after != before {
 		t.Fatalf("sessions %q -> %q", before, after)
+	}
+}
+
+func waitForCall(t *testing.T, apiEnv map[string]string, want string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	path := filepath.Join(apiEnv["FAKE_K2SO"], "calls")
+	for time.Now().Before(deadline) {
+		b, _ := os.ReadFile(path)
+		if strings.Contains(string(b), want) {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	b, _ := os.ReadFile(path)
+	t.Fatalf("timed out waiting for %q in fake k2so calls:\n%s", want, string(b))
+}
+
+func TestForkNamedAgentAddsPaneInTargetSession(t *testing.T) {
+	api := privateServer(t)
+	mustTmux(t, api, "set-environment", "-g", "FAKE_K2SO", api.Env["FAKE_K2SO"])
+	newSession(t, api, "abc")
+	newSession(t, api, "xyz")
+	for _, name := range []string{"abc", "xyz"} {
+		if out, code := cli(t, api, "manage", "session", name); code != 0 {
+			t.Fatalf("manage %s: %s", name, out)
+		}
+	}
+	beforeRow, err := row(api, "abc")
+	if err != nil || len(beforeRow) != 1 {
+		t.Fatalf("before row: %+v %v", beforeRow, err)
+	}
+	sourcePane := beforeRow[0].ID
+	sourcePID := mustTmux(t, api, "display-message", "-p", "-t", sourcePane, "#{pane_pid}")
+	api.Env["TMUX_PANE"] = mustTmux(t, api, "display-message", "-p", "-t", "=xyz:", "#{pane_id}")
+	beforeSessions := sessionNames(t, api)
+
+	var out, errOut bytes.Buffer
+	if code := ForkCommand([]string{"abc", "1", "agy"}, api, &out, &errOut); code != 0 {
+		t.Fatalf("fork abc 1 agy exited %d: out=%q err=%q", code, out.String(), errOut.String())
+	}
+	newPane := strings.TrimSpace(out.String())
+	if newPane == "" || newPane == sourcePane {
+		t.Fatalf("unexpected new pane %q (source %q)", newPane, sourcePane)
+	}
+	abcRow, err := row(api, "abc")
+	if err != nil || len(abcRow) != 2 {
+		t.Fatalf("abc row: %+v %v", abcRow, err)
+	}
+	if abcRow[0].ID != sourcePane || abcRow[1].ID != newPane || abcRow[0].Top != abcRow[1].Top || abcRow[1].Peer == "" || abcRow[1].Peer == abcRow[0].Peer {
+		t.Fatalf("row layout/stamps wrong: %+v", abcRow)
+	}
+	if pid := mustTmux(t, api, "display-message", "-p", "-t", sourcePane, "#{pane_pid}"); pid != sourcePID {
+		t.Fatalf("source pane process changed: %s -> %s", sourcePID, pid)
+	}
+	if xyzRow, _ := row(api, "xyz"); len(xyzRow) != 1 {
+		t.Fatalf("xyz pane count changed: %d", len(xyzRow))
+	}
+	if afterSessions := sessionNames(t, api); afterSessions != beforeSessions {
+		t.Fatalf("sessions changed: %q -> %q", beforeSessions, afterSessions)
+	}
+	waitForCall(t, api.Env, "fork --check abc 1 agy\n")
+	waitForCall(t, api.Env, "fork abc 1 agy\n")
+}
+
+func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) {
+	api := privateServer(t)
+	newSession(t, api, "abc")
+	if out, code := cli(t, api, "manage", "session", "abc"); code != 0 {
+		t.Fatalf("manage abc: %s", out)
+	}
+	if out, code := cli(t, api, "ensure", "super"); code != 0 {
+		t.Fatalf("ensure super: %s", out)
+	}
+	abcPane := mustTmux(t, api, "display-message", "-p", "-t", "=abc:", "#{pane_id}")
+	beforeSessions := sessionNames(t, api)
+	beforeCalls := fakeCalls(t, api)
+
+	for _, tc := range []struct {
+		args []string
+		env  map[string]string
+	}{
+		{[]string{"abc", "1", "bogus"}, map[string]string{"TMUX_PANE": abcPane}},
+		{[]string{"abc", "1", "claude", "extra"}, map[string]string{"TMUX_PANE": abcPane}},
+		{[]string{"abc", "0", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
+		{[]string{"abc", "one", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
+		{[]string{"abc", "9", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
+		{[]string{"super", "1", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
+		{[]string{"abc", "1", "claude"}, map[string]string{"TMUX_PANE": abcPane, "C3PO_SESSION": "s1"}},
+	} {
+		for k, v := range tc.env {
+			api.Env[k] = v
+		}
+		var out, errOut bytes.Buffer
+		if code := ForkCommand(tc.args, api, &out, &errOut); code == 0 {
+			t.Fatalf("case %v %v was not refused", tc.args, tc.env)
+		}
+		delete(api.Env, "C3PO_SESSION")
+	}
+	if calls := fakeCalls(t, api); calls != beforeCalls {
+		t.Fatalf("k2so was called on pre-check refusals: %q", strings.TrimPrefix(calls, beforeCalls))
+	}
+
+	// Make k2so fork --check fail (no live conversation) and verify nothing is created.
+	if err := os.WriteFile(filepath.Join(api.Env["FAKE_K2SO"], "fail.fork---check-abc-1"), []byte("no live conversation\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	api.Env["TMUX_PANE"] = abcPane
+	var out, errOut bytes.Buffer
+	if code := ForkCommand([]string{"abc", "1", "grok"}, api, &out, &errOut); code == 0 || !strings.Contains(errOut.String(), "no live conversation") {
+		t.Fatalf("failed check not refused: code=%d err=%q", code, errOut.String())
+	}
+	if r, _ := row(api, "abc"); len(r) != 1 {
+		t.Fatalf("abc gained a pane on refusal: %+v", r)
+	}
+	if strings.Contains(strings.TrimPrefix(fakeCalls(t, api), beforeCalls), "harness peer open") {
+		t.Fatalf("opened a peer on refusal: %s", fakeCalls(t, api))
+	}
+	if afterSessions := sessionNames(t, api); afterSessions != beforeSessions {
+		t.Fatalf("sessions changed: %q -> %q", beforeSessions, afterSessions)
 	}
 }
