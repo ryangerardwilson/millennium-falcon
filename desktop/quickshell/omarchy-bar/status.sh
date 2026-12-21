@@ -69,6 +69,12 @@ if [[ -n "$battery_dir" ]]; then
   battery_status="$(cat "$battery_dir/status" 2>/dev/null || true)"
 fi
 
+clean_json='{"running":false,"started_at":""}'
+clean_status="${HOME:-}/.tesseract/state/clean/status.json"
+if [[ -f "$clean_status" ]] && jq -e . >/dev/null 2>&1 <<<"$(cat "$clean_status")"; then
+  clean_json="$(jq -c . "$clean_status")"
+fi
+
 looptab_json='{"running":false,"count":0,"jobs":[]}'
 if command -v looptab >/dev/null 2>&1; then
   looptab_raw="$(looptab status json 2>/dev/null || true)"
@@ -129,6 +135,7 @@ jq -n \
   --argjson mem "${mem:-0}" \
   --argjson storage "${storage:-0}" \
   --argjson looptab "$looptab_json" \
+  --argjson clean "$clean_json" \
   --argjson agents "$agents_json" \
   --argjson usage "$usage_json" \
   --arg batteryCapacity "$battery_capacity" \
@@ -137,6 +144,7 @@ jq -n \
     workspaces: $workspaces,
     activeWorkspace: $activeWorkspace,
     looptab: $looptab,
+    clean: $clean,
     agents: $agents,
     usage: $usage,
     system: {

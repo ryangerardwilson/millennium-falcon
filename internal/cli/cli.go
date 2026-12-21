@@ -10,6 +10,7 @@ import (
 
 	"github.com/ryangerardwilson/tesseract/internal/assets"
 	"github.com/ryangerardwilson/tesseract/internal/browser"
+	"github.com/ryangerardwilson/tesseract/internal/clean"
 	"github.com/ryangerardwilson/tesseract/internal/desktop"
 	"github.com/ryangerardwilson/tesseract/internal/keyd"
 	musicacli "github.com/ryangerardwilson/tesseract/internal/musica/cli"
@@ -23,7 +24,7 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/version"
 )
 
-const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract reboot | tesseract shutdown | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + tool.Usage + " | " + peer.Usage
+const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract reboot | tesseract shutdown | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + clean.Usage + " | " + tool.Usage + " | " + peer.Usage
 
 const helpText = `tesseract
 tmux session picker and restore utility
@@ -161,6 +162,11 @@ features:
   stops when the recorded font is not installed
   # restore desktop
   tesseract restore desktop
+
+  plan or run the disk cleaner; a missing config stays plan-only
+  # clean plan | clean run | clean disk | clean status
+  tesseract clean plan
+  tesseract clean disk
 
   keep the Grok, Claude, and Codex themes and the Codex key bindings in the tool record; apply
   writes only the keys tesseract owns in each tool's files and never runs Omarchy; Claude's
@@ -319,6 +325,8 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 		return peer.Run(argv, api, out, errOut), true
 	case desktop.IsCommand(argv):
 		return desktop.Run(argv, out, errOut), true
+	case argv[0] == "clean":
+		return clean.Run(argv[1:], out, errOut), true
 	default:
 		return 0, false
 	}

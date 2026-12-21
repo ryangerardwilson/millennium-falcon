@@ -1,0 +1,53 @@
+## ADDED Requirements
+
+### Requirement: The cleaner plans before it removes
+
+`tesseract clean plan` SHALL measure free space and write a plan of eligible paths. It MUST NOT delete. `tesseract clean run` SHALL write the same plan, then remove a path only when `~/.tesseract/config/clean.json` lists its class in `accept` and `plan_only` is false. A missing config SHALL stay plan-only. The public defaults SHALL NOT name a personal home directory. Machine floors, accepted classes, and the Grok review switch SHALL live in that config file.
+
+#### Scenario: Plan leaves the cache
+
+- **GIVEN** a cache file inside a named cache root
+- **WHEN** the operator runs `tesseract clean plan`
+- **THEN** the plan MUST name that file
+- **AND** the file MUST still exist
+
+#### Scenario: A missing config stays plan-only
+
+- **GIVEN** no `clean.json`
+- **WHEN** the operator runs `tesseract clean run`
+- **THEN** eligible cache files MUST stay on disk
+
+### Requirement: Removal stays inside named roots
+
+The cleaner MAY remove regenerable cache files older than the keep window, and MAY retire an ended session directory unused for 30 days. A session worktree SHALL be removed only with `git worktree remove` and without `--force`. A refused worktree SHALL stay. The cleaner MUST NOT delete Snapper snapshots, Trash, swap, source trees, credentials, or agent session history. A path outside the allowlisted roots, a symlink that leaves its root, a busy path, or a path whose size changed after the plan SHALL be skipped. The cleaner MUST NOT run `rm -rf` on a parent directory. Antibloat apply and snapshot deletion MUST NOT run.
+
+#### Scenario: An old cache file is removed
+
+- **GIVEN** `plan_only` is false, the cache class is accepted, and a file inside the cache root is older than the keep window
+- **WHEN** the operator runs `tesseract clean run`
+- **THEN** that file MUST be gone
+
+#### Scenario: A path outside the cache root stays
+
+- **GIVEN** a file beside the cache root
+- **WHEN** the operator runs `tesseract clean run`
+- **THEN** that file MUST stay
+
+### Requirement: Grok reviews and does not delete
+
+When the config enables Grok review, `tesseract clean run` SHALL ask Grok Build CLI to classify the plan. The cleaner MUST NOT treat that reply as permission to delete a path the plan did not already mark eligible.
+
+#### Scenario: Review does not widen the plan
+
+- **GIVEN** Grok review is enabled and the reply names an extra path
+- **WHEN** the run finishes
+- **THEN** that extra path MUST stay
+
+### Requirement: A running clean shows on the bar
+
+`tesseract clean status` SHALL print whether a run is active and when it started. While a run is active, the activity widget SHALL show the elapsed time the same way it shows a Looptab job.
+
+#### Scenario: Status is idle
+
+- **WHEN** no clean run is active
+- **THEN** `tesseract clean status` MUST print that the cleaner is idle

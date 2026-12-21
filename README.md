@@ -500,6 +500,10 @@ inhibitor refuses the power action, the command says so and exits non-zero;
 it never forces a reboot or a poweroff. On the next boot
 `tesseract-restore.service` restores the sessions from the saved record.
 
+## Clean
+
+`tesseract clean plan` writes what the disk cleaner would remove. `tesseract clean run` and `tesseract clean disk` remove only the classes accepted in `~/.tesseract/config/clean.json`. A missing file stays plan-only. Grok may review the plan and does not delete. The user timer starts a run every day at 05:00.
+
 ## Desktop
 
 Tesseract is the layer above Omarchy for every visual change. The personal

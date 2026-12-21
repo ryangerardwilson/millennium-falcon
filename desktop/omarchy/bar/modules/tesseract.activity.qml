@@ -8,6 +8,7 @@ Item {
   property string moduleName
   property var settings
   property var looptab: ({ running: false, count: 0, jobs: [] })
+  property var clean: ({ running: false, started_at: "" })
   property var agents: ({ total: 0, working: 0, idle: 0, sessions: [] })
   property real nowMs: Date.now()
   property real phase: 0
@@ -19,7 +20,7 @@ Item {
 
   readonly property color ink: bar ? bar.foreground : "#ffffff"
   readonly property var jobs: looptabActiveJobs()
-  readonly property bool looptabActive: jobs.length > 0
+  readonly property bool looptabActive: jobs.length > 0 || root.clean.running === true
   readonly property int working: Number(agents.working || 0)
   readonly property int unseen: Number(agents.unseen || 0)
   readonly property bool agentActive: working > 0 || unseen > 0
@@ -114,6 +115,8 @@ Item {
     const tokens = []
     for (let i = 0; i < jobs.length; i++)
       tokens.push("[" + i + ":" + formatElapsed(looptabElapsedMillis(jobs[i])) + "]")
+    if (root.clean.running === true)
+      tokens.push("[" + formatElapsed(looptabElapsedMillis({ started_at: root.clean.started_at })) + "]")
     return tokens.join(" ")
   }
 
@@ -187,6 +190,7 @@ Item {
         try {
           const parsed = JSON.parse(text)
           root.looptab = parsed.looptab || ({ running: false, count: 0, jobs: [] })
+          root.clean = parsed.clean || ({ running: false, started_at: "" })
           root.agents = root.heldAgentCounts(parsed.agents || ({ total: 0, working: 0, idle: 0, sessions: [] }))
         } catch (error) {
         }

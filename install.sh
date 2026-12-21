@@ -19,6 +19,8 @@ TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/tesseract-restore.service"
 TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/tesseract-snapshot.service"
 TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/tesseract-snapshot.timer"
 TM_DISPLAY_SERVICE="$SYSTEMD_USER_DIR/tesseract-display.service"
+TM_CLEAN_SERVICE="$SYSTEMD_USER_DIR/tesseract-clean.service"
+TM_CLEAN_TIMER="$SYSTEMD_USER_DIR/tesseract-clean.timer"
 
 usage() {
   cat <<EOF
@@ -208,6 +210,28 @@ RestartSec=3
 [Install]
 WantedBy=graphical-session.target
 EOF
+
+  cat > "$TM_CLEAN_SERVICE" <<EOF
+[Unit]
+Description=Plan or run the tesseract disk cleaner
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/tesseract clean run
+EOF
+
+  cat > "$TM_CLEAN_TIMER" <<EOF
+[Unit]
+Description=Periodically run the tesseract disk cleaner
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+Persistent=true
+Unit=tesseract-clean.service
+
+[Install]
+WantedBy=timers.target
+EOF
 }
 
 activate_systemd_user_units() {
@@ -222,6 +246,8 @@ activate_systemd_user_units() {
   systemctl --user start tesseract-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user enable tesseract-display.service >/dev/null 2>&1 || true
   systemctl --user restart tesseract-display.service >/dev/null 2>&1 || true
+  systemctl --user enable tesseract-clean.timer >/dev/null 2>&1 || true
+  systemctl --user start tesseract-clean.timer >/dev/null 2>&1 || true
 }
 
 # installer_root is the directory this script runs from. In a checkout it
