@@ -55,10 +55,10 @@
       "tags": "shader shaders grayscale red green yellow hyprland screen"
     },
     {
-      "name": "flea",
-      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh flea",
+      "name": "Files",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh files",
       "color": "#ffd166",
-      "tags": "flea files current workspace super f"
+      "tags": "files folio current workspace super f"
     },
     {
       "name": "1Password",

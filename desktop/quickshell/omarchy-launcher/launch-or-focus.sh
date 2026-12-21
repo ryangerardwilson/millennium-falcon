@@ -7,7 +7,7 @@ bible_pdf="$HOME/Books/1611_king_james_the_holy_bible.pdf"
 antifragile_pdf="$HOME/Books/2012_taleb_antifragile.pdf"
 
 usage() {
-  printf 'Usage: %s tmux|terminal|browser|firefox|files|flea|musica|1password|grok-bot|rawmakase|bible|antifragile [--check-open]\n' "$(basename "$0")" >&2
+  printf 'Usage: %s tmux|terminal|browser|firefox|files|musica|1password|grok-bot|rawmakase|bible|antifragile [--check-open]\n' "$(basename "$0")" >&2
 }
 
 case "$mode" in
@@ -21,7 +21,7 @@ esac
 target_workspace() {
   case "$app" in
     tmux|bible|antifragile) printf '1\n' ;;
-    terminal|browser|firefox|files|flea|musica|1password|grok-bot|rawmakase) active_workspace ;;
+    terminal|browser|firefox|files|musica|1password|grok-bot|rawmakase) active_workspace ;;
     *) return 1 ;;
   esac
 }
@@ -95,11 +95,10 @@ client_matches() {
         || "$cmdline" == *"/usr/bin/firefox"* \
         || "$cmdline" == *"/usr/lib/firefox/firefox"* ]]
       ;;
-    files|flea)
-      [[ "$lc_class" == "com.thisisgm.flea" \
-        || "$lc_initial" == "com.thisisgm.flea" \
-        || "$lc_title" == *"flea"* \
-        || "$cmdline" == *"/usr/bin/flea"* ]]
+    files)
+      [[ "$lc_class" == "folio" \
+        || "$lc_initial" == "folio" \
+        || "$cmdline" == *"/usr/bin/folio"* ]]
       ;;
     musica)
       [[ "$lc_class" == "org.omarchy.musica" \
@@ -245,8 +244,8 @@ launch_new() {
         focus_existing "$address" "$current_workspace" "$target"
       fi
       ;;
-    files|flea)
-      setsid -f uwsm-app -- /usr/bin/flea --gui >/dev/null 2>&1
+    files)
+      setsid -f uwsm-app -- /usr/bin/folio >/dev/null 2>&1
       if existing="$(wait_for_existing_client)"; then
         IFS=$'\t' read -r address current_workspace <<<"$existing"
         focus_existing "$address" "$current_workspace" "$target"
