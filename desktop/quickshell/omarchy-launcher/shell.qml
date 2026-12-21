@@ -228,9 +228,9 @@ ShellRoot {
         return (root.usage && root.usage[id]) ? root.usage[id] : ({});
     }
 
-    function glmWindow(name) {
-        const glm = root.usageEntry("glm");
-        const windows = glm.windows || {};
+    function agyWindow(name) {
+        const agy = root.usageEntry("agy");
+        const windows = agy.windows || {};
         const found = windows[name];
         if (found)
             return found;
@@ -2208,14 +2208,13 @@ ShellRoot {
 
         TokenRadial {
             visible: root.view === "tmux" && !root.musicaShown && !root.slackShown
-            title: "GLM"
-            closed: true
-            entry: root.glmWindow("session")
-            centerMark: root.glmWindow("session").mark || "5H"
-            link: "https://z.ai/manage-apikey/subscription"
+            title: "GEMINI"
+            entry: root.agyWindow("session")
+            centerMark: root.agyWindow("session").mark || "5H"
+            link: "https://one.google.com/ai"
             outerTitle: "WEEK"
-            outerEntry: root.glmWindow("weekly")
-            outerCenterMark: root.glmWindow("weekly").mark || "WK"
+            outerEntry: root.agyWindow("weekly")
+            outerCenterMark: root.agyWindow("weekly").mark || "WK"
             ringSize: 112
             anchors.right: parent.right
             anchors.top: codexUsage.bottom

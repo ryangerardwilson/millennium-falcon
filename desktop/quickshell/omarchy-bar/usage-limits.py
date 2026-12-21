@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Emit cached Codex, Grok, and GLM plan remaining for the Quickshell bar."""
+"""Emit cached Codex, Grok, Gemini, and Claude plan remaining for the Quickshell bar."""
 from __future__ import annotations
 
 import fcntl
@@ -23,9 +23,9 @@ if not RUNTIME.is_dir():
 CACHE = RUNTIME / "omarchy-bar-usage.json"
 CLAUDE_COOLDOWN = RUNTIME / "omarchy-bar-claude-cooldown"
 CLAUDE_COOLDOWN_SECONDS = 300
-# The GLM subscription is not renewed. The radial shows X and this process
-# does not call the quota endpoint.
-GLM_PLAN_ACTIVE = False
+# Gemini Ultra is read through Omarchy's Antigravity usage command. Until
+# that command returns limits, the radial fetches and does not invent a percent.
+AGY_PLAN_ACTIVE = True
 # The Codex subscription is not renewed. The radial shows X and this process
 # does not call the Codex usage endpoint.
 CODEX_PLAN_ACTIVE = False
@@ -36,7 +36,7 @@ CLAUDE_PLAN_ACTIVE = False
 EMPTY = {
     "codex": {"ok": False, "remaining": 0, "used": 0, "reset_at": 0, "reset_label": "", "plan": ""},
     "grok": {"ok": False, "remaining": 0, "used": 0, "reset_at": 0, "reset_label": "", "plan": ""},
-    "glm": {"ok": False, "remaining": 0, "used": 0, "reset_at": 0, "reset_label": "", "plan": ""},
+    "agy": {"ok": False, "remaining": 0, "used": 0, "reset_at": 0, "reset_label": "", "plan": ""},
 }
 
 
@@ -132,28 +132,7 @@ def fetch_codex() -> dict:
     }
 
 
-def zai_token() -> str:
-    path = Path.home() / ".codex" / "config.toml"
-    try:
-        text = path.read_text()
-    except OSError:
-        return ""
-    idx = text.find("[model_providers.ZAI]")
-    if idx < 0:
-        return ""
-    section = text[idx:]
-    nxt = section.find("\n[", 1)
-    if nxt > 0:
-        section = section[:nxt]
-    for line in section.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("experimental_bearer_token"):
-            _, _, value = stripped.partition("=")
-            return value.strip().strip('"').strip("'")
-    return ""
-
-
-def empty_glm_window(mark: str) -> dict:
+def empty_agy_window(mark: str) -> dict:
     return {
         "ok": False,
         "remaining": 0,
@@ -162,10 +141,11 @@ def empty_glm_window(mark: str) -> dict:
         "reset_label": "",
         "plan": "",
         "mark": mark,
+        "window_label": "5 hours" if mark == "5H" else "",
     }
 
 
-def empty_glm() -> dict:
+def empty_agy() -> dict:
     return {
         "ok": False,
         "remaining": 0,
@@ -174,67 +154,77 @@ def empty_glm() -> dict:
         "reset_label": "",
         "plan": "",
         "windows": {
-            "session": empty_glm_window("5H"),
-            "weekly": empty_glm_window("WK"),
+            "session": empty_agy_window("5H"),
+            "weekly": empty_agy_window("WK"),
         },
     }
 
 
-def glm_window_from_limit(item: dict, level: str) -> dict:
-    used = float(item.get("percentage") or 0)
-    reset_ms = int(item.get("nextResetTime") or 0)
-    reset_at = reset_ms // 1000 if reset_ms > 10**12 else reset_ms
-    unit = int(item.get("unit") or 0)
-    number = int(item.get("number") or 0)
-    if unit == 3 and number > 0:
-        mark = f"{number}H"
-        plan = f"{level} {number}h".strip()
-        window_label = "1 hour" if number == 1 else f"{number} hours"
-    elif unit == 6:
-        mark = "WK"
-        plan = f"{level} weekly".strip()
-        window_label = ""
-    else:
-        mark = ""
-        plan = level
-        window_label = ""
+def parse_reset_at(value) -> int:
+    if isinstance(value, bool) or value in (None, ""):
+        return 0
+    if isinstance(value, (int, float)):
+        stamp = int(value)
+        return stamp // 1000 if stamp > 10**12 else stamp
+    text = str(value).strip()
+    if not text:
+        return 0
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return 0
+    return int(parsed.timestamp())
+
+
+def agy_used_percent(item: dict) -> int:
+    """Omarchy reports used as a fraction from 0 to 1. A value above 1 is already a percent."""
+    try:
+        value = float(item.get("percent"))
+    except (TypeError, ValueError):
+        return 0
+    if value <= 1:
+        value *= 100
+    return clamp(value)
+
+
+def agy_window_from_limit(item: dict, level: str, mark: str) -> dict:
+    used = agy_used_percent(item)
+    reset_at = parse_reset_at(item.get("resetsAt") or item.get("reset_at") or 0)
+    plan = f"{level} 5h".strip() if mark == "5H" else f"{level} weekly".strip()
     return {
         "ok": True,
         "remaining": clamp(100 - used),
-        "used": clamp(used),
+        "used": used,
         "reset_at": reset_at,
         "reset_label": reset_label(reset_at),
         "plan": plan,
         "mark": mark,
-        "window_label": window_label,
+        "window_label": "5 hours" if mark == "5H" else "",
     }
 
 
-def classify_glm_limits(limits: list) -> tuple[dict | None, dict | None]:
-    credit = []
+def agy_limit_mark(item: dict) -> str:
+    title = str(item.get("title") or item.get("label") or "").lower()
+    return "WK" if "week" in title else "5H"
+
+
+def agy_payload(record: dict) -> dict:
+    limits = record.get("limits") if isinstance(record, dict) else None
+    if not isinstance(limits, list):
+        limits = []
+    level = str(record.get("tierLabel") or "") if isinstance(record, dict) else ""
+    session_raw = None
+    weekly_raw = None
     for item in limits:
-        if not isinstance(item, dict) or item.get("percentage") is None:
+        if not isinstance(item, dict) or item.get("percent") is None:
             continue
-        kind = str(item.get("type") or "")
-        if kind and kind not in ("CREDIT_LIMIT", "TOKENS_LIMIT"):
-            continue
-        credit.append(item)
-    session = next((item for item in credit if int(item.get("unit") or 0) == 3), None)
-    weekly = next((item for item in credit if int(item.get("unit") or 0) == 6), None)
-    ordered = sorted(credit, key=lambda item: int(item.get("nextResetTime") or 0) or 10**18)
-    if session is None and ordered:
-        session = ordered[0]
-    if weekly is None and len(ordered) > 1 and ordered[-1] is not session:
-        weekly = ordered[-1]
-    if weekly is session:
-        weekly = None
-    return session, weekly
-
-
-def glm_payload(limits: list, level: str) -> dict:
-    session_raw, weekly_raw = classify_glm_limits(limits)
-    session = glm_window_from_limit(session_raw, level) if session_raw else empty_glm_window("5H")
-    weekly = glm_window_from_limit(weekly_raw, level) if weekly_raw else empty_glm_window("WK")
+        if agy_limit_mark(item) == "WK":
+            if weekly_raw is None:
+                weekly_raw = item
+        elif session_raw is None:
+            session_raw = item
+    session = agy_window_from_limit(session_raw, level, "5H") if session_raw else empty_agy_window("5H")
+    weekly = agy_window_from_limit(weekly_raw, level, "WK") if weekly_raw else empty_agy_window("WK")
     primary = session if session.get("ok") else weekly
     ready = bool(primary.get("ok"))
     return {
@@ -248,22 +238,22 @@ def glm_payload(limits: list, level: str) -> dict:
     }
 
 
-def fetch_glm() -> dict:
-    token = zai_token()
-    if not token:
-        return empty_glm()
-    payload = http_json(
-        "https://api.z.ai/api/monitor/usage/quota/limit",
-        {
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-            "User-Agent": "omarchy-bar",
-        },
-    )
-    raw = payload.get("data") or payload
-    if not isinstance(raw, dict):
-        return empty_glm()
-    return glm_payload(raw.get("limits") or [], str(raw.get("level") or ""))
+def fetch_agy() -> dict:
+    """Read Gemini limits from Omarchy. The collector suppresses the sign-in browser."""
+    try:
+        proc = subprocess.run(
+            ["omarchy-agent-usage-agy", "--limits-only"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            stdin=subprocess.DEVNULL,
+        )
+        record = json.loads(proc.stdout) if proc.returncode == 0 and proc.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError):
+        return empty_agy()
+    if not isinstance(record, dict) or not record.get("limits"):
+        return empty_agy()
+    return agy_payload(record)
 
 
 def grok_auth() -> dict:
@@ -728,9 +718,9 @@ def cached() -> dict | None:
     data = load_json(CACHE)
     if not isinstance(data, dict):
         return None
-    if not all(key in data for key in ("codex", "grok", "glm", "claude")):
+    if not all(key in data for key in ("codex", "grok", "agy", "claude")):
         return None
-    if not usage_windows(data.get("glm")) or not usage_windows(data.get("claude")):
+    if not usage_windows(data.get("agy")) or not usage_windows(data.get("claude")):
         return None
     expired = claude_reading_expired(data.get("claude"))
     data["claude"] = settle_claude(data.get("claude"))
@@ -752,7 +742,7 @@ def cached() -> dict | None:
 def last_reading() -> dict | None:
     """The last reading at any age, to show while a refresh runs."""
     data = load_json(CACHE) if CACHE.is_file() else None
-    if not isinstance(data, dict) or not all(key in data for key in ("codex", "grok", "glm", "claude")):
+    if not isinstance(data, dict) or not all(key in data for key in ("codex", "grok", "agy", "claude")):
         return None
     # Another login's Claude reading is not this account's.
     if claude_credentials_newer_than(CACHE):
@@ -791,7 +781,7 @@ def refresh_usage() -> dict:
     data = {
         "codex": dict(EMPTY["codex"]) if not CODEX_PLAN_ACTIVE else prefer_ok(dict(EMPTY["codex"]), previous.get("codex")),
         "grok": prefer_ok(dict(EMPTY["grok"]), previous.get("grok")),
-        "glm": empty_glm() if not GLM_PLAN_ACTIVE else prefer_ok(empty_glm(), previous.get("glm")),
+        "agy": empty_agy() if not AGY_PLAN_ACTIVE else prefer_ok(empty_agy(), previous.get("agy")),
         "claude": empty_claude() if not CLAUDE_PLAN_ACTIVE else prefer_ok(empty_claude(), previous.get("claude")),
     }
     age = time.time() - CACHE.stat().st_mtime if CACHE.is_file() else CACHE_TTL + 1
@@ -799,8 +789,8 @@ def refresh_usage() -> dict:
         fetches = [("grok", fetch_grok)]
         if CODEX_PLAN_ACTIVE:
             fetches.insert(0, ("codex", fetch_codex))
-        if GLM_PLAN_ACTIVE:
-            fetches.append(("glm", fetch_glm))
+        if AGY_PLAN_ACTIVE:
+            fetches.append(("agy", fetch_agy))
         for name, fetch in fetches:
             try:
                 data[name] = prefer_ok(fetch(), previous.get(name))
@@ -853,8 +843,8 @@ def main() -> None:
         with lock_path.open("a+") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             data = cached() or last_reading() or refresh_usage()
-    if not GLM_PLAN_ACTIVE:
-        data["glm"] = empty_glm()
+    if not AGY_PLAN_ACTIVE:
+        data["agy"] = empty_agy()
     if not CODEX_PLAN_ACTIVE:
         data["codex"] = dict(EMPTY["codex"])
     if not CLAUDE_PLAN_ACTIVE:
