@@ -192,7 +192,7 @@ The managed tmux source (`tmux/tmux.conf.d/40-pane-controls.conf`) prefix menu (
 - **THEN** the command SHALL exit non-zero and SHALL NOT call `k2so` or create a pane or session
 
 ### Requirement: Restart sessions resumes every live agent
-`tesseract restart sessions` SHALL restart every live pane that is running `claude`, `codex`, or `grok`, and SHALL resume that pane's conversation. A Grok pane SHALL start in the workspace directory that stored the session. The pane named by `TMUX_PANE` SHALL be left alone. A pane with no agent SHALL be left alone. An agent pane whose conversation id cannot be read SHALL be left running, SHALL be named in the output, and the command SHALL exit 1. The command SHALL NOT kill a tmux session. `tesseract list peers` SHALL still not restart a Session.
+`tesseract restart sessions` SHALL restart every live pane that is running `claude`, `codex`, `grok`, or `agy`, and SHALL resume that pane's conversation (`claude --resume <id>`, `codex [--profile <p>] resume <id>`, `grok --resume <id>`, or `agy --conversation <id>`). A Grok pane SHALL start in the workspace directory that stored the session. For `agy`, tesseract SHALL read the conversation id from the live process's open conversation/presence file descriptors or its `--conversation`/`--resume`/`-r` arguments. For `claude`, tesseract SHALL read the session id from its `--resume`/`-r` arguments, `~/.claude/sessions/<pid>.json`, or open project transcript file descriptors. The pane named by `TMUX_PANE` SHALL be left alone. A pane with no agent SHALL be left alone. An agent pane whose conversation id cannot be read SHALL be left running, SHALL be named in the output, and the command SHALL exit 1. The command SHALL NOT kill a tmux session. `tesseract list peers` SHALL still not restart a Session.
 
 #### Scenario: A stale Grok pane is resumed
 - **GIVEN** pane `super 1` is running Grok session `g1` from workspace `/work`
@@ -209,6 +209,16 @@ The managed tmux source (`tmux/tmux.conf.d/40-pane-controls.conf`) prefix menu (
 - **GIVEN** a pane is running only a shell
 - **WHEN** the operator runs `tesseract restart sessions`
 - **THEN** that pane SHALL still be running the shell
+
+#### Scenario: A live Agy pane is resumed via its conversation id
+- **GIVEN** pane `super 2` is running `agy` holding open `~/.gemini/antigravity-cli/presence/conv-1.lock`
+- **WHEN** the operator runs `tesseract restart sessions` from another pane
+- **THEN** that pane SHALL run `agy --conversation conv-1` in its current directory
+
+#### Scenario: A live Claude pane is resumed via its session file
+- **GIVEN** pane `abc 1` is running `claude` with `~/.claude/sessions/<pid>.json` recording session id `c1`
+- **WHEN** the operator runs `tesseract restart sessions` from another pane
+- **THEN** that pane SHALL run `claude --resume c1` in its current directory
 
 ### Requirement: The super session is permanent once made
 `tesseract ensure super` SHALL make a session named `super`, managed with kind `super`, whose panes are super peers. Once made, tesseract SHALL refuse to kill or rename it, SHALL refuse any other session the name `super`, and SHALL remake it on restore, on attach, and when any session closes. Super panes SHALL keep red pane borders. Tesseract SHALL NOT set a super window or pane background. `ensure super` and `enforce super` SHALL clear a leftover super `window-style` and a leftover pane `window-style`. When a live session named `root` is the recorded permanent operator session and `super` is not live, tesseract SHALL rename that session to `super` and rewrite its record.

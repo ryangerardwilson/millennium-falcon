@@ -87,6 +87,9 @@ func restartCommand(api *tmux.API, pane tmux.Pane, processes map[int]tmux.Proces
 		command += " resume " + tmux.ShellQuote(resume.ID)
 		return shellFallback(command), pane.CurrentPath, true
 	}
+	if id := agyResumeID(api, pane, processes, children); id != "" {
+		return shellFallback("agy --conversation " + tmux.ShellQuote(id)), pane.CurrentPath, true
+	}
 	if id := claudeResumeID(api, pane, processes, children); id != "" {
 		return shellFallback("claude --resume " + tmux.ShellQuote(id)), pane.CurrentPath, true
 	}
@@ -98,7 +101,13 @@ func claudeResumeID(api *tmux.API, pane tmux.Pane, processes map[int]tmux.Proces
 		if !isClaudeComm(process) {
 			continue
 		}
-		if id := resumeArg(process.Args); id != "" {
+		if id := flagArg(process.Args, "--resume", "-r"); id != "" {
+			return id
+		}
+		if id := claudeIDFromSessionFile(api, process.PID); id != "" {
+			return id
+		}
+		if id := claudeIDFromFDs(process.PID); id != "" {
 			return id
 		}
 	}

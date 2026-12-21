@@ -288,7 +288,7 @@ func (api *API) PaneCodexProfile(pane Pane, processes map[int]ProcessInfo, child
 
 func (api *API) PaneAgentProcessPID(pane Pane, processes map[int]ProcessInfo, children map[int][]int) int {
 	for _, process := range api.paneProcesses(pane, processes, children) {
-		if isCodexProcess(process) || isGrokProcess(process) || isClaudeProcess(process) {
+		if isCodexProcess(process) || isGrokProcess(process) || isClaudeProcess(process) || isAgyProcess(process) {
 			return process.PID
 		}
 	}
@@ -1115,6 +1115,18 @@ func isClaudeProcess(process ProcessInfo) bool {
 	return strings.Contains(args, "/bin/claude") ||
 		strings.Contains(args, "/claude ") ||
 		strings.HasSuffix(args, "/claude")
+}
+
+func isAgyProcess(process ProcessInfo) bool {
+	if process.Comm == "agy" {
+		return true
+	}
+	args := strings.TrimSpace(process.Args)
+	return args == "agy" ||
+		strings.HasPrefix(args, "agy ") ||
+		strings.Contains(args, "/bin/agy") ||
+		strings.Contains(args, "/agy ") ||
+		strings.HasSuffix(args, "/agy")
 }
 
 func isGrokProcess(process ProcessInfo) bool {
