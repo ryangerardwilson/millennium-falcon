@@ -37,7 +37,10 @@ load_token() {
   export "$variable"
 }
 
-desks_file="${TESSERACT_DESKS:-${XDG_CONFIG_HOME:-$HOME/.config}/tesseract/desks.json}"
+desks_file="${TESSERACT_DESKS:-$HOME/.tesseract/config/desks.json}"
+if [[ -z "${TESSERACT_DESKS:-}" && ! -r "$desks_file" ]]; then
+  desks_file="${XDG_CONFIG_HOME:-$HOME/.config}/tesseract/desks.json"
+fi
 
 desk_entries_from_object() {
   jq -c '

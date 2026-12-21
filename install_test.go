@@ -237,7 +237,7 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"transparent_background_colors = true", "size = 7", "opacity = 0.1"} {
+	for _, want := range []string{"transparent_background_colors = false", "size = 7", "opacity = 0.0"} {
 		if !strings.Contains(string(alacritty), want) {
 			t.Fatalf("alacritty.toml missing %q", want)
 		}

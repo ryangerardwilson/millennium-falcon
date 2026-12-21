@@ -129,9 +129,17 @@ features:
   tesseract unregister plugin acme.weather
 
   make the machine match the desktop record, and install the Omarchy post-update,
-  theme-set, and font-set hooks that run it again after an update or a menu change
+  theme-set, and font-set hooks that run apply rig after an update or a menu change
   # apply desktop
   tesseract apply desktop
+
+  save the live Hyprland config, shell layout, and personal plugins under ~/.tesseract
+  # snapshot rig
+  tesseract snapshot rig
+
+  write the rig back to ~/.config, install the tesseract widgets and plugins, then match the desktop record
+  # apply rig
+  tesseract apply rig
 
   write a theme directory onto ~/.config/omarchy/themes/tesseract and, while
   tesseract is the live theme, ~/.local/state/omarchy/current/theme, then reload

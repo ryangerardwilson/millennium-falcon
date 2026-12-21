@@ -9,7 +9,8 @@ black and ends on the still. Its loop is `backgrounds/loops/0-mono-dark.mp4`,
 a quiet breath of the same dim grey mark.
 
 The installed copy has no `.git` directory, so Omarchy keeps `alacritty.toml`
-(font size 7, background opacity 0.1).
+(font size 7, background opacity 0.0, and opaque cell backgrounds so the
+selection bar stays visible).
 
 `tesseract apply theme` writes an edit of this directory onto the installed
 copy and the live one without a reinstall. The theme owns Alacritty's opacity,

@@ -17,4 +17,4 @@ fi
 
 tesseract=$(command -v tesseract || echo "$HOME/.local/bin/tesseract")
 [[ -x $tesseract ]] || exit 0
-exec "$tesseract" apply desktop
+exec "$tesseract" apply rig

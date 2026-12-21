@@ -68,6 +68,10 @@ fi
 exit 0
 `
 
+const stubRestartShell = `#!/bin/bash
+echo restart >>"$STUB/omarchy-restart-shell.log"
+`
+
 // stubS3 keeps objects under $STUB/s3. $STUB/s3-get-error and
 // $STUB/s3-put-error make get and put fail with their text.
 const stubS3 = `#!/bin/bash
@@ -112,7 +116,7 @@ func newEnv(t *testing.T) *testEnv {
 			t.Fatal(err)
 		}
 	}
-	for name, text := range map[string]string{"omarchy": stubOmarchy, "hyprctl": stubHyprctl, "s3": stubS3} {
+	for name, text := range map[string]string{"omarchy": stubOmarchy, "hyprctl": stubHyprctl, "s3": stubS3, "omarchy-restart-shell": stubRestartShell} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o755); err != nil {
 			t.Fatal(err)
 		}

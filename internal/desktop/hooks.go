@@ -8,7 +8,7 @@ import (
 )
 
 // hookScript is the one script installed for every hook type. It runs
-// tesseract apply desktop unless tesseract itself is applying.
+// tesseract apply rig unless tesseract itself is applying.
 //
 //go:embed hooks/tesseract-desktop
 var hookScript string

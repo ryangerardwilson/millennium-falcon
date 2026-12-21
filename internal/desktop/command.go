@@ -18,7 +18,7 @@ const errHyprInGit = "Hyprland binds and layer rules live in hypr/tesseract.lua 
 // Usage lists the desktop command shapes.
 const Usage = "tesseract set theme <id> [--from <git-url>] | tesseract set font <name> | tesseract set background <path> | " +
 	"tesseract register plugin <id> <source> | tesseract unregister plugin <id> | " +
-	"tesseract list desktop | tesseract apply desktop | tesseract apply theme [<dir>] | tesseract snapshot desktop | tesseract restore desktop"
+	"tesseract list desktop | tesseract apply desktop | tesseract apply rig | tesseract apply theme [<dir>] | tesseract snapshot desktop | tesseract snapshot rig | tesseract restore desktop"
 
 // IsCommand reports whether argv is a desktop command Run handles. None
 // prepares or touches tmux. restore desktop ends with km apply, so
@@ -31,9 +31,11 @@ func IsCommand(argv []string) bool {
 	case "set", "register", "unregister":
 		return true
 	case "apply":
-		return argv[1] == "desktop" || argv[1] == "theme"
-	case "list", "snapshot":
+		return argv[1] == "desktop" || argv[1] == "theme" || argv[1] == "rig"
+	case "list":
 		return argv[1] == "desktop"
+	case "snapshot":
+		return argv[1] == "desktop" || argv[1] == "rig"
 	}
 	return false
 }
@@ -54,6 +56,12 @@ func dispatch(argv []string, out io.Writer, errOut io.Writer) error {
 			src = argv[2]
 		}
 		return applyThemeDir(src, out, errOut)
+	}
+	if len(argv) == 2 && argv[0] == "apply" && argv[1] == "rig" {
+		return applyRig(out, errOut)
+	}
+	if len(argv) == 2 && argv[0] == "snapshot" && argv[1] == "rig" {
+		return snapshotRig(out)
 	}
 	if len(argv) == 2 && argv[1] == "desktop" {
 		switch argv[0] {

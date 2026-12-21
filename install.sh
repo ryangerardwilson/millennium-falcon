@@ -311,14 +311,30 @@ install_omarchy_theme() {
   fi
 }
 
+migrate_tesseract_config() {
+  local old="$HOME/.config/tesseract"
+  local new="$HOME/.tesseract/config"
+  local name
+  mkdir -p "$new"
+  for name in desks.json slack.toml; do
+    if [[ ! -e "$new/$name" && -f "$old/$name" ]]; then
+      mv "$old/$name" "$new/$name"
+    fi
+  done
+  if [[ -d "$old" ]] && [[ -z "$(ls -A "$old")" ]]; then
+    rmdir "$old"
+  fi
+}
+
 install_desktop() {
   local root src dest name body tmp
   root="$(installer_root)/desktop/quickshell"
   [[ -d "$root" ]] || return 0
   dest="$HOME/.config/quickshell"
-  mkdir -p "$dest" "$HOME/.config/omarchy/plugins" "$HOME/.config/tesseract"
-  if [[ ! -f "$HOME/.config/tesseract/desks.json" && -f "$(installer_root)/desktop/desks.example.json" ]]; then
-    install -m 0600 "$(installer_root)/desktop/desks.example.json" "$HOME/.config/tesseract/desks.json"
+  mkdir -p "$dest" "$HOME/.config/omarchy/plugins" "$HOME/.tesseract/config"
+  migrate_tesseract_config
+  if [[ ! -f "$HOME/.tesseract/config/desks.json" && -f "$(installer_root)/desktop/desks.example.json" ]]; then
+    install -m 0600 "$(installer_root)/desktop/desks.example.json" "$HOME/.tesseract/config/desks.json"
   fi
   python3 - "$root" "$dest" "$HOME" <<'PY'
 import os, shutil, stat, sys
@@ -365,13 +381,19 @@ for raw in sys.argv[1:]:
         lines.append(line)
     path.write_text("".join(lines))
 PY
+  if [[ -d "$(installer_root)/desktop/omarchy" ]]; then
+    rm -rf "$HOME/.tesseract/app/omarchy"
+    mkdir -p "$HOME/.tesseract/app"
+    cp -a "$(installer_root)/desktop/omarchy" "$HOME/.tesseract/app/omarchy"
+  fi
 }
 
 install_slack_desk() {
   local refresh=30min raw unit_dir
   unit_dir="$HOME/.config/systemd/user"
-  if [[ -f $HOME/.config/tesseract/slack.toml ]]; then
-    raw="$(sed -n 's/^[[:space:]]*refresh[[:space:]]*=[[:space:]]*//p' "$HOME/.config/tesseract/slack.toml" | head -1)"
+  migrate_tesseract_config
+  if [[ -f $HOME/.tesseract/config/slack.toml ]]; then
+    raw="$(sed -n 's/^[[:space:]]*refresh[[:space:]]*=[[:space:]]*//p' "$HOME/.tesseract/config/slack.toml" | head -1)"
     raw="${raw%%#*}"
     raw="${raw//\"/}"
     raw="${raw// /}"

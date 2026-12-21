@@ -139,6 +139,8 @@ tesseract shutdown
 tesseract attach session super
 tesseract list desktop
 tesseract apply desktop
+tesseract snapshot rig
+tesseract apply rig
 tesseract slack show
 tesseract slack refresh
 tesseract manage session abc
@@ -500,10 +502,12 @@ it never forces a reboot or a poweroff. On the next boot
 
 ## Desktop
 
-Tesseract is the layer above Omarchy for every visual change. Each command
-performs the change through the Omarchy CLI, then stores the request in the
-desktop record. The record is the source of truth: a change made in Omarchy's
-menu is drift, and `tesseract apply desktop` puts the row back.
+Tesseract is the layer above Omarchy for every visual change. The personal
+Hyprland config, `shell.json`, and personal plugins live under `~/.tesseract`.
+`tesseract snapshot rig` saves them, and `tesseract apply rig` writes them
+back, installs the tesseract clock, notify, and bar widgets, then matches the
+desktop record. A change made in Omarchy's menu is drift, and the hooks run
+`tesseract apply rig`.
 
 ```bash
 tesseract snapshot desktop
@@ -515,6 +519,8 @@ tesseract register plugin acme.weather https://github.com/acme/omarchy-weather.g
 tesseract unregister plugin acme.weather
 tesseract list desktop
 tesseract apply desktop
+tesseract snapshot rig
+tesseract apply rig
 tesseract apply theme
 tesseract restore desktop
 ```
@@ -524,16 +530,18 @@ tesseract restore desktop
 - `set` runs `omarchy theme set`, `omarchy font set`, or `omarchy theme bg set`
   and records the value only after that command succeeds.
 - `register plugin` and `unregister plugin` change the record only.
-- Hyprland binds and layer rules are not in the record. Their source is
-  `hypr/tesseract.lua` in this repo, and `install.sh` installs it.
-  `register bind|layer` and `unregister bind|layer` are refused. `apply desktop`
-  never writes `tesseract.lua`; it adds one guarded `require` line to
+- The personal Hyprland tree and `shell.json` live in `~/.tesseract/rig`.
+  `snapshot rig` copies them there, with the home directory stored as `@HOME@`.
+  `apply rig` writes them back, installs `tesseract.clock`, `tesseract.notify`,
+  `tesseract.bluetooth`, `tesseract.network`, and the workspace, activity, and
+  meter widgets, then installs the plugins listed in `~/.tesseract/config/plugins.json`.
+- `apply desktop` never writes the rig. It adds one guarded `require` line to
   `hyprland.lua` when that line is missing, reloads through
   `omarchy restart hyprctl`, and reports what `hyprctl configerrors` prints.
 - `apply desktop` sets only the theme, font, or background that differs,
   enables plugins with `omarchy plugin enable` or `omarchy plugin add`, and
   installs the Omarchy `post-update`, `theme-set`, and `font-set` hooks that run
-  it again after an update or a menu change.
+  `apply rig` after an update or a menu change.
 - `apply theme [<dir>]` writes a theme directory, `./theme` by default, onto
   `~/.config/omarchy/themes/tesseract` and, while tesseract is the live theme,
   onto `~/.local/state/omarchy/current/theme`, the copy Alacritty and the
@@ -592,7 +600,7 @@ tesseract slack open <preset> <message_id>
 
 Accounts stay in the c3po Slack file (`~/.config/c3po/slack/config.json`, or
 `~/.config/sluser/config.json` when that is the one present).
-`~/.config/tesseract/slack.toml` sets the classifier and the timer:
+`~/.tesseract/config/slack.toml` sets the classifier and the timer:
 
 ```toml
 model = "grok-4.7"

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "tesseract.clock",
+  "name": "Tesseract Clock",
+  "version": "1.0.0",
+  "author": "Omarchy",
+  "description": "Date/time label that opens the xyz outcomes TUI",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Tesseract Clock",
+    "description": "Date/time label that opens the xyz outcomes TUI",
+    "category": "Time",
+    "allowMultiple": false
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.clock"
+  }
+}

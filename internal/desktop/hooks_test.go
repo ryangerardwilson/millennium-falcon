@@ -67,7 +67,7 @@ func TestHookExitsWhileTesseractIsApplying(t *testing.T) {
 
 	os.Remove(LockPath())
 	runHook()
-	if got := env.log("tesseract"); len(got) != 1 || got[0] != "|apply desktop" {
+	if got := env.log("tesseract"); len(got) != 1 || got[0] != "|apply rig" {
 		t.Fatalf("tesseract calls = %q", got)
 	}
 }
@@ -87,7 +87,7 @@ func TestAMenuChangeIsSetBackAndApplyDoesNotChaseItself(t *testing.T) {
 	if out, err := menu.CombinedOutput(); err != nil {
 		t.Fatalf("menu theme set: %v %s", err, out)
 	}
-	if got := env.log("tesseract"); len(got) != 1 || got[0] != "|apply desktop" {
+	if got := env.log("tesseract"); len(got) != 1 || got[0] != "|apply rig" {
 		t.Fatalf("the theme-set hook ran %q", got)
 	}
 

@@ -5,7 +5,10 @@ set -euo pipefail
 
 PATH="${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin:${PATH:-/usr/bin}"
 slk_bin="${SLK_BIN:-tesseract}"
-desks_file="${TESSERACT_DESKS:-${XDG_CONFIG_HOME:-$HOME/.config}/tesseract/desks.json}"
+desks_file="${TESSERACT_DESKS:-$HOME/.tesseract/config/desks.json}"
+if [[ -z "${TESSERACT_DESKS:-}" && ! -r "$desks_file" ]]; then
+  desks_file="${XDG_CONFIG_HOME:-$HOME/.config}/tesseract/desks.json"
+fi
 
 command -v "$slk_bin" >/dev/null 2>&1 || [[ -x "$slk_bin" ]] || exit 1
 [[ -r "$desks_file" ]] || {

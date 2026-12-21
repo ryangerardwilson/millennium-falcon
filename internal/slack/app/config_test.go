@@ -15,7 +15,7 @@ func TestSlackConfigReadsTheDeskFile(t *testing.T) {
 	t.Setenv("SLK_GLM", "")
 	t.Setenv("SLK_CONFIG", "")
 	t.Setenv("SLK_BROWSER", "")
-	dir := filepath.Join(home, ".config", "tesseract")
+	dir := filepath.Join(home, ".tesseract", "config")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +68,25 @@ func TestSlackConfigDefaultsWhenTheFileIsAbsent(t *testing.T) {
 	}
 }
 
-func TestRefreshEveryIgnoresABadDuration(t *testing.T) {
+func TestSlackConfigReadsThePreviousDeskFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	dir := filepath.Join(home, ".config", "tesseract")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "slack.toml"), []byte("refresh = \"15m\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if RefreshEvery() != 15*time.Minute {
+		t.Fatalf("refresh %s", RefreshEvery())
+	}
+}
+
+func TestRefreshEveryIgnoresABadDuration(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".tesseract", "config")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// SlackConfig is ~/.config/tesseract/slack.toml. Empty fields keep the defaults.
+// SlackConfig is ~/.tesseract/config/slack.toml. Empty fields keep the defaults.
+// A file left at ~/.config/tesseract/slack.toml is still read until install moves it.
 // Accounts is the Slack account file. Empty uses the c3po slack config.
 type SlackConfig struct {
 	Model    string
@@ -21,13 +22,25 @@ func defaultSlackConfig() SlackConfig {
 	return SlackConfig{Model: defaultGrokModel, Refresh: "30m", Browser: "/usr/bin/chromium"}
 }
 
+func slackConfigPath(home string) string {
+	next := filepath.Join(home, ".tesseract", "config", "slack.toml")
+	if _, err := os.Stat(next); err == nil {
+		return next
+	}
+	prev := filepath.Join(home, ".config", "tesseract", "slack.toml")
+	if _, err := os.Stat(prev); err == nil {
+		return prev
+	}
+	return next
+}
+
 func loadSlackConfig() SlackConfig {
 	cfg := defaultSlackConfig()
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return cfg
 	}
-	data, err := os.ReadFile(filepath.Join(home, ".config", "tesseract", "slack.toml"))
+	data, err := os.ReadFile(slackConfigPath(home))
 	if err != nil {
 		return cfg
 	}
