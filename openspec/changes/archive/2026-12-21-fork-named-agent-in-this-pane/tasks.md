@@ -1,0 +1,4 @@
+- [x] Exec `k2so fork <session> <position> <agent>` in this process
+- [x] Keep the prefix menu on a sibling pane
+- [x] Cover both with tests
+- [x] Validate and archive

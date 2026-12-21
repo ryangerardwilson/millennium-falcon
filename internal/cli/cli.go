@@ -214,8 +214,8 @@ features:
   tesseract resolve peer abc 3
   tesseract resolve pane %5
 
-  fork that peer's agent into this pane with two arguments, or start claude, grok,
-  agy, or codex in a new pane of that same managed session with three
+  fork that peer's agent into this pane, as the same agent or as claude, grok,
+  agy, or codex
   # fork <session> <position> [<agent>]
   tesseract fork genie 1
   tesseract fork genie 1 claude

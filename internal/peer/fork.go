@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"strconv"
-	"strings"
 	"syscall"
 
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
@@ -17,21 +16,16 @@ const ForkUsage = "tesseract fork <session> <position> [<agent>]"
 // forkExec replaces this process with k2so. Tests record the call instead.
 var forkExec = syscall.Exec
 
-// ForkCommand is tesseract fork <session> <position> [<agent>]. With two
-// arguments, this process becomes k2so fork <session> <position>. With a third
-// <agent> argument, it opens a new pane in <session> running k2so fork
-// <session> <position> <agent> and prints the new pane id.
+// ForkCommand is tesseract fork <session> <position> [<agent>]. Both forms
+// replace this process with k2so fork, so the agent takes this pane.
 func ForkCommand(args []string, api *tmux.API, out, errOut io.Writer) int {
+	var err error
 	if len(args) == 3 {
-		paneID, err := forkAgent(api, args[0], args[1], args[2])
-		if err != nil {
-			fmt.Fprintln(errOut, "tesseract fork:", err)
-			return 1
-		}
-		fmt.Fprintln(out, paneID)
-		return 0
+		err = forkAgent(api, args[0], args[1], args[2])
+	} else {
+		err = Fork(api, args)
 	}
-	if err := Fork(api, args); err != nil {
+	if err != nil {
 		fmt.Fprintln(errOut, "tesseract fork:", err)
 		return 1
 	}
@@ -76,46 +70,40 @@ func Fork(api *tmux.API, args []string) error {
 }
 
 // forkAgent validates the target agent and source peer, checks with k2so that
-// the source has a live conversation to fork, adds a new pane at the right of
-// the source's managed session row, and starts k2so fork there while leaving
-// the source pane running.
-func forkAgent(api *tmux.API, session, rawPos, agent string) (string, error) {
+// the source has a live conversation to fork, and execs k2so fork in this
+// process so the target agent takes this pane. The source pane keeps running.
+func forkAgent(api *tmux.API, session, rawPos, agent string) error {
 	if api.Env["C3PO_SESSION"] != "" {
-		return "", errors.New("this shell is inside a harness session; run tesseract fork from a shell pane or tmux binding")
+		return errors.New("this shell is inside a harness session; the operator runs tesseract fork from a shell pane")
 	}
 	position, err := strconv.Atoi(rawPos)
 	if err != nil || position < 1 {
-		return "", fmt.Errorf("position %q is not a positive number; valid shape: %s", rawPos, ForkUsage)
+		return fmt.Errorf("position %q is not a positive number; valid shape: %s", rawPos, ForkUsage)
 	}
 	if !validForkAgent(agent) {
-		return "", fmt.Errorf("unknown agent %q; expected claude, grok, agy, or codex", agent)
+		return fmt.Errorf("unknown agent %q; expected claude, grok, agy, or codex", agent)
+	}
+	pane := api.Env["TMUX_PANE"]
+	if api.Env["TMUX"] == "" || pane == "" {
+		return errors.New("this is not a tmux pane; run it in the pane the fork should open in")
+	}
+	if _, err := PaneSession(api, pane); err != nil {
+		return err
 	}
 	if _, err := Resolve(api, session, position); err != nil {
-		return "", err
+		return err
 	}
 	bin, err := resolveK2soBin(api)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if _, err := k2so(api, "fork", "--check", session, strconv.Itoa(position), agent); err != nil {
-		return "", err
+		return err
 	}
-	newPane, err := AddPane(api, session, "")
-	if err != nil {
-		return "", err
+	if err := forkExec(bin, []string{"k2so", "fork", session, strconv.Itoa(position), agent}, envList(api)); err != nil {
+		return fmt.Errorf("exec %s: %w", bin, err)
 	}
-	cmd := strings.Join([]string{
-		tmux.ShellQuote(bin),
-		"fork",
-		tmux.ShellQuote(session),
-		strconv.Itoa(position),
-		tmux.ShellQuote(agent),
-	}, " ")
-	if err := respawnAgent(api, newPane, "", shellFallback(cmd)); err != nil {
-		return "", err
-	}
-	_, _ = api.Command("select-pane", "-t", newPane)
-	return newPane, nil
+	return nil
 }
 
 func validForkAgent(agent string) bool {

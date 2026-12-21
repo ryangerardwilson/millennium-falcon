@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 )
@@ -104,22 +103,7 @@ func TestForkRefusesWithoutAnAddress(t *testing.T) {
 	}
 }
 
-func waitForCall(t *testing.T, apiEnv map[string]string, want string) {
-	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
-	path := filepath.Join(apiEnv["FAKE_K2SO"], "calls")
-	for time.Now().Before(deadline) {
-		b, _ := os.ReadFile(path)
-		if strings.Contains(string(b), want) {
-			return
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-	b, _ := os.ReadFile(path)
-	t.Fatalf("timed out waiting for %q in fake k2so calls:\n%s", want, string(b))
-}
-
-func TestForkNamedAgentAddsPaneInTargetSession(t *testing.T) {
+func TestForkNamedAgentTakesThisPane(t *testing.T) {
 	api := privateServer(t)
 	mustTmux(t, api, "set-environment", "-g", "FAKE_K2SO", api.Env["FAKE_K2SO"])
 	newSession(t, api, "abc")
@@ -137,21 +121,18 @@ func TestForkNamedAgentAddsPaneInTargetSession(t *testing.T) {
 	sourcePID := mustTmux(t, api, "display-message", "-p", "-t", sourcePane, "#{pane_pid}")
 	api.Env["TMUX_PANE"] = mustTmux(t, api, "display-message", "-p", "-t", "=xyz:", "#{pane_id}")
 	beforeSessions := sessionNames(t, api)
+	ran := recordFork(t)
 
 	var out, errOut bytes.Buffer
-	if code := ForkCommand([]string{"abc", "1", "agy"}, api, &out, &errOut); code != 0 {
-		t.Fatalf("fork abc 1 agy exited %d: out=%q err=%q", code, out.String(), errOut.String())
+	if code := ForkCommand([]string{"abc", "1", "agy"}, api, &out, &errOut); code != 0 || *ran != 1 {
+		t.Fatalf("fork abc 1 agy exited %d (ran %d): out=%q err=%q", code, *ran, out.String(), errOut.String())
 	}
-	newPane := strings.TrimSpace(out.String())
-	if newPane == "" || newPane == sourcePane {
-		t.Fatalf("unexpected new pane %q (source %q)", newPane, sourcePane)
+	if strings.TrimSpace(out.String()) != "" {
+		t.Fatalf("fork printed %q", out.String())
 	}
 	abcRow, err := row(api, "abc")
-	if err != nil || len(abcRow) != 2 {
+	if err != nil || len(abcRow) != 1 || abcRow[0].ID != sourcePane {
 		t.Fatalf("abc row: %+v %v", abcRow, err)
-	}
-	if abcRow[0].ID != sourcePane || abcRow[1].ID != newPane || abcRow[0].Top != abcRow[1].Top || abcRow[1].Peer == "" || abcRow[1].Peer == abcRow[0].Peer {
-		t.Fatalf("row layout/stamps wrong: %+v", abcRow)
 	}
 	if pid := mustTmux(t, api, "display-message", "-p", "-t", sourcePane, "#{pane_pid}"); pid != sourcePID {
 		t.Fatalf("source pane process changed: %s -> %s", sourcePID, pid)
@@ -162,11 +143,13 @@ func TestForkNamedAgentAddsPaneInTargetSession(t *testing.T) {
 	if afterSessions := sessionNames(t, api); afterSessions != beforeSessions {
 		t.Fatalf("sessions changed: %q -> %q", beforeSessions, afterSessions)
 	}
-	waitForCall(t, api.Env, "fork --check abc 1 agy\n")
-	waitForCall(t, api.Env, "fork abc 1 agy\n")
+	calls := fakeCalls(t, api)
+	if !strings.Contains(calls, "fork --check abc 1 agy\n") || !strings.Contains(calls, "fork abc 1 agy\n") {
+		t.Fatalf("k2so calls %q", calls)
+	}
 }
 
-func TestForkNamedAgentFromSuperAddsPane(t *testing.T) {
+func TestForkNamedAgentFromSuperTakesThisPane(t *testing.T) {
 	api := privateServer(t)
 	mustTmux(t, api, "set-environment", "-g", "FAKE_K2SO", api.Env["FAKE_K2SO"])
 	if out, code := cli(t, api, "ensure", "super"); code != 0 {
@@ -176,17 +159,31 @@ func TestForkNamedAgentFromSuperAddsPane(t *testing.T) {
 	if err != nil || len(before) != 1 {
 		t.Fatalf("super row: %+v %v", before, err)
 	}
-	api.Env["TMUX_PANE"] = before[0].ID
+	sourcePID := mustTmux(t, api, "display-message", "-p", "-t", before[0].ID, "#{pane_pid}")
+	newSession(t, api, "abc")
+	if out, code := cli(t, api, "manage", "session", "abc"); code != 0 {
+		t.Fatalf("manage abc: %s", out)
+	}
+	api.Env["TMUX_PANE"] = mustTmux(t, api, "display-message", "-p", "-t", "=abc:", "#{pane_id}")
+	ran := recordFork(t)
 	var out, errOut bytes.Buffer
-	if code := ForkCommand([]string{"super", "1", "agy"}, api, &out, &errOut); code != 0 {
-		t.Fatalf("fork super 1 agy exited %d: out=%q err=%q", code, out.String(), errOut.String())
+	if code := ForkCommand([]string{"super", "1", "agy"}, api, &out, &errOut); code != 0 || *ran != 1 {
+		t.Fatalf("fork super 1 agy exited %d (ran %d): out=%q err=%q", code, *ran, out.String(), errOut.String())
+	}
+	if strings.TrimSpace(out.String()) != "" {
+		t.Fatalf("fork printed %q", out.String())
 	}
 	after, err := row(api, "super")
-	if err != nil || len(after) != 2 || after[0].ID != before[0].ID {
+	if err != nil || len(after) != 1 || after[0].ID != before[0].ID {
 		t.Fatalf("super row after fork: %+v %v", after, err)
 	}
-	waitForCall(t, api.Env, "fork --check super 1 agy\n")
-	waitForCall(t, api.Env, "fork super 1 agy\n")
+	if pid := mustTmux(t, api, "display-message", "-p", "-t", before[0].ID, "#{pane_pid}"); pid != sourcePID {
+		t.Fatalf("super pane process changed: %s -> %s", sourcePID, pid)
+	}
+	calls := fakeCalls(t, api)
+	if !strings.Contains(calls, "fork --check super 1 agy\n") || !strings.Contains(calls, "fork super 1 agy\n") {
+		t.Fatalf("k2so calls %q", calls)
+	}
 }
 
 func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) {
@@ -201,6 +198,7 @@ func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) 
 	abcPane := mustTmux(t, api, "display-message", "-p", "-t", "=abc:", "#{pane_id}")
 	beforeSessions := sessionNames(t, api)
 	beforeCalls := fakeCalls(t, api)
+	ran := recordFork(t)
 
 	for _, tc := range []struct {
 		args []string
@@ -212,6 +210,8 @@ func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) 
 		{[]string{"abc", "one", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
 		{[]string{"abc", "9", "claude"}, map[string]string{"TMUX_PANE": abcPane}},
 		{[]string{"abc", "1", "claude"}, map[string]string{"TMUX_PANE": abcPane, "C3PO_SESSION": "s1"}},
+		{[]string{"abc", "1", "claude"}, map[string]string{"TMUX_PANE": ""}},
+		{[]string{"abc", "1", "claude"}, map[string]string{"TMUX_PANE": "%999"}},
 	} {
 		for k, v := range tc.env {
 			api.Env[k] = v
@@ -243,5 +243,8 @@ func TestForkNamedAgentRefusesInvalidCasesWithoutCreatingAnything(t *testing.T) 
 	}
 	if afterSessions := sessionNames(t, api); afterSessions != beforeSessions {
 		t.Fatalf("sessions changed: %q -> %q", beforeSessions, afterSessions)
+	}
+	if *ran != 0 {
+		t.Fatalf("k2so fork exec ran %d times on refusal", *ran)
 	}
 }
