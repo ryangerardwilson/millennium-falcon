@@ -92,11 +92,49 @@ ShellRoot {
         return seconds + "." + root.padNumber(millis, 3) + "s";
     }
 
+    function looptabProcessName(job, fallbackIndex) {
+        if (!job || typeof job !== "object")
+            return String(fallbackIndex);
+        const cleanToken = (raw) => {
+            const s = String(raw || "").trim().replace(/^@/, "");
+            const slash = s.lastIndexOf("/");
+            return slash >= 0 ? s.slice(slash + 1) : s;
+        };
+        const isSubcommand = (raw) => {
+            const s = String(raw || "").trim();
+            return s.length > 0 && s[0] !== "-" && s.indexOf("/") < 0;
+        };
+        if (Array.isArray(job.command) && job.command.length > 0) {
+            const base = cleanToken(job.command[0]);
+            if (base) {
+                if (job.command.length > 1 && isSubcommand(job.command[1]))
+                    return (base + " " + String(job.command[1]).trim()).slice(0, 24);
+                return base.slice(0, 24);
+            }
+        }
+        if (job.agent) {
+            const ag = cleanToken(job.agent);
+            if (ag)
+                return ag.slice(0, 24);
+        }
+        if (job.action_display) {
+            const head = String(job.action_display).split(/\s+(?:\?|:|&&)\s+/)[0].trim();
+            const parts = head.split(/\s+/).filter(Boolean);
+            if (parts.length > 0) {
+                const base = cleanToken(parts[0]);
+                if (parts.length > 1 && isSubcommand(parts[1]))
+                    return (base + " " + parts[1]).slice(0, 24);
+                return base.slice(0, 24);
+            }
+        }
+        return String(job.job_id || fallbackIndex);
+    }
+
     function looptabStatusText(jobs) {
         const activeJobs = jobs || root.looptabActiveJobs();
         const tokens = [];
         for (let i = 0; i < activeJobs.length; i++)
-            tokens.push("[" + i + ":" + root.formatLooptabElapsed(root.looptabElapsedMillis(activeJobs[i])) + "]");
+            tokens.push("[" + root.looptabProcessName(activeJobs[i], i) + ":" + root.formatLooptabElapsed(root.looptabElapsedMillis(activeJobs[i])) + "]");
         return tokens.join(" ");
     }
 
