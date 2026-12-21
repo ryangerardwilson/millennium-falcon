@@ -5,7 +5,7 @@ TBD - created by archiving change add-a-disk-clean-drive. Update Purpose after a
 ## Requirements
 ### Requirement: The cleaner plans before it removes
 
-`tesseract clean plan` SHALL measure free space and write a plan of eligible paths. It MUST NOT delete. `tesseract clean run` SHALL write the same plan, then remove a path only when `~/.tesseract/config/clean.json` lists its class in `accept` and `plan_only` is false. `tesseract clean disk` SHALL do the same work as `tesseract clean run`. A missing config SHALL stay plan-only. The public defaults SHALL NOT name a personal home directory. Machine floors, accepted classes, and the Grok review switch SHALL live in that config file.
+`tesseract clean plan` SHALL measure free space and write a plan of eligible paths. It MUST NOT delete. `tesseract clean run` SHALL write the same plan, then remove each planned path whose class is accepted. `tesseract clean disk` SHALL do the same work as `tesseract clean run`. When `~/.tesseract/config/clean.json` is missing, the accepted classes SHALL be `cache` and `sessions`, and the run SHALL execute. When that file sets `plan_only` to true, the run MUST NOT delete. When that file lists `accept`, only those classes SHALL be removed. The public defaults SHALL NOT name a personal home directory. Machine floors, accepted classes, plan-only mode, and the Grok review switch SHALL live in that config file.
 
 #### Scenario: Plan leaves the cache
 
@@ -16,15 +16,27 @@ TBD - created by archiving change add-a-disk-clean-drive. Update Purpose after a
 
 #### Scenario: A missing config stays plan-only
 
-- **GIVEN** no `clean.json`
+- **GIVEN** no `clean.json` and a cache file inside a named cache root older than the keep window
 - **WHEN** the operator runs `tesseract clean run`
-- **THEN** eligible cache files MUST stay on disk
+- **THEN** that file MUST be gone
+
+#### Scenario: A missing config executes the plan
+
+- **GIVEN** no `clean.json` and a cache file inside a named cache root older than the keep window
+- **WHEN** the operator runs `tesseract clean run`
+- **THEN** that file MUST be gone
 
 #### Scenario: Disk starts the same run
 
-- **GIVEN** no `clean.json`
+- **GIVEN** no `clean.json` and a cache file inside a named cache root older than the keep window
 - **WHEN** the operator runs `tesseract clean disk`
-- **THEN** eligible cache files MUST stay on disk
+- **THEN** that file MUST be gone
+
+#### Scenario: Plan-only config leaves the cache
+
+- **GIVEN** `clean.json` sets `plan_only` to true and a cache file inside a named cache root older than the keep window
+- **WHEN** the operator runs `tesseract clean run`
+- **THEN** that file MUST stay
 
 ### Requirement: Removal stays inside named roots
 

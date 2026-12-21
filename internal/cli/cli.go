@@ -163,7 +163,7 @@ features:
   # restore desktop
   tesseract restore desktop
 
-  plan or run the disk cleaner; a missing config stays plan-only
+  plan or run the disk cleaner; plan_only in the config leaves the plan unexecuted
   # clean plan | clean run | clean disk | clean status
   tesseract clean plan
   tesseract clean disk

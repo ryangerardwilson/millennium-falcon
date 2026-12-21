@@ -75,7 +75,7 @@ func stateDir() string {
 }
 
 func loadConfig() config {
-	cfg := config{PlanOnly: true, FreeTargetG: 120, FreeFloorG: 80, KeepDays: 7}
+	cfg := config{Accept: []string{"cache", "sessions"}, FreeTargetG: 120, FreeFloorG: 80, KeepDays: 7}
 	body, err := os.ReadFile(configPath())
 	if err != nil {
 		return cfg
@@ -83,6 +83,9 @@ func loadConfig() config {
 	_ = json.Unmarshal(body, &cfg)
 	if cfg.KeepDays <= 0 {
 		cfg.KeepDays = 7
+	}
+	if len(cfg.Accept) == 0 {
+		cfg.Accept = []string{"cache", "sessions"}
 	}
 	return cfg
 }

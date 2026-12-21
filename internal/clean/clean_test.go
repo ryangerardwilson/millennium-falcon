@@ -36,10 +36,30 @@ func TestPlanLeavesTheCacheFile(t *testing.T) {
 	}
 }
 
-func TestRunWithoutConfigLeavesTheCacheFile(t *testing.T) {
+func TestRunWithoutConfigRemovesTheCacheFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	file := writeOldCache(t, home)
+	var out strings.Builder
+	if code := Run([]string{"run"}, &out, &out); code != 0 {
+		t.Fatalf("run: %s", out.String())
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatal("run left the cache file")
+	}
+}
+
+func TestPlanOnlyConfigLeavesTheCacheFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	file := writeOldCache(t, home)
+	cfg := filepath.Join(home, ".tesseract", "config")
+	if err := os.MkdirAll(cfg, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "clean.json"), []byte(`{"plan_only":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var out strings.Builder
 	if code := Run([]string{"run"}, &out, &out); code != 0 {
 		t.Fatalf("run: %s", out.String())
@@ -76,7 +96,7 @@ func TestAcceptedRunRemovesOnlyTheCacheFile(t *testing.T) {
 	}
 }
 
-func TestDiskWithoutConfigLeavesTheCacheFile(t *testing.T) {
+func TestDiskWithoutConfigRemovesTheCacheFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	file := writeOldCache(t, home)
@@ -84,8 +104,8 @@ func TestDiskWithoutConfigLeavesTheCacheFile(t *testing.T) {
 	if code := Run([]string{"disk"}, &out, &out); code != 0 {
 		t.Fatalf("disk: %s", out.String())
 	}
-	if _, err := os.Stat(file); err != nil {
-		t.Fatal("plan-only disk run removed the cache file")
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatal("disk left the cache file")
 	}
 }
 

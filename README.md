@@ -502,7 +502,7 @@ it never forces a reboot or a poweroff. On the next boot
 
 ## Clean
 
-`tesseract clean plan` writes what the disk cleaner would remove. `tesseract clean run` and `tesseract clean disk` remove only the classes accepted in `~/.tesseract/config/clean.json`. A missing file stays plan-only. Grok may review the plan and does not delete. The user timer starts a run every day at 05:00.
+`tesseract clean plan` writes what the disk cleaner would remove. `tesseract clean run` and `tesseract clean disk` execute that plan. A missing `~/.tesseract/config/clean.json` removes the built-in cache and session classes. `plan_only` in that file leaves the plan unexecuted. Grok may review the plan and does not delete. The user timer starts a run every day at 05:00.
 
 ## Desktop
 
