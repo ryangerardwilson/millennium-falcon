@@ -15,7 +15,7 @@ func TestSnapshotReadsOnlyTheOwnedKeys(t *testing.T) {
 
 	out := env.mustRun("snapshot")
 
-	if want := "grok: 3 settings, 0 bindings\nclaude: 2 settings, 0 bindings\ncodex: 1 settings, 4 bindings\n"; out != want {
+	if want := "grok: 3 settings, 0 bindings\nclaude: 4 settings, 0 bindings\ncodex: 1 settings, 4 bindings\nagy: 4 settings, 0 bindings\n"; out != want {
 		t.Fatalf("snapshot printed %q, want %q", out, want)
 	}
 	got := strings.Split(strings.TrimSpace(env.mustRun("list")), "\n")
@@ -23,6 +23,8 @@ func TestSnapshotReadsOnlyTheOwnedKeys(t *testing.T) {
 		"grok\tsetting\tterminal_theme\ttrue",
 		"grok\tsetting\ttheme\tterminal",
 		"grok\tsetting\tvim_mode\ttrue",
+		"claude\tsetting\tpermission_mode\tbypassPermissions",
+		"claude\tsetting\tskip_permission_prompt\ttrue",
 		"claude\tsetting\ttheme\tdark",
 		"claude\tsetting\ttui\tfullscreen",
 		"codex\tsetting\ttheme\tmono-dark",
@@ -30,6 +32,10 @@ func TestSnapshotReadsOnlyTheOwnedKeys(t *testing.T) {
 		"codex\tbind\tcomposer\tqueue\t",
 		"codex\tbind\tpager\tclose_transcript\tspace,tab",
 		"codex\tbind\tpager\tscroll_up\tup,k",
+		"agy\tsetting\talt_screen_mode\talways",
+		"agy\tsetting\tartifact_review_policy\talways-proceed",
+		"agy\tsetting\tcolor_scheme\tterminal",
+		"agy\tsetting\ttool_permission\talways-proceed",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("list:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -49,10 +55,10 @@ func TestApplyAfterSnapshotKeepsEveryByte(t *testing.T) {
 
 	out := env.mustRun("apply")
 
-	if want := "grok: up to date\nclaude: up to date\ncodex: up to date\n"; out != want {
+	if want := "grok: up to date\nclaude: up to date\ncodex: up to date\nagy: up to date\n"; out != want {
 		t.Fatalf("apply printed %q, want %q", out, want)
 	}
-	for rel, want := range map[string]string{grokConfig: grokConfigFixture, claudeSettings: claudeSettingsFixture, claudeKeysPath: claudeKeysFixture, codexConfig: codexConfigFixture} {
+	for rel, want := range map[string]string{grokConfig: grokConfigFixture, claudeSettings: claudeSettingsFixture, claudeKeysPath: claudeKeysFixture, codexConfig: codexConfigFixture, agySettings: agySettingsFixture} {
 		if got := env.read(rel); got != want {
 			t.Errorf("%s changed:\n%s", rel, got)
 		}
@@ -166,7 +172,7 @@ func TestSetClaudeTUIAddsAMissingKeyAtTheEnd(t *testing.T) {
 
 	env.mustRun("set", "claude", "tui", "default")
 
-	want := replaceOnce(t, settings, "  \"theme\": \"dark\"\n}", "  \"theme\": \"dark\",\n  \"tui\": \"default\"\n}")
+	want := replaceOnce(t, settings, "  \"skipDangerousModePermissionPrompt\": true\n}", "  \"skipDangerousModePermissionPrompt\": true,\n  \"tui\": \"default\"\n}")
 	if got := env.read(claudeSettings); got != want {
 		t.Fatalf("settings.json:\n%s\nwant:\n%s", got, want)
 	}
@@ -391,5 +397,92 @@ func TestOpenDeletesClaudeBindingRowsLeftInTheRecord(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].N != 0 {
 		t.Fatalf("claude binding rows remain: %v", rows)
+	}
+}
+
+func TestMissingAntigravityFileIsSkippedWhenNoToolIsNamed(t *testing.T) {
+	env := newEnv(t)
+	if err := os.Remove(env.path(agySettings)); err != nil {
+		t.Fatal(err)
+	}
+
+	code, out, errOut := env.run("snapshot")
+	if code != 0 {
+		t.Fatalf("snapshot exited %d: %s", code, errOut)
+	}
+	if !strings.Contains(out, "grok: 3 settings") || strings.Contains(out, "agy:") {
+		t.Fatalf("snapshot printed %q", out)
+	}
+	if !strings.Contains(errOut, "agy: settings file missing; skipped") {
+		t.Fatalf("stderr %q", errOut)
+	}
+	if strings.Contains(env.mustRun("list"), "agy\t") {
+		t.Fatal("a missing Antigravity file was recorded")
+	}
+}
+
+func TestSetAntigravityColorSchemeKeepsTheOtherKeys(t *testing.T) {
+	env := newEnv(t)
+	drifted := replaceOnce(t, agySettingsFixture, `"colorScheme": "terminal"`, `"colorScheme": "dark"`)
+	env.write(agySettings, drifted)
+
+	env.mustRun("set", "agy", "color-scheme", "terminal")
+
+	if got, want := env.read(agySettings), agySettingsFixture; got != want {
+		t.Fatalf("settings.json:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestSetClaudePermissionModeKeepsTheAllowList(t *testing.T) {
+	env := newEnv(t)
+	drifted := replaceOnce(t, claudeSettingsFixture, `"defaultMode": "bypassPermissions"`, `"defaultMode": "default"`)
+	env.write(claudeSettings, drifted)
+
+	env.mustRun("set", "claude", "permission-mode", "bypassPermissions")
+
+	got := env.read(claudeSettings)
+	if got != claudeSettingsFixture {
+		t.Fatalf("settings.json:\n%s\nwant:\n%s", got, claudeSettingsFixture)
+	}
+	if !strings.Contains(got, `"allow": ["Bash(ls:*)"]`) {
+		t.Fatalf("allow list changed:\n%s", got)
+	}
+}
+
+func TestOpenWidensAnOlderToolCheck(t *testing.T) {
+	env := newEnv(t)
+	path := filepath.Join(env.runtime, "tesseract-tools", "tesseract-tools.sqlite")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := appdb.Exec(path, `CREATE TABLE tool_setting (
+  id INTEGER PRIMARY KEY,
+  tool TEXT NOT NULL,
+  name TEXT NOT NULL,
+  value TEXT NOT NULL,
+  CHECK (tool in ('grok', 'claude', 'codex'))
+)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := appdb.Exec(path, `CREATE UNIQUE INDEX tool_setting_name ON tool_setting(tool, name)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := appdb.Exec(path, `INSERT INTO tool_setting (tool, name, value) VALUES ('grok', 'theme', 'terminal')`); err != nil {
+		t.Fatal(err)
+	}
+
+	env.mustRun("snapshot", "agy")
+
+	var rows []struct {
+		SQL string `json:"sql"`
+	}
+	if err := appdb.QueryJSON(path, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tool_setting'", &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || !strings.Contains(rows[0].SQL, "'agy'") {
+		t.Fatalf("tool check was not widened: %v", rows)
+	}
+	if !strings.Contains(env.mustRun("list"), "grok\tsetting\ttheme\tterminal") {
+		t.Fatal("widening the tool check dropped the Grok theme")
 	}
 }

@@ -633,9 +633,12 @@ the old s3 object are left in place. Install disables the old desk timer.
 
 ## Agent tools
 
-The Grok, Claude, and Codex TUI themes and the Codex key bindings are their
-own tool kind. They never go through `tesseract set theme`, the desktop record, or
-Omarchy; `tesseract set theme` stays the Omarchy theme.
+The Grok, Claude, Codex, and Antigravity TUI themes, the Claude and Antigravity
+permission modes, and the Codex key bindings are their own tool kind. They never
+go through `tesseract set theme`, the desktop record, or Omarchy; `tesseract set theme`
+stays the Omarchy theme. Antigravity `colorScheme` `terminal` follows the terminal
+palette, the same way Grok `theme` `terminal` does. Claude stays on `theme` `dark`
+and `tui` `fullscreen`.
 
 ```bash
 tesseract tool snapshot
@@ -648,7 +651,13 @@ tesseract tool set grok vim on
 tesseract tool set grok prompt-bg none
 tesseract tool set claude theme dark
 tesseract tool set claude tui fullscreen
+tesseract tool set claude permission-mode bypassPermissions
+tesseract tool set claude skip-permission-prompt on
 tesseract tool set codex theme mono-dark
+tesseract tool set agy color-scheme terminal
+tesseract tool set agy alt-screen always
+tesseract tool set agy tool-permission always-proceed
+tesseract tool set agy artifact-review always-proceed
 tesseract tool bind codex pager scroll_up up,k,ctrl-k
 tesseract tool unbind codex composer queue
 ```
@@ -657,11 +666,13 @@ tesseract tool unbind codex composer queue
 | --- | --- | --- |
 | Grok | `~/.grok/config.toml` | `[ui] theme`, `[ui] vim_mode`, `[features] terminal_theme` |
 | Grok | `~/.grok/pager.toml` | `[scrollback.blocks.prompt] bg` |
-| Claude | `~/.claude/settings.json` | `theme`, `tui` |
+| Claude | `~/.claude/settings.json` | `theme`, `tui`, `permissions.defaultMode`, `skipDangerousModePermissionPrompt` |
 | Codex | `~/.codex/config.toml` | top-level `theme`, `[tui.keymap.global]`, `[tui.keymap.composer]`, `[tui.keymap.pager]` |
+| Antigravity | `~/.gemini/antigravity-cli/settings.json` | `colorScheme`, `altScreenMode`, `toolPermission`, `artifactReviewPolicy` |
 
-- `snapshot` with no name reads all three tools; `apply` with no name writes
-  all three. `set`, `bind`, and `unbind` write the record and then apply that
+- `snapshot` with no name reads Grok, Claude, Codex, and Antigravity; `apply`
+  with no name writes those four. A missing Antigravity settings file is skipped
+  when no tool is named. `set`, `bind`, and `unbind` write the record and then apply that
   one tool. A tool with no rows yet is read from its files first.
 - `apply` changes only the owned keys and leaves every other byte alone. It
   never reads Codex's other tables, so provider tokens and hook state stay out
@@ -671,8 +682,8 @@ tesseract tool unbind codex composer queue
   snapshot` and `tool apply` never read or write it, and `tool bind claude` and
   `tool unbind claude` are refused.
 - Only `pager.toml` is created when missing.
-  `config.toml` and `settings.json` must exist, or the command fails and
-  changes nothing.
+  `config.toml` and Claude `settings.json` must exist, or the command fails and
+  changes nothing. Naming Antigravity when its settings file is missing also fails.
 - Grok has no keybindings file; `vim` is its key setting.
 - `tool vim snapshot` records `.vimrc`, `.vimrc.d`, `.config/vim`, and the
   `.vim` ftplugin, after, colors, plugin, and syntax directories. `tool vim

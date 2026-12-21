@@ -117,6 +117,28 @@ func (o *jsonObject) set(key string, render func(indent string) string) error {
 	return nil
 }
 
+// setNestedString writes one string key inside a top-level object. Other keys
+// in that object stay at the same place with the same bytes.
+func setNestedString(obj *jsonObject, parent, child, value string) error {
+	raw, err := obj.value(parent)
+	if err != nil {
+		return err
+	}
+	if raw == nil {
+		return obj.set(parent, func(indent string) string {
+			return "{\n" + indent + "  " + jsonString(child) + ": " + jsonString(value) + "\n" + indent + "}"
+		})
+	}
+	nested, err := parseJSONObject(raw)
+	if err != nil {
+		return fmt.Errorf("%s: %w", parent, err)
+	}
+	if err := nested.set(child, func(string) string { return jsonString(value) }); err != nil {
+		return err
+	}
+	return obj.set(parent, func(string) string { return string(nested.data) })
+}
+
 func splice(data []byte, start, end int, text string) []byte {
 	out := append([]byte{}, data[:start]...)
 	out = append(out, text...)

@@ -37,7 +37,7 @@ type tomlOwned struct {
 	bool  bool
 }
 
-var toolNames = []string{"grok", "claude", "codex"}
+var toolNames = []string{"grok", "claude", "codex", "agy"}
 
 var agents = map[string]agent{
 	"grok": {
@@ -52,12 +52,27 @@ var agents = map[string]agent{
 	"claude": {
 		snapshot: snapshotClaude,
 		plan:     planClaude,
-		settings: map[string]settingWord{"theme": {"theme", nonEmpty}, "tui": {"tui", nonEmpty}},
+		settings: map[string]settingWord{
+			"theme":                  {"theme", nonEmpty},
+			"tui":                    {"tui", nonEmpty},
+			"permission-mode":        {"permission_mode", nonEmpty},
+			"skip-permission-prompt": {"skip_permission_prompt", onOffNamed("skip-permission-prompt")},
+		},
 	},
 	"codex": {
 		snapshot: snapshotCodex,
 		plan:     planCodex,
 		settings: map[string]settingWord{"theme": {"theme", nonEmpty}},
+	},
+	"agy": {
+		snapshot: snapshotAgy,
+		plan:     planAgy,
+		settings: map[string]settingWord{
+			"color-scheme":    {"color_scheme", nonEmpty},
+			"alt-screen":      {"alt_screen_mode", nonEmpty},
+			"tool-permission": {"tool_permission", nonEmpty},
+			"artifact-review": {"artifact_review_policy", nonEmpty},
+		},
 	},
 }
 
@@ -97,13 +112,19 @@ func nonEmpty(value string) (string, error) {
 }
 
 func onOff(value string) (string, error) {
-	switch value {
-	case "on":
-		return "true", nil
-	case "off":
-		return "false", nil
+	return onOffNamed("vim")(value)
+}
+
+func onOffNamed(what string) func(string) (string, error) {
+	return func(value string) (string, error) {
+		switch value {
+		case "on":
+			return "true", nil
+		case "off":
+			return "false", nil
+		}
+		return "", fmt.Errorf("%s takes on or off", what)
 	}
-	return "", fmt.Errorf("vim takes on or off")
 }
 
 // readFile reads a tool file. A missing required file is an error that names
@@ -357,6 +378,9 @@ func snapshotClaude(home string) (state, error) {
 		}
 		st.settings[key] = value
 	}
+	if err := readClaudePermissions(path, obj, &st); err != nil {
+		return st, err
+	}
 	return st, nil
 }
 
@@ -379,5 +403,67 @@ func planClaude(home string, st state) ([]fileWrite, error) {
 			return nil, fmt.Errorf("%s: %w", path, err)
 		}
 	}
+	if err := writeClaudePermissions(path, obj, st); err != nil {
+		return nil, err
+	}
 	return changed(nil, "claude", path, old, obj.data), nil
+}
+
+func readClaudePermissions(path string, obj *jsonObject, st *state) error {
+	if raw, err := obj.value("skipDangerousModePermissionPrompt"); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	} else if raw != nil {
+		var skip bool
+		if err := json.Unmarshal(raw, &skip); err != nil {
+			return fmt.Errorf("%s skipDangerousModePermissionPrompt: expected a boolean", path)
+		}
+		if skip {
+			st.settings["skip_permission_prompt"] = "true"
+		} else {
+			st.settings["skip_permission_prompt"] = "false"
+		}
+	}
+	raw, err := obj.value("permissions")
+	if err != nil || raw == nil {
+		if err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+		return nil
+	}
+	nested, err := parseJSONObject(raw)
+	if err != nil {
+		return fmt.Errorf("%s permissions: %w", path, err)
+	}
+	mode, err := nested.value("defaultMode")
+	if err != nil || mode == nil {
+		if err != nil {
+			return fmt.Errorf("%s permissions: %w", path, err)
+		}
+		return nil
+	}
+	var value string
+	if err := json.Unmarshal(mode, &value); err != nil {
+		return fmt.Errorf("%s permissions.defaultMode: expected a string", path)
+	}
+	st.settings["permission_mode"] = value
+	return nil
+}
+
+func writeClaudePermissions(path string, obj *jsonObject, st state) error {
+	if value, ok := st.settings["skip_permission_prompt"]; ok {
+		if value != "true" && value != "false" {
+			return fmt.Errorf("%s skip_permission_prompt: expected true or false", path)
+		}
+		if err := obj.set("skipDangerousModePermissionPrompt", func(string) string { return value }); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	mode, ok := st.settings["permission_mode"]
+	if !ok {
+		return nil
+	}
+	if err := setNestedString(obj, "permissions", "defaultMode", mode); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
 }

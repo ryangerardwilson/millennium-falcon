@@ -1,5 +1,5 @@
-// Package tool keeps the agent tool record: the theme and key settings of
-// Grok, Claude, and Codex that tesseract owns inside files each tool also
+// Package tool keeps the agent tool record: the theme, permission, and key settings of
+// Grok, Claude, Codex, and Antigravity that tesseract owns inside files each tool also
 // writes. A whole file tesseract owns, such as ~/.claude/keybindings.json,
 // lives in git instead and is not in the record. The
 // record lives in its own sqlite database, tesseract-tools, kept by
@@ -20,10 +20,11 @@ import (
 )
 
 // Usage lists the tool command shapes.
-const Usage = "tesseract tool list | tesseract tool snapshot [grok|claude|codex] | tesseract tool apply [grok|claude|codex] | " +
+const Usage = "tesseract tool list | tesseract tool snapshot [grok|claude|codex|agy] | tesseract tool apply [grok|claude|codex|agy] | " +
 	"tesseract tool vim list | tesseract tool vim snapshot | tesseract tool vim apply | " +
 	"tesseract tool set grok theme <name> | tesseract tool set grok vim on|off | tesseract tool set grok prompt-bg <value> | " +
-	"tesseract tool set claude theme <name> | tesseract tool set claude tui <name> | tesseract tool set codex theme <name> | " +
+	"tesseract tool set claude theme <name> | tesseract tool set claude tui <name> | tesseract tool set claude permission-mode <name> | tesseract tool set claude skip-permission-prompt on|off | " +
+	"tesseract tool set codex theme <name> | tesseract tool set agy color-scheme <name> | tesseract tool set agy alt-screen <name> | tesseract tool set agy tool-permission <name> | tesseract tool set agy artifact-review <name> | " +
 	"tesseract tool bind codex <scope> <action> <chord>[,<chord>...] | tesseract tool unbind codex <scope> <action>"
 
 // errClaudeKeysInGit answers bind and unbind for claude.
@@ -54,7 +55,7 @@ func dispatch(argv []string, out io.Writer, errOut io.Writer) error {
 		if err != nil {
 			return err
 		}
-		return snapshot(names, out, errOut)
+		return snapshot(names, len(args) == 1, out, errOut)
 	case verb == "apply" && len(args) <= 1:
 		names, err := named(args)
 		if err != nil {
@@ -75,7 +76,7 @@ func usageError() error {
 	return fmt.Errorf("valid tool shape: %s", Usage)
 }
 
-// named is the tools a snapshot or apply covers: the one named, or all three.
+// named is the tools a snapshot or apply covers: the one named, or all four.
 func named(args []string) ([]string, error) {
 	if len(args) == 0 {
 		return toolNames, nil
@@ -84,6 +85,31 @@ func named(args []string) ([]string, error) {
 		return nil, fmt.Errorf("unknown tool %q; valid tools: %s", args[0], strings.Join(toolNames, ", "))
 	}
 	return args, nil
+}
+
+// skipMissingAgy drops Antigravity when its settings file is absent and the
+// operator did not name that tool. Naming it, or any other missing file, stays an error.
+func skipMissingAgy(home string, names []string, explicit bool, errOut io.Writer) ([]string, error) {
+	var kept []string
+	for _, name := range names {
+		if name != "agy" {
+			kept = append(kept, name)
+			continue
+		}
+		_, err := os.Stat(filepath.Join(home, agySettings))
+		if err == nil {
+			kept = append(kept, name)
+			continue
+		}
+		if !os.IsNotExist(err) {
+			return nil, err
+		}
+		if explicit {
+			return nil, fmt.Errorf("agy: %s does not exist", filepath.Join(home, agySettings))
+		}
+		fmt.Fprintln(errOut, "agy: settings file missing; skipped")
+	}
+	return kept, nil
 }
 
 func list(out io.Writer) error {
@@ -146,8 +172,12 @@ func sortedNames(settings map[string]string) []string {
 
 // snapshot reads the owned keys of each named tool and replaces its rows.
 // Every file is read before the record changes.
-func snapshot(names []string, out io.Writer, errOut io.Writer) error {
+func snapshot(names []string, explicit bool, out io.Writer, errOut io.Writer) error {
 	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	names, err = skipMissingAgy(home, names, explicit, errOut)
 	if err != nil {
 		return err
 	}
@@ -187,6 +217,10 @@ func apply(names []string, explicit bool, out io.Writer, errOut io.Writer) error
 		return err
 	}
 	record, err := store.Load()
+	if err != nil {
+		return err
+	}
+	names, err = skipMissingAgy(home, names, explicit, errOut)
 	if err != nil {
 		return err
 	}

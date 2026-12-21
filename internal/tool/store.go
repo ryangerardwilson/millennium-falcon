@@ -12,14 +12,15 @@ import (
 const databaseName = "tesseract-tools"
 
 // tool_setting holds one row per tool and name: theme, vim_mode,
-// terminal_theme, and prompt_bg for grok, theme and tui for claude, and
-// theme for codex.
+// terminal_theme, and prompt_bg for grok, theme, tui, and permission mode
+// for claude, theme for codex, and color scheme, screen mode, and permission
+// mode for agy.
 const settingModel = "model tool_setting\n" +
 	"  id integer primary key\n" +
 	"  tool text not null\n" +
 	"  name text not null\n" +
 	"  value text not null\n" +
-	"  check (tool in ('grok', 'claude', 'codex'))\n" +
+	"  check (tool in ('grok', 'claude', 'codex', 'agy'))\n" +
 	"  index tool_setting_name unique tool name\n"
 
 // tool_binding holds one row per codex scope and action, with the chords as
@@ -100,6 +101,9 @@ type Store struct {
 func Open() (*Store, error) {
 	path := appdb.File(databaseName)
 	if err := appdb.Prepare(path, databaseName, settingModel+"\n"+bindingModel+"\n"+fileModel); err != nil {
+		return nil, fmt.Errorf("open %s: %w", databaseName, err)
+	}
+	if err := widenToolCheck(path); err != nil {
 		return nil, fmt.Errorf("open %s: %w", databaseName, err)
 	}
 	store := &Store{path: path}
@@ -188,4 +192,36 @@ func setBindingSQL(row Binding) string {
 
 func deleteBindingSQL(tool, scope, key string) string {
 	return "DELETE FROM tool_binding WHERE tool = " + appdb.Quote(tool) + " AND scope = " + appdb.Quote(scope) + " AND key = " + appdb.Quote(key)
+}
+
+// widenToolCheck rebuilds tool_setting when an older record still refuses agy.
+// Prepare adds missing columns and does not change a CHECK constraint.
+func widenToolCheck(path string) error {
+	var rows []struct {
+		SQL string `json:"sql"`
+	}
+	if err := appdb.QueryJSON(path, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tool_setting'", &rows); err != nil {
+		return err
+	}
+	if len(rows) == 0 || strings.Contains(rows[0].SQL, "'agy'") {
+		return nil
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE tool_setting_agy (
+  id INTEGER PRIMARY KEY,
+  tool TEXT NOT NULL,
+  name TEXT NOT NULL,
+  value TEXT NOT NULL,
+  CHECK (tool in ('grok', 'claude', 'codex', 'agy'))
+)`,
+		`INSERT INTO tool_setting_agy (id, tool, name, value) SELECT id, tool, name, value FROM tool_setting`,
+		`DROP TABLE tool_setting`,
+		`ALTER TABLE tool_setting_agy RENAME TO tool_setting`,
+		`CREATE UNIQUE INDEX tool_setting_name ON tool_setting(tool, name)`,
+	} {
+		if err := appdb.Exec(path, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
 }

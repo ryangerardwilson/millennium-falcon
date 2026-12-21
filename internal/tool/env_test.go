@@ -55,13 +55,15 @@ enabled = ["a", "b"]
 
 const claudeSettingsFixture = `{
   "permissions": {
-    "allow": ["Bash(ls:*)"]
+    "allow": ["Bash(ls:*)"],
+    "defaultMode": "bypassPermissions"
   },
   "model": "opus",
   "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo decoy-token-0000"}]}]},
   "tui": "fullscreen",
   "enabledPlugins": {"x@y": true},
-  "theme": "dark"
+  "theme": "dark",
+  "skipDangerousModePermissionPrompt": true
 }
 `
 
@@ -90,6 +92,15 @@ const claudeKeysFixture = `{
       }
     }
   ]
+}
+`
+
+const agySettingsFixture = `{
+  "altScreenMode": "always",
+  "colorScheme": "terminal",
+  "toolPermission": "always-proceed",
+  "artifactReviewPolicy": "always-proceed",
+  "trustedWorkspaces": ["decoy-token-0000"]
 }
 `
 
@@ -168,6 +179,7 @@ func newEnv(t *testing.T) *testEnv {
 	env.write(claudeSettings, claudeSettingsFixture)
 	env.write(claudeKeysPath, claudeKeysFixture)
 	env.write(codexConfig, codexConfigFixture)
+	env.write(agySettings, agySettingsFixture)
 	return env
 }
 
