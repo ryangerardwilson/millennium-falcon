@@ -47,6 +47,7 @@ ShellRoot {
     property var usage: ({})
     property var matterDesks: []
     property var slackDesks: []
+    property var systemVitals: ({})
     property string browserMessage: ""
     property string booksMessage: ""
     property string createBuffer: ""
@@ -292,6 +293,25 @@ ShellRoot {
             slackProc.running = true;
     }
 
+    function applyVitalsPayload(payloadText) {
+        try {
+            const parsed = JSON.parse(payloadText);
+            if (parsed && parsed.ok) {
+                root.systemVitals = parsed;
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.warn("Unable to parse system vitals:", error);
+            return false;
+        }
+    }
+
+    function refreshVitals() {
+        if (!vitalsProc.running)
+            vitalsProc.running = true;
+    }
+
     function enterView(target) {
         root.leaveSpace();
         root.musicaShown = false;
@@ -316,6 +336,7 @@ ShellRoot {
             root.refreshUsage();
             root.loadMatterCache();
             root.refreshSlack();
+            root.refreshVitals();
         }
         else if (target === "apps")
             root.rebuildApps();
@@ -1697,6 +1718,24 @@ ShellRoot {
         onTriggered: root.refreshSlack()
     }
 
+    Process {
+        id: vitalsProc
+        running: false
+        command: [Quickshell.shellDir + "/system-vitals.py"]
+
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: root.applyVitalsPayload(text)
+        }
+    }
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: root.view === "tmux" && !root.musicaShown && !root.slackShown
+        onTriggered: root.refreshVitals()
+    }
+
     Timer {
         interval: 1600
         repeat: true
@@ -2251,7 +2290,19 @@ ShellRoot {
             anchors.bottomMargin: 22
         }
 
+        SystemVitals {
+            id: systemVitals
+            visible: root.view === "tmux" && !root.musicaShown && !root.slackShown
+            vitals: root.systemVitals
+            refreshing: vitalsProc.running
+            anchors.right: parent.right
+            anchors.bottom: slackNotifications.top
+            anchors.rightMargin: 24
+            anchors.bottomMargin: 12
+        }
+
         SlackNotifications {
+            id: slackNotifications
             visible: root.view === "tmux" && !root.musicaShown && !root.slackShown
             desks: root.slackDesks
             refreshing: slackProc.running
