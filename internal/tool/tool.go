@@ -253,7 +253,7 @@ func apply(names []string, explicit bool, out io.Writer, errOut io.Writer) error
 			break
 		}
 	}
-	return nil
+	return EnsureL337MCP(home, names)
 }
 
 // change runs one set, bind, or unbind. A tool with no rows yet is read from
