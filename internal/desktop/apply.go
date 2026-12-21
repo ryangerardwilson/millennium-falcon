@@ -77,6 +77,7 @@ type step struct {
 var applySteps = []step{
 	{name: "hooks", run: installHooks},
 	{name: "theme", run: applyTheme},
+	{name: "btop", run: applyBtop},
 	{name: "font", run: applyFont},
 	{name: "background", run: applyBackground},
 	{name: "plugins", run: applyPlugins},

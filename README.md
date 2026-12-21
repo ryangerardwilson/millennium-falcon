@@ -536,16 +536,19 @@ tesseract restore desktop
 - `register plugin` and `unregister plugin` change the record only.
 - The personal Hyprland tree and `shell.json` live in `~/.tesseract/rig`.
   `snapshot rig` copies them there, with the home directory stored as `@HOME@`.
-  `apply rig` writes them back, installs `tesseract.clock`, `tesseract.notify`,
+  `apply rig` writes them back, strips any `click` setting from
+  `tesseract.clock`, installs `tesseract.clock`, `tesseract.notify`,
   `tesseract.bluetooth`, `tesseract.network`, and the workspace, activity, and
   meter widgets, then installs the plugins listed in `~/.tesseract/config/plugins.json`.
+  Left-clicking the clock does nothing.
 - `apply desktop` never writes the rig. It adds one guarded `require` line to
   `hyprland.lua` when that line is missing, reloads through
   `omarchy restart hyprctl`, and reports what `hyprctl configerrors` prints.
 - `apply desktop` sets only the theme, font, or background that differs,
-  enables plugins with `omarchy plugin enable` or `omarchy plugin add`, and
-  installs the Omarchy `post-update`, `theme-set`, and `font-set` hooks that run
-  `apply rig` after an update or a menu change.
+  points btop at the current Omarchy theme, enables plugins with
+  `omarchy plugin enable` or `omarchy plugin add`, and installs the Omarchy
+  `post-update`, `theme-set`, and `font-set` hooks that run `apply rig` after
+  an update or a menu change.
 - `apply theme [<dir>]` writes a theme directory, `./theme` by default, onto
   `~/.config/omarchy/themes/tesseract` and, while tesseract is the live theme,
   onto `~/.local/state/omarchy/current/theme`, the copy Alacritty and the

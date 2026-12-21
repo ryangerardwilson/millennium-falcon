@@ -6,7 +6,7 @@ import qs.Ui
 import "Model.js" as Model
 
 // Date/time label for the bar, retaining the inherited calendar panel for IPC
-// compatibility. Left click runs the rig click setting, right click
+// compatibility. Left click does nothing, right click
 // walks the common label formats, and middle click opens the timezone picker.
 BarWidget {
   id: root
@@ -194,7 +194,6 @@ BarWidget {
     onPressed: function(b) {
       if (b === Qt.RightButton) root.cycleFormat()
       else if (b === Qt.MiddleButton) { if (root.bar) root.bar.run("omarchy-menu-timezone") }
-      else if (root.bar) root.bar.run(root.setting("click", ""))
     }
 
     Column {

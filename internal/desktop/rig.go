@@ -80,7 +80,7 @@ func rewriteShell(body []byte, home string) ([]byte, []string, error) {
 		return nil, nil, fmt.Errorf("shell.json: %w", err)
 	}
 	renameValue(doc)
-	addClockClick(doc, home)
+	stripClockClick(doc)
 	plugins := personalPlugins(doc)
 	for _, id := range plugins {
 		src := filepath.Join(home, ".config", "omarchy", "plugins", id)
@@ -124,19 +124,32 @@ func renameValue(value any) {
 	}
 }
 
-func addClockClick(doc map[string]any, home string) {
+func stripClockClick(doc map[string]any) {
 	bar, _ := doc["bar"].(map[string]any)
 	layout, _ := bar["layout"].(map[string]any)
-	center, _ := layout["center"].([]any)
-	for _, item := range center {
-		entry, _ := item.(map[string]any)
-		if entry["id"] != "tesseract.clock" {
-			continue
-		}
-		if _, ok := entry["click"]; !ok {
-			entry["click"] = "@HOME@/.config/hypr/open-tui-popup.sh crusade"
+	for _, slot := range layout {
+		items, _ := slot.([]any)
+		for _, item := range items {
+			entry, _ := item.(map[string]any)
+			if entry["id"] == "tesseract.clock" {
+				delete(entry, "click")
+			}
 		}
 	}
+}
+
+func expandRigShell(raw []byte, home string) ([]byte, error) {
+	expanded := strings.ReplaceAll(string(raw), "@HOME@", home)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(expanded), &doc); err != nil {
+		return nil, fmt.Errorf("shell.json: %w", err)
+	}
+	stripClockClick(doc)
+	out, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(out, '\n'), nil
 }
 
 func personalPlugins(doc map[string]any) []string {
@@ -153,20 +166,29 @@ func personalPlugins(doc map[string]any) []string {
 	return ids
 }
 
+func hyprEntryHasGuard() bool {
+	body, err := os.ReadFile(filepath.Join(hyprDir(), "hyprland.lua"))
+	return err == nil && hasGuard(string(body))
+}
+
 func applyRig(out io.Writer, errOut io.Writer) error {
 	if _, err := os.Stat(filepath.Join(rigRoot(), "omarchy", "shell.json")); err != nil {
 		return fmt.Errorf("no desktop rig in ~/.tesseract/rig; run tesseract snapshot rig")
 	}
 	home := homeDir()
-	if err := copyTree(filepath.Join(rigRoot(), "hypr"), filepath.Join(home, ".config", "hypr"), "@HOME@", false); err != nil {
+	hyprChanged, err := copyTreeChanged(filepath.Join(rigRoot(), "hypr"), filepath.Join(home, ".config", "hypr"), "@HOME@", false)
+	if err != nil {
 		return err
 	}
 	shell, err := os.ReadFile(filepath.Join(rigRoot(), "omarchy", "shell.json"))
 	if err != nil {
 		return err
 	}
-	expanded := strings.ReplaceAll(string(shell), "@HOME@", home)
-	if err := writeFile(filepath.Join(home, ".config", "omarchy", "shell.json"), []byte(expanded)); err != nil {
+	expanded, err := expandRigShell(shell, home)
+	if err != nil {
+		return err
+	}
+	if err := writeFile(filepath.Join(home, ".config", "omarchy", "shell.json"), expanded); err != nil {
 		return err
 	}
 	if err := installProduct(home); err != nil {
@@ -175,8 +197,18 @@ func applyRig(out io.Writer, errOut io.Writer) error {
 	if err := installRigPlugins(home); err != nil {
 		return err
 	}
+	hadGuard := hyprEntryHasGuard()
 	if err := applyDesktop(out, errOut); err != nil {
 		return err
+	}
+	if hyprChanged && hadGuard {
+		problems, err := reloadHyprland(errOut)
+		if err != nil {
+			return fmt.Errorf("hyprland reload: %w", err)
+		}
+		if problems != "" {
+			return fmt.Errorf("hyprland reports config errors after rig apply:\n%s", problems)
+		}
 	}
 	reloadShell()
 	fmt.Fprintln(out, "the desktop matches the rig")
@@ -221,7 +253,13 @@ func reloadShell() {
 }
 
 func copyTree(src, dst, home string, toRig bool) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+	_, err := copyTreeChanged(src, dst, home, toRig)
+	return err
+}
+
+func copyTreeChanged(src, dst, home string, toRig bool) (bool, error) {
+	changed := false
+	err := filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
@@ -254,11 +292,17 @@ func copyTree(src, dst, home string, toRig bool) error {
 		if mode == 0 {
 			mode = 0o644
 		}
+		data := []byte(text)
+		if sameThemeFile(target, data, mode) {
+			return nil
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		return os.WriteFile(target, []byte(text), mode)
+		changed = true
+		return os.WriteFile(target, data, mode)
 	})
+	return changed, err
 }
 
 func writeFile(path string, body []byte) error {

@@ -12,3 +12,9 @@ fi
 if [[ -x "$HOME/.local/bin/rgwos-ensure-chromium" ]]; then
   "$HOME/.local/bin/rgwos-ensure-chromium" >/dev/null 2>&1 || true
 fi
+
+# Undo omarchy-theme-set-tmux opaque bg=#000000 so Alacritty default-bg cells stay transparent.
+if command -v tmux >/dev/null 2>&1 && tmux list-sessions >/dev/null 2>&1; then
+  tmux set-option -g window-style "fg=#ffffff,bg=default" >/dev/null 2>&1 || true
+  tmux set-option -g window-active-style "fg=#ffffff,bg=default" >/dev/null 2>&1 || true
+fi
