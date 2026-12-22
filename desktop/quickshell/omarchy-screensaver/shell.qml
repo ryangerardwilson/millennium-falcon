@@ -3,6 +3,10 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
+// OmarchyScreensaver fills every connected screen with the 4D Tesseract
+// orrery over music-reactive Matrix rain and borderless floating telemetry.
+// It passively watches musica serve for live frames and kicks, never sends
+// playback keys, and never starts or stops a musica session.
 ShellRoot {
     id: root
 
@@ -15,8 +19,20 @@ ShellRoot {
     property string batteryStatus: "AC"
     property int aiWorking: 0
     property int aiTotal: 0
+
+    property var frame: null
+    readonly property bool playing: root.frame !== null && root.frame.state === "playing"
+    readonly property string trackTitle: root.frame !== null && root.frame.title ? String(root.frame.title) : ""
+    property real kick: 0
+    property real kickPeak: 0
+    property real kickAt: 0
+    property bool reached: false
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+
     readonly property string timeText: Qt.formatDateTime(now, "HH:mm")
+    readonly property string secondsText: Qt.formatDateTime(now, "ss")
     readonly property string dateText: Qt.formatDateTime(now, "ddd dd MMM").toUpperCase()
+    readonly property bool batCharging: root.battery >= 0 && root.batteryStatus === "CHARGING"
 
     function quitIfArmed() {
         if (root.armed)
@@ -38,74 +54,127 @@ ShellRoot {
         }
     }
 
-    component Meter: Item {
-        id: meter
+    function attach() {
+        socket.connected = true;
+    }
+
+    function applyLine(line) {
+        let message = null;
+        try {
+            message = JSON.parse(line);
+        } catch (error) {
+            root.quiet();
+            return;
+        }
+        if (message.type !== "frame") {
+            if (message.type === "ended")
+                root.frame = null;
+            return;
+        }
+        frameWait.stop();
+        retry.interval = 400;
+        root.frame = message;
+        root.hit(Number(message.thump) || 0);
+    }
+
+    function hit(thump) {
+        if (!root.playing)
+            return;
+
+        const lift = Math.min(1, Math.max(0, thump) / 0.5);
+        if (lift <= root.kick)
+            return;
+
+        root.kickPeak = lift;
+        root.kickAt = Date.now();
+        root.kick = lift;
+    }
+
+    // Closing a socket inside its own error handler crashes Quickshell; defer it.
+    function quiet() {
+        frameWait.stop();
+        root.frame = null;
+        root.reached = false;
+        retry.interval = 2000;
+        Qt.callLater(root.drop);
+    }
+
+    function drop() {
+        socket.connected = false;
+        retry.restart();
+    }
+
+    Component.onCompleted: root.attach()
+
+    component VitalColumn: Column {
+        id: col
 
         property string label: ""
         property int value: 0
+        property bool available: true
         property bool active: false
-        property real size: 78
+        property bool charging: false
 
-        width: size
-        height: size
-
-        Canvas {
-            id: meterCanvas
-
-            anchors.fill: parent
-            antialiasing: true
-            onPaint: {
-                const ctx = getContext("2d");
-                const center = width / 2;
-                const radius = width / 2 - 5;
-                const progress = Math.max(0, Math.min(1, meter.value / 100));
-                ctx.reset();
-                ctx.lineCap = "round";
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-                ctx.beginPath();
-                ctx.arc(center, center, radius, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.strokeStyle = meter.active ? "rgba(255, 255, 255, 1)" : "rgba(255, 255, 255, 0.68)";
-                ctx.beginPath();
-                ctx.arc(center, center, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-                ctx.stroke();
-            }
-
-            Connections {
-                function onValueChanged() {
-                    meterCanvas.requestPaint();
-                }
-
-                function onActiveChanged() {
-                    meterCanvas.requestPaint();
-                }
-
-                target: meter
-            }
-
-        }
+        width: 56
+        spacing: 3
+        opacity: col.available ? 1 : 0.38
 
         Text {
-            anchors.centerIn: parent
-            text: meter.label
-            color: meter.active ? "#ffffff" : "#bdbdbd"
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 11
-            font.weight: Font.Bold
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.verticalCenter
-            anchors.topMargin: 12
-            text: meter.value >= 0 ? String(meter.value) : "--"
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: col.label
             color: "#707070"
             font.family: "JetBrainsMono Nerd Font"
             font.pixelSize: 9
-            font.weight: Font.Bold
+            font.capitalization: Font.SmallCaps
+            font.letterSpacing: 1
         }
 
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+
+            Text {
+                id: reading
+
+                text: col.available ? String(col.value) : "—"
+                color: col.active ? "#ffffff" : "#d8d8d8"
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 15
+                font.weight: Font.Bold
+                font.features: {
+                    "tnum": 1
+                }
+            }
+
+            Text {
+                visible: col.available
+                anchors.baseline: reading.baseline
+                text: col.charging ? "%+" : "%"
+                color: "#707070"
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 9
+                font.features: {
+                    "tnum": 1
+                }
+            }
+        }
+
+        Item {
+            width: 40
+            height: 2
+            anchors.horizontalCenter: parent.horizontalCenter
+
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(1, 1, 1, 0.14)
+            }
+
+            Rectangle {
+                height: parent.height
+                width: col.available ? parent.width * Math.max(0, Math.min(1, col.value / 100)) : 0
+                color: col.active ? "#ffffff" : Qt.rgba(1, 1, 1, 0.58)
+            }
+        }
     }
 
     Process {
@@ -117,7 +186,6 @@ ShellRoot {
         stdout: StdioCollector {
             onStreamFinished: root.applyStatus(this.text)
         }
-
     }
 
     Timer {
@@ -145,240 +213,325 @@ ShellRoot {
         onTriggered: root.armed = true
     }
 
-    PanelWindow {
-        id: panel
+    Socket {
+        id: socket
 
-        exclusiveZone: 0
-        color: "transparent"
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-        WlrLayershell.namespace: "omarchy-screensaver"
-
-        anchors {
-            top: true
-            bottom: true
-            left: true
-            right: true
+        path: root.runtimeDir + "/musica/control.sock"
+        onConnectionStateChanged: {
+            if (socket.connected) {
+                root.reached = true;
+                socket.write("watch\n");
+                socket.flush();
+                frameWait.restart();
+            } else {
+                root.reached = false;
+                root.frame = null;
+                retry.restart();
+            }
         }
+        onError: root.quiet()
 
-        Item {
-            id: surface
-
-            anchors {
-                top: parent.top
-                bottom: parent.bottom
-                left: parent.left
-                right: parent.right
-                topMargin: 12
-            }
-            focus: true
-            Keys.onPressed: (event) => {
-                event.accepted = true;
-                root.quitIfArmed();
-            }
-            Component.onCompleted: forceActiveFocus()
-
-            Image {
-                anchors.fill: parent
-                source: "file://@HOME@/.config/omarchy/current/background"
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                smooth: true
-                cache: false
-            }
-
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0, 0, 0, 0.66)
-            }
-
-            MatrixRain {
-                id: matrixRain
-
-                anchors.fill: parent
-                opacity: 0.28
-                cell: 19
-                interval: 48
-                minSpeed: 0.22
-                maxSpeed: 0.76
-                tailRatio: 0.34
-                headAlpha: 0.38
-                tailAlpha: 0.16
-
-            }
-
-            Rectangle {
-                id: centralPlate
-
-                width: Math.min(parent.width, parent.height) * 0.52
-                height: width
-                radius: width / 2
-                anchors.centerIn: parent
-                color: Qt.rgba(0, 0, 0, 0.62)
-                border.color: Qt.rgba(1, 1, 1, 0.09)
-                border.width: 1
-            }
-
-            Canvas {
-                id: clockFace
-
-                width: centralPlate.width
-                height: width
-                anchors.centerIn: centralPlate
-                antialiasing: true
-                onPaint: {
-                    const ctx = getContext("2d");
-                    const center = width / 2;
-                    const outer = width / 2 - 10;
-                    const inner = outer - 24;
-                    ctx.reset();
-                    ctx.lineCap = "round";
-                    ctx.strokeStyle = "rgba(255, 255, 255, 0.11)";
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.arc(center, center, outer, 0, Math.PI * 2);
-                    ctx.stroke();
-                    ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
-                    ctx.lineWidth = 1;
-                    for (let i = 0; i < 60; i += 5) {
-                        const angle = -Math.PI / 2 + (Math.PI * 2 * i) / 60;
-                        ctx.beginPath();
-                        ctx.moveTo(center + Math.cos(angle) * inner, center + Math.sin(angle) * inner);
-                        ctx.lineTo(center + Math.cos(angle) * (inner + 9), center + Math.sin(angle) * (inner + 9));
-                        ctx.stroke();
-                    }
-                }
-
-            }
-
-            Item {
-                id: secondSweep
-
-                property date startedAt: new Date()
-                property real startAngle: (startedAt.getSeconds() + startedAt.getMilliseconds() / 1000) * 6
-
-                width: clockFace.width
-                height: width
-                anchors.centerIn: clockFace
-                rotation: startAngle
-                layer.enabled: true
-                layer.smooth: true
-
-                Rectangle {
-                    width: 3
-                    height: Math.max(18, parent.width * 0.055)
-                    radius: width / 2
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 15
-                    color: Qt.rgba(1, 1, 1, 0.46)
-                }
-
-                Rectangle {
-                    width: 7
-                    height: width
-                    radius: width / 2
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 8
-                    color: Qt.rgba(1, 1, 1, 0.82)
-                }
-
-                RotationAnimator on rotation {
-                    from: secondSweep.startAngle
-                    to: secondSweep.startAngle + 360
-                    duration: 60000
-                    loops: Animation.Infinite
-                    running: true
-                    easing.type: Easing.Linear
-                }
-
-            }
-
-            Column {
-                anchors.centerIn: centralPlate
-                spacing: 8
-
-                Text {
-                    width: centralPlate.width * 0.7
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.timeText
-                    color: "#ffffff"
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: Math.max(52, Math.min(118, centralPlate.width * 0.2))
-                    font.weight: Font.Bold
-                }
-
-                Rectangle {
-                    width: 90
-                    height: 2
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    color: Qt.rgba(1, 1, 1, 0.76)
-                }
-
-                Text {
-                    width: centralPlate.width * 0.7
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.dateText
-                    color: "#8e8e8e"
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 13
-                    font.weight: Font.Bold
-                }
-
-                Text {
-                    width: centralPlate.width * 0.7
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.aiWorking > 0 ? "AI " + root.aiWorking + "/" + root.aiTotal : "AI " + root.aiTotal
-                    color: root.aiWorking > 0 ? "#ffffff" : "#5f5f5f"
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 11
-                    font.weight: Font.Bold
-                }
-
-            }
-
-            Row {
-                spacing: 28
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Math.max(44, parent.height * 0.08)
-
-                Meter {
-                    label: "CPU"
-                    value: root.cpu
-                    active: root.cpu >= 70
-                }
-
-                Meter {
-                    label: "MEM"
-                    value: root.memory
-                    active: root.memory >= 75
-                }
-
-                Meter {
-                    label: "DSK"
-                    value: root.storage
-                    active: root.storage >= 82
-                }
-
-                Meter {
-                    label: "BAT"
-                    value: root.battery >= 0 ? root.battery : 100
-                    active: root.battery >= 0 && root.battery <= 25
-                }
-
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.AllButtons
-                onPositionChanged: root.quitIfArmed()
-                onPressed: root.quitIfArmed()
-                onWheel: root.quitIfArmed()
-            }
-
+        parser: SplitParser {
+            onRead: line => root.applyLine(line)
         }
-
     }
 
+    Timer {
+        id: frameWait
+
+        interval: 3000
+        onTriggered: root.quiet()
+    }
+
+    Timer {
+        id: retry
+
+        interval: 400
+        onTriggered: root.attach()
+    }
+
+    FrameAnimation {
+        running: root.kick > 0
+        onTriggered: {
+            const t = Math.min(1, (Date.now() - root.kickAt) / 120);
+            root.kick = root.kickPeak * (1 - t) * (1 - t) * (1 + 2 * t);
+        }
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        delegate: Component {
+            PanelWindow {
+                id: panel
+
+                required property var modelData
+
+                screen: modelData
+                exclusiveZone: 0
+                exclusionMode: ExclusionMode.Ignore
+                color: "#000000"
+                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+                WlrLayershell.namespace: "omarchy-screensaver"
+
+                anchors {
+                    top: true
+                    bottom: true
+                    left: true
+                    right: true
+                }
+
+                Item {
+                    id: surface
+
+                    anchors.fill: parent
+                    focus: true
+                    Keys.onPressed: (event) => {
+                        event.accepted = true;
+                        root.quitIfArmed();
+                    }
+                    Component.onCompleted: forceActiveFocus()
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#000000"
+                    }
+
+                    Image {
+                        id: backdrop
+
+                        anchors.fill: parent
+                        source: "file://@HOME@/.config/omarchy/current/background"
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                        cache: false
+                        opacity: 0.22
+
+                        SequentialAnimation on opacity {
+                            loops: Animation.Infinite
+                            running: surface.visible
+
+                            NumberAnimation {
+                                from: 0.16
+                                to: 0.28
+                                duration: 4800
+                                easing.type: Easing.InOutSine
+                            }
+
+                            NumberAnimation {
+                                from: 0.28
+                                to: 0.16
+                                duration: 4800
+                                easing.type: Easing.InOutSine
+                            }
+                        }
+                    }
+
+                    MatrixRain {
+                        id: matrixRain
+
+                        anchors.fill: parent
+                        opacity: 0.42
+                        cell: 19
+                        interval: 48
+                        minSpeed: 0.22
+                        maxSpeed: 0.76
+                        tailRatio: 0.34
+                        headAlpha: 0.38
+                        tailAlpha: 0.16
+                        drive: root.playing ? root.kick : 0
+                    }
+
+                    TesseractField {
+                        id: tesseractField
+
+                        anchors.fill: parent
+                        levels: root.frame !== null ? root.frame.levels : []
+                        peaks: root.frame !== null ? root.frame.peaks : []
+                        bass: root.frame !== null ? root.frame.bass : 0
+                        energy: root.frame !== null ? root.frame.energy : 0
+                        kick: root.playing ? root.kick : 0
+                        playing: root.playing
+                    }
+
+                    CornerTicks {
+                        anchors.fill: parent
+                        anchors.margins: 26
+                        opacity: Math.min(0.65, 0.20 + 0.34 * (root.playing ? root.kick : 0))
+                        bar: 38
+                        stem: 22
+                        thickness: 1
+                        tickColor: "#f5f5f5"
+                    }
+
+                    // Soft bottom scrim keeps floating typography crisp during bright MatrixRain kicks.
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 150
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0) }
+                            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.38) }
+                            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.72) }
+                        }
+                    }
+
+                    // Bottom-left floating typographic clock, date, AI activity, and track.
+                    Column {
+                        anchors.left: parent.left
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: 42
+                        anchors.bottomMargin: 38
+                        spacing: 6
+
+                        Row {
+                            spacing: 2
+
+                            Text {
+                                id: clockHours
+
+                                text: root.timeText
+                                color: "#ffffff"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 48
+                                font.weight: Font.Bold
+                                font.features: {
+                                    "tnum": 1
+                                }
+                            }
+
+                            Text {
+                                anchors.baseline: clockHours.baseline
+                                text: ":" + root.secondsText
+                                color: "#707070"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 20
+                                font.weight: Font.Bold
+                                font.features: {
+                                    "tnum": 1
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 112
+                            height: 1
+                            color: Qt.rgba(1, 1, 1, Math.min(0.9, 0.32 + 0.50 * (root.playing ? root.kick : 0)))
+                        }
+
+                        Row {
+                            spacing: 12
+
+                            Text {
+                                text: root.dateText
+                                color: "#8e8e8e"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.2
+                            }
+
+                            Text {
+                                text: "·"
+                                color: "#4a4a4a"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                            }
+
+                            Text {
+                                text: root.aiWorking > 0 ? "AI " + root.aiWorking + "/" + root.aiTotal : "AI " + root.aiTotal
+                                color: root.aiWorking > 0 ? "#ffffff" : "#6a6a6a"
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 11
+                                font.weight: Font.Bold
+                                font.letterSpacing: 1.0
+                            }
+                        }
+
+                        Text {
+                            visible: root.playing && root.trackTitle.length > 0
+                            width: Math.min(360, surface.width * 0.36)
+                            elide: Text.ElideRight
+                            text: "♪  " + root.trackTitle
+                            color: "#bdbdbd"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
+                            font.letterSpacing: 0.6
+                        }
+                    }
+
+                    // Bottom-right borderless vitals strip matching WorldClock/SystemVitals.
+                    Row {
+                        id: vitalsRow
+
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.rightMargin: 42
+                        anchors.bottomMargin: 40
+                        spacing: 9
+
+                        VitalColumn {
+                            id: cpuCol
+
+                            label: "Cpu"
+                            value: root.cpu
+                            active: root.cpu >= 70
+                        }
+
+                        Rectangle {
+                            width: 1
+                            height: cpuCol.height
+                            color: Qt.rgba(1, 1, 1, 0.15)
+                        }
+
+                        VitalColumn {
+                            label: "Mem"
+                            value: root.memory
+                            active: root.memory >= 75
+                        }
+
+                        Rectangle {
+                            width: 1
+                            height: cpuCol.height
+                            color: Qt.rgba(1, 1, 1, 0.15)
+                        }
+
+                        VitalColumn {
+                            label: "Disk"
+                            value: root.storage
+                            active: root.storage >= 82
+                        }
+
+                        Rectangle {
+                            width: 1
+                            height: cpuCol.height
+                            color: Qt.rgba(1, 1, 1, 0.15)
+                        }
+
+                        VitalColumn {
+                            label: "Bat"
+                            value: root.battery >= 0 ? root.battery : 0
+                            available: root.battery >= 0
+                            active: root.battery >= 0 && root.battery <= 25
+                            charging: root.batCharging
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.AllButtons
+                        cursorShape: Qt.BlankCursor
+                        onPositionChanged: root.quitIfArmed()
+                        onPressed: root.quitIfArmed()
+                        onWheel: root.quitIfArmed()
+                    }
+                }
+            }
+        }
+    }
 }
