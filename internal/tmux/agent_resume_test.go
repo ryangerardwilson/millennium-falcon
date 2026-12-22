@@ -62,3 +62,45 @@ func TestPaneAgentResumeDetectsClaudeAndAgy(t *testing.T) {
 		t.Fatalf("agy flag resume = %+v, want agy/a-flag-3", got)
 	}
 }
+
+func TestAgyPaneTextShowsWorking(t *testing.T) {
+	rule := "────────────────────────────────────────────────────────────"
+	tests := []struct {
+		name string
+		text string
+		want bool
+	}{
+		{
+			name: "working with spinner tip and esc to cancel footer",
+			text: "○ Thought for 10.7s\n● Running (cmd)\n⣻  Reading file...\n└ Tip: Use /settings to configure your environment.\n" + rule + "\n>\n" + rule + "\nesc to cancel                    auto · Gemini Neon · high\n",
+			want: true,
+		},
+		{
+			name: "working with esc to cancel footer while streaming",
+			text: "Streaming answer text\n" + rule + "\n>\n" + rule + "\nesc to cancel                    auto · Gemini Neon · high\n",
+			want: true,
+		},
+		{
+			name: "working with braille spinner above composer even if footer truncated",
+			text: "● Running (cmd)\n⣾  Running command...\n" + rule + "\n>\n" + rule + "\nauto · Gemini Neon · high\n",
+			want: true,
+		},
+		{
+			name: "idle agy prompt",
+			text: "Done.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
+			want: false,
+		},
+		{
+			name: "idle agy transcript mentioning esc to cancel and spinner",
+			text: "Notice esc to cancel on the footer and ⣻ Reading file...\nAll checks passed.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
+			want: false,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := agyPaneTextShowsWorking(test.text); got != test.want {
+				t.Fatalf("agyPaneTextShowsWorking() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}

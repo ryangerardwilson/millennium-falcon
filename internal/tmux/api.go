@@ -313,6 +313,15 @@ func (api *API) paneHasClaudeProcess(pane Pane, processes map[int]ProcessInfo, c
 	return false
 }
 
+func (api *API) paneHasAgyProcess(pane Pane, processes map[int]ProcessInfo, children map[int][]int) bool {
+	for _, process := range api.paneProcesses(pane, processes, children) {
+		if isAgyProcess(process) {
+			return true
+		}
+	}
+	return false
+}
+
 func (api *API) PaneHasBrowserProcess(pane Pane, processes map[int]ProcessInfo, children map[int][]int) bool {
 	for _, process := range api.paneProcesses(pane, processes, children) {
 		if isTmBrowserProcess(process) {
@@ -487,6 +496,8 @@ func (api *API) ListSessionAgentStatuses() (map[string]AgentStatus, error) {
 		switch {
 		case api.paneHasGrokProcess(pane, processes, children):
 			working = grokPaneTextShowsWorking(tail) || grokTitleShowsWorking(pane.Title)
+		case api.paneHasAgyProcess(pane, processes, children):
+			working = agyPaneTextShowsWorking(tail)
 		case api.paneHasClaudeProcess(pane, processes, children):
 			var until time.Time
 			working, until = stabilizeClaudeActivity(claudeTailActivity(tail), now, claudeHoldTime(claudeHolds[pane.PaneID]))
@@ -552,6 +563,8 @@ func (api *API) PaneWorking(paneID string) bool {
 		switch {
 		case api.paneHasGrokProcess(pane, processes, children):
 			return grokPaneTextShowsWorking(tail) || grokTitleShowsWorking(pane.Title)
+		case api.paneHasAgyProcess(pane, processes, children):
+			return agyPaneTextShowsWorking(tail)
 		case api.paneHasClaudeProcess(pane, processes, children):
 			working, _ := stabilizeClaudeActivity(claudeTailActivity(tail), time.Now(), time.Time{})
 			return working
@@ -1485,6 +1498,78 @@ func grokStatusLineShowsWorking(line, lower string) bool {
 		}
 	}
 	return false
+}
+
+func agyPaneTextShowsWorking(text string) bool {
+	lines := make([]string, 0)
+	for _, line := range strings.Split(text, "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
+	if len(lines) == 0 {
+		return false
+	}
+	if len(lines) > 30 {
+		lines = lines[len(lines)-30:]
+	}
+	rules := agyHorizontalRuleIndices(lines)
+	footerStart := len(lines) - 2
+	if len(rules) > 0 {
+		footerStart = rules[len(rules)-1] + 1
+	}
+	if footerStart < 0 {
+		footerStart = 0
+	}
+	for _, line := range lines[footerStart:] {
+		if strings.Contains(strings.ToLower(line), "esc to cancel") {
+			return true
+		}
+	}
+	if len(rules) >= 2 {
+		topRule := rules[len(rules)-2]
+		checked := 0
+		for i := topRule - 1; i >= 0 && checked < 3; i-- {
+			line := lines[i]
+			if strings.HasPrefix(line, "└") {
+				checked++
+				continue
+			}
+			return agySpinnerStatusLine(line)
+		}
+	}
+	return false
+}
+
+func agyHorizontalRuleIndices(lines []string) []int {
+	var out []int
+	for i, line := range lines {
+		if agyIsHorizontalRule(line) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func agyIsHorizontalRule(line string) bool {
+	count := 0
+	for _, r := range line {
+		if r != '─' {
+			return false
+		}
+		count++
+	}
+	return count >= 10
+}
+
+func agySpinnerStatusLine(line string) bool {
+	if !grokLineStartsWithBraille(line) {
+		return false
+	}
+	rest := strings.TrimSpace(strings.TrimLeftFunc(line, func(r rune) bool {
+		return r >= '\u2800' && r <= '\u28FF'
+	}))
+	return rest != ""
 }
 
 func grokTitleShowsWorking(title string) bool {
