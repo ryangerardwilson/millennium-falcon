@@ -588,3 +588,11 @@ When background processes (Looptab jobs or `tesseract clean`) are active, `deskt
 - **WHEN** `step()` advances a frame
 - **THEN** the 4D projection distance `wDist`, hypercube `cubeScale`, 32 edges, and 16 vertices MUST respond to the beat and frequency bands alongside the orbital shells
 
+### Requirement: The app radial opens Omarchy's default Audio panel
+The installed `desktop/quickshell/omarchy-launcher/apps.json` SHALL include an `Audio` entry (rendered uppercase as `AUDIO` by `OrbitTile.qml`) whose `exec` runs `omarchy-shell shell summon omarchy.audio '{}'`.
+
+#### Scenario: Audio entry summons omarchy.audio
+- **GIVEN** `desktop/quickshell/omarchy-launcher/apps.json` is installed
+- **WHEN** the user selects `AUDIO` from the `Super+A` app radial
+- **THEN** it MUST invoke `omarchy-shell shell summon omarchy.audio '{}'`
+

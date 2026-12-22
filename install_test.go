@@ -1,6 +1,7 @@
 package tesseract_test
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -638,4 +639,26 @@ func TestOwnedFilesHoldNoHomePathOrSecret(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestAppRadialIncludesOmarchyAudio(t *testing.T) {
+	data, err := os.ReadFile("desktop/quickshell/omarchy-launcher/apps.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Apps []struct {
+			Name string `json:"name"`
+			Exec string `json:"exec"`
+		} `json:"apps"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("parse apps.json: %v", err)
+	}
+	for _, app := range doc.Apps {
+		if app.Name == "Audio" && app.Exec == "omarchy-shell shell summon omarchy.audio '{}'" {
+			return
+		}
+	}
+	t.Fatalf("apps.json missing Audio entry summoning omarchy.audio:\n%s", data)
 }

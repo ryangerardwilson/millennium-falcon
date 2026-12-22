@@ -43,6 +43,12 @@
       "tags": "bluetooth bt audio headphones devices omarchy quattro shell"
     },
     {
+      "name": "Audio",
+      "exec": "omarchy-shell shell summon omarchy.audio '{}'",
+      "color": "#a7f3d0",
+      "tags": "audio sound volume output speaker headphones mixer pipewire omarchy quattro shell"
+    },
+    {
       "name": "Screen Mirroring",
       "exec": "omarchy-hyprland-monitor-internal-mirror toggle",
       "color": "#fcd34d",
