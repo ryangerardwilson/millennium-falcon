@@ -154,38 +154,39 @@ Item {
         color: satellite.cool
     }
 
-    SpaceSphere {
-        radius: satellite.radius
-        light: 0.5 + 0.5 * satellite.light
-        glow: 1
+    // Luminous 45-degree geometric diamond vertex matching the 4D hypercube aesthetic.
+    Rectangle {
+        readonly property real dia: Math.max(3, satellite.radius * 1.65)
+
+        x: -dia * 0.5
+        y: -dia * 0.5
+        width: dia
+        height: dia
+        rotation: 45
+        antialiasing: true
+        color: Qt.rgba(1, 0.965, 0.92, 0.55 + 0.45 * satellite.light)
     }
 
     SpaceGlow {
-        radius: satellite.radius * 0.92
-        strength: 0.7 + 0.3 * satellite.chosen
-        plateau: 0.42
+        radius: satellite.radius * 1.4
+        strength: 0.55 + 0.35 * satellite.chosen
+        plateau: 0.25
     }
 
-    // The thin ring of the carried electron's halo, breathing with the
-    // nucleus.
-    Shape {
-        preferredRendererType: Shape.CurveRenderer
+    // Concentric diamond frame for a carried window node.
+    Rectangle {
+        readonly property real frameDia: Math.max(6, satellite.radius * (2.6 + 0.14 * satellite.breath))
+
         visible: satellite.carried > 0.01
-
-        ShapePath {
-            strokeColor: Qt.rgba(satellite.cool.r, satellite.cool.g, satellite.cool.b, 0.45 * satellite.carried)
-            strokeWidth: satellite.lens.unit
-            fillColor: "transparent"
-
-            PathAngleArc {
-                radiusX: satellite.radius * (1.3 + 0.06 * satellite.breath)
-                radiusY: satellite.radius * (1.3 + 0.06 * satellite.breath)
-                startAngle: 0
-                sweepAngle: 360
-            }
-
-        }
-
+        x: -frameDia * 0.5
+        y: -frameDia * 0.5
+        width: frameDia
+        height: frameDia
+        rotation: 45
+        color: "transparent"
+        border.width: Math.max(1, satellite.lens.unit)
+        border.color: Qt.rgba(satellite.cool.r, satellite.cool.g, satellite.cool.b, 0.55 * satellite.carried)
+        antialiasing: true
     }
 
     Item {

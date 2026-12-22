@@ -234,3 +234,32 @@ func TestFollowOverlaySnapsOpenAndTurnsQuickly(t *testing.T) {
 		t.Fatal("follow mode does not read the space again quickly")
 	}
 }
+
+func TestSpaceNavigatorRendersTesseractHypercubes(t *testing.T) {
+	target := t.TempDir()
+
+	if err := Write(target); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(target, "quickshell", "space-navigator")
+	sphere, err := os.ReadFile(filepath.Join(dir, "SpaceSphere.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sphereText := string(sphere)
+	for _, want := range []string{"rotate4D", "project4D"} {
+		if !strings.Contains(sphereText, want) {
+			t.Fatalf("SpaceSphere.qml missing 4D hypercube helper %q", want)
+		}
+	}
+	if strings.Contains(sphereText, "Canvas {") {
+		t.Fatal("SpaceSphere.qml must render on the GPU scene graph, not Canvas")
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "SpaceBody.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "component Wisp") {
+		t.Fatal("SpaceBody.qml must not render planetary solar Wisp filaments")
+	}
+}

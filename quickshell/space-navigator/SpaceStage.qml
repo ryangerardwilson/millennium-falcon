@@ -56,8 +56,10 @@ Item {
     // The chosen electron's idle swing along its shell, from -1 to 1.
     property real drift: 0
     property real breath: 0
-    // How brightly the nucleus blooms, from 0 to 1: once as the shells open,
-    // and briefly as each move settles.
+    // Shared 60fps continuous phase driving all 4D workspace hypercubes.
+    property real phase: 0
+    // How brightly the center hypercube blooms, from 0 to 1: once as the
+    // shells open, and briefly as each move settles.
     property real bloom: 0
     // The light is white, a little warmer toward the core and cooler toward
     // the rim.
@@ -500,6 +502,7 @@ Item {
                 breath: stage.breath
                 bloom: stage.bloom
                 sway: stage.drift
+                phase: stage.phase
                 warm: stage.warm
                 cool: stage.cool
                 opacity: stage.rushFade * (index < stage.workspaces.length ? stage.orbitLaps.here : stage.orbitLaps.next)
@@ -776,6 +779,11 @@ Item {
             easing.type: Easing.InOutSine
         }
 
+    }
+
+    FrameAnimation {
+        running: stage.visible && stage.presence > 0.004
+        onTriggered: stage.phase += Math.min(0.05, Math.max(0.001, frameTime))
     }
 
     SequentialAnimation on breath {

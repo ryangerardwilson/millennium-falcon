@@ -1,129 +1,89 @@
 import QtQuick
-import QtQuick.Shapes
 
-// SpaceBody is one workspace as a glass sphere with its number on it: the
-// nucleus at the centre, large and glowing, or a small body on the orbit,
-// dimmer the further round the orbit it turns. The nucleus wears a corona
-// that breathes with the halo and a soft filament that sways with the chosen
-// electron, and both bloom as the system opens or settles.
+// SpaceBody is one workspace as a 4D rotating tesseract hypercube with its
+// number centered cleanly inside: large, warm, and framed by precessing
+// gyroscopic orbital hairlines at center stage, or a compact cool hypercube
+// node on the orbital track.
 Item {
     id: body
 
     required property var space
     required property var pose
     required property bool active
-    // The nucleus's light, from the stage: the halo's breath, how far the
-    // nucleus blooms, the chosen electron's swing, and the tints of its core
-    // and its rim.
     property real breath: 0
     property real bloom: 0
     property real sway: 0
+    property real phase: 0
     property color warm: "white"
     property color cool: "white"
-    // How much of the nucleus this body is. Its corona and filament fade as
-    // it shrinks back onto the orbit.
     readonly property real core: pose.hold * pose.hold * pose.seen
 
-    // Wisp is one strand of the filament on a 200 by 200 face that scales
-    // with the body: a low arch that leaves the rim, rises `rise` off it, and
-    // comes back to it `span` radians round, thickest and brightest at its
-    // crown, so it reads as a strand of light and not as a ring.
-    component Wisp: Shape {
-        id: wisp
-
-        property real span: 2
-        property real rise: 14
-        property color color: "white"
-
-        // strand outlines the arch `thickness` across at its crown,
-        // narrowing to nothing where it meets the rim.
-        function strand(thickness) {
-            const outer = [];
-            const inner = [];
-            const steps = 24;
-            for (let i = 0; i <= steps; i++) {
-                const along = i / steps;
-                const arch = Math.sin(Math.PI * along);
-                const angle = wisp.span * (along - 0.5);
-                const middle = 100 + wisp.rise * arch;
-                const half = thickness / 2 * Math.pow(arch, 0.6);
-                outer.push(Qt.point(100 + (middle + half) * Math.sin(angle), 100 - (middle + half) * Math.cos(angle)));
-                inner.unshift(Qt.point(100 + (middle - half) * Math.sin(angle), 100 - (middle - half) * Math.cos(angle)));
-            }
-            return outer.concat(inner);
-        }
-
-        x: -100
-        y: -100
-        width: 200
-        height: 200
-        preferredRendererType: Shape.CurveRenderer
-        visible: opacity > 0.004
-
-        ShapePath {
-            strokeColor: "transparent"
-            fillColor: Qt.rgba(wisp.color.r, wisp.color.g, wisp.color.b, 0.07)
-
-            PathPolyline {
-                path: wisp.strand(13)
-            }
-
-        }
-
-        ShapePath {
-            strokeColor: "transparent"
-            fillColor: Qt.rgba(wisp.color.r, wisp.color.g, wisp.color.b, 0.1)
-
-            PathPolyline {
-                path: wisp.strand(6)
-            }
-
-        }
-
-        ShapePath {
-            strokeColor: "transparent"
-            fillColor: Qt.rgba(wisp.color.r, wisp.color.g, wisp.color.b, 0.32)
-
-            PathPolyline {
-                path: wisp.strand(1.8)
-            }
-
-        }
-
-    }
+    readonly property string orbitalRingSprite: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNDAgMjQwJz48Y2lyY2xlIGN4PScxMjAnIGN5PScxMjAnIHI9JzEwMCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjZGVlY2ZmJyBzdHJva2Utb3BhY2l0eT0nMC4xMicgc3Ryb2tlLXdpZHRoPSc1Jy8+PGNpcmNsZSBjeD0nMTIwJyBjeT0nMTIwJyByPScxMDAnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2Y0ZjdmZicgc3Ryb2tlLW9wYWNpdHk9JzAuNzInIHN0cm9rZS13aWR0aD0nMS4xJy8+PC9zdmc+"
+    readonly property string scrimSprite: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNjAgMTYwJz48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9J3MnPjxzdG9wIG9mZnNldD0nMCUnIHN0b3AtY29sb3I9JyMwMDAwMDAnIHN0b3Atb3BhY2l0eT0nMC42OCcvPjxzdG9wIG9mZnNldD0nNDUlJyBzdG9wLWNvbG9yPScjMDAwMDAwJyBzdG9wLW9wYWNpdHk9JzAuMzQnLz48c3RvcCBvZmZzZXQ9JzEwMCUnIHN0b3AtY29sb3I9JyMwMDAwMDAnIHN0b3Atb3BhY2l0eT0nMCcvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjxjaXJjbGUgY3g9JzgwJyBjeT0nODAnIHI9JzgwJyBmaWxsPSd1cmwoI3MpJy8+PC9zdmc+"
 
     x: pose.x
     y: pose.y
     z: -pose.depth
 
-    // The corona: light that hugs the nucleus's rim, swelling and brightening
-    // with each breath of the halo and flaring as the nucleus blooms.
+    // Soft ambient warm bloom behind the focused workspace hypercube (no hard circle).
     SpaceGlow {
-        radius: body.pose.radius * (1.55 + 0.14 * body.breath + 0.4 * body.bloom)
-        strength: (0.1 + 0.07 * body.breath + 0.16 * body.bloom) * body.core
-        plateau: 0.6
-        color: body.cool
+        radius: body.pose.radius * (2.25 + 0.16 * body.breath + 0.55 * body.bloom)
+        strength: (0.12 + 0.06 * body.breath + 0.18 * body.bloom) * body.core
+        plateau: 0.12
+        color: body.warm
     }
 
-    // The filament: two soft strands arching off the rim that sway the other
-    // way to each other as the chosen electron swings, and brighten in turn
-    // as the halo breathes.
-    Wisp {
-        scale: body.pose.radius / 100
-        rotation: -62 + 24 * body.sway
-        opacity: body.core * (0.5 + 0.4 * body.breath + 0.4 * body.bloom)
-        span: 2.1
-        rise: body.core > 0.004 ? 13 + 4 * body.breath : 13
-        color: body.cool
+    // Two precessing 3D gyroscopic orbital hairlines framing the focused hypercube.
+    Item {
+        visible: body.core > 0.01
+        opacity: body.core * (0.34 + 0.14 * body.breath + 0.42 * body.bloom)
+        transform: [
+            Scale {
+                xScale: body.pose.radius * (1.36 + 0.10 * body.bloom) / 100
+                yScale: body.pose.radius * (1.36 + 0.10 * body.bloom) / 100 * (0.42 + 0.16 * Math.sin(body.phase * 0.55 + 0.4))
+            },
+            Rotation {
+                angle: -28 + body.phase * 14 + 10 * body.sway
+            }
+        ]
+
+        Image {
+            x: -120
+            y: -120
+            width: 240
+            height: 240
+            source: body.orbitalRingSprite
+            sourceSize: Qt.size(512, 512)
+            smooth: true
+            mipmap: true
+            cache: true
+        }
     }
 
-    Wisp {
-        scale: body.pose.radius / 100
-        rotation: 128 - 18 * body.sway + 10 * body.breath
-        opacity: body.core * (0.35 + 0.4 * (1 - body.breath) + 0.4 * body.bloom)
-        span: 1.5
-        rise: body.core > 0.004 ? 10 + 4 * (1 - body.breath) : 10
-        color: body.cool
+    Item {
+        visible: body.core > 0.01
+        opacity: body.core * (0.28 + 0.14 * (1 - body.breath) + 0.36 * body.bloom)
+        transform: [
+            Scale {
+                xScale: body.pose.radius * (1.52 + 0.12 * body.bloom) / 100
+                yScale: body.pose.radius * (1.52 + 0.12 * body.bloom) / 100 * (0.36 + 0.18 * Math.cos(body.phase * 0.43 + 1.1))
+            },
+            Rotation {
+                angle: 54 - body.phase * 11 - 8 * body.sway
+            }
+        ]
+
+        Image {
+            x: -120
+            y: -120
+            width: 240
+            height: 240
+            source: body.orbitalRingSprite
+            sourceSize: Qt.size(512, 512)
+            smooth: true
+            mipmap: true
+            cache: true
+        }
     }
 
     SpaceSphere {
@@ -132,8 +92,23 @@ Item {
         radius: body.pose.radius
         light: body.pose.light
         glow: body.pose.hold * (1 + 0.45 * body.bloom)
+        phase: body.phase
+        seed: (Number(body.space.id) || 1) * 1.17
         core: body.warm
         rim: body.cool
+
+        // Soft edge-free scrim strictly behind the workspace number so it stays
+        // legible over bright windows in clear-void follow mode.
+        Image {
+            anchors.centerIn: parent
+            width: 156
+            height: 156
+            source: body.scrimSprite
+            sourceSize: Qt.size(160, 160)
+            opacity: 0.72
+            smooth: true
+            cache: true
+        }
 
         Text {
             anchors.centerIn: parent
@@ -144,26 +119,25 @@ Item {
             renderType: Text.CurveRendering
             elide: Text.ElideRight
             maximumLineCount: 1
-            color: Qt.rgba(1, 1, 1, 0.5 + 0.5 * body.pose.light)
+            color: Qt.rgba(1, 1, 1, 0.58 + 0.42 * body.pose.light)
             font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 78
+            font.pixelSize: 74
             font.weight: Font.Bold
         }
 
+        // Geometric diamond active workspace marker.
         Rectangle {
-            readonly property real size: Math.max(13, 5 * 100 / Math.max(1, body.pose.radius))
+            readonly property real size: Math.max(12, 5 * 100 / Math.max(1, body.pose.radius))
 
             visible: body.active
-            x: 176 - size / 2
-            y: 24 - size / 2
+            x: 168 - size / 2
+            y: 30 - size / 2
             width: size
             height: size
-            radius: size / 2
+            rotation: 45
             antialiasing: true
             color: "#ffffff"
-            opacity: 0.45 + 0.55 * body.pose.light
+            opacity: 0.55 + 0.45 * body.pose.light
         }
-
     }
-
 }
