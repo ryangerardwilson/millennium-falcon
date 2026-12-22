@@ -458,6 +458,15 @@ PY
     rm -rf "$HOME/.tesseract/app/omarchy"
     mkdir -p "$HOME/.tesseract/app"
     cp -a "$(installer_root)/desktop/omarchy" "$HOME/.tesseract/app/omarchy"
+    if [[ -d "$HOME/.tesseract/app/omarchy/plugins" ]]; then
+      local plugin_dir plugin_id
+      for plugin_dir in "$HOME/.tesseract/app/omarchy/plugins"/tesseract.*; do
+        [[ -d "$plugin_dir" ]] || continue
+        plugin_id="$(basename "$plugin_dir")"
+        rm -rf "$HOME/.config/omarchy/plugins/$plugin_id"
+        cp -a "$plugin_dir" "$HOME/.config/omarchy/plugins/$plugin_id"
+      done
+    fi
   fi
 }
 

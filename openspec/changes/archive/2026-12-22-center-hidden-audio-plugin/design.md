@@ -1,0 +1,7 @@
+# Design: Centered hidden tesseract.audio plugin
+
+- Follows the exact `clonedFrom` pattern already used by `tesseract.bluetooth` (`omarchy.bluetooth`) and `tesseract.network` (`omarchy.network`):
+  - `manifest.json` declares `"id": "tesseract.audio"` and `"omarchy": { "clonedFrom": "omarchy.audio" }`.
+  - When `tesseract.audio` is placed in `bar.layout` (and `omarchy.audio` is disabled), `BarIconButton` is `visible: false` at `0x0`, taking no space on the top bar, while `omarchy-shell shell summon omarchy.audio '{}'` and `Super+Ctrl+A` both route to `tesseract.audio`.
+- Vertical centering avoids a QML binding loop in `KeyboardPanel`: `KeyboardPanel.fittedContentHeight` depends on `availableCardHeight` which depends on `gap`, so `tesseract.audio` computes `contentHeight` directly from `panel.loadedContentHeight + panel.verticalContentInset` clamped to `Math.min(Style.space(560), panel.screenH - Style.gapsOut * 2)`, and sets `gap: Math.max(Style.gapsOut, Math.round((panel.screenH - panel.contentHeight) / 2 - panel.barThickness))`.
+- Multi-port sink expansion reads `pactl -f json list sinks` asynchronously via `Quickshell.Io.Process`. Any sink with 2+ available ports expands into one `SinkRow` per port (`Headphones`, `Speakers`), marking the active port current and switching both default sink (`omarchy-audio-output-set-default`) and port (`pactl set-sink-port`) on click or Enter. Single-port sinks behave identically to stock `omarchy.audio`.

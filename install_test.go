@@ -662,3 +662,44 @@ func TestAppRadialIncludesOmarchyAudio(t *testing.T) {
 	}
 	t.Fatalf("apps.json missing Audio entry summoning omarchy.audio:\n%s", data)
 }
+
+func TestTesseractAudioPluginHidesBarButtonCentersAndSupportsPorts(t *testing.T) {
+	manifestRaw, err := os.ReadFile("desktop/omarchy/plugins/tesseract.audio/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		ID      string `json:"id"`
+		Omarchy struct {
+			ClonedFrom string `json:"clonedFrom"`
+		} `json:"omarchy"`
+	}
+	if err := json.Unmarshal(manifestRaw, &manifest); err != nil {
+		t.Fatalf("parse manifest.json: %v", err)
+	}
+	if manifest.ID != "tesseract.audio" || manifest.Omarchy.ClonedFrom != "omarchy.audio" {
+		t.Fatalf("manifest = %+v", manifest)
+	}
+	panelRaw, err := os.ReadFile("desktop/omarchy/plugins/tesseract.audio/Panel.qml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	panel := string(panelRaw)
+	for _, want := range []string{
+		"visible: false",
+		"implicitWidth: 0",
+		"centerOnBar: true",
+		"panel.barThickness",
+		"set-sink-port",
+		"pactl",
+	} {
+		if !strings.Contains(panel, want) {
+			t.Fatalf("tesseract.audio/Panel.qml missing %q", want)
+		}
+	}
+	homeDir, sourceBinary := installerHome(t)
+	_ = runInstaller(t, homeDir, "", "from", sourceBinary)
+	if _, err := os.Stat(filepath.Join(homeDir, ".config", "omarchy", "plugins", "tesseract.audio", "Panel.qml")); err != nil {
+		t.Fatalf("installer did not install tesseract.audio plugin: %v", err)
+	}
+}
