@@ -1837,10 +1837,6 @@ ShellRoot {
         // 172 px in from each side: the 24 px margin and the widest token
         // radial.
         readonly property real spaceWidth: Math.max(stageSize, width - 344)
-        // Unified central glass circle radius at rest: 0.056 * shortSide,
-        // matching TesseractField in the background, Musica center, and screensaver.
-        readonly property real nucleusRadius: 0.056 * shortSide
-
         exclusiveZone: 0
         color: "transparent"
         WlrLayershell.layer: WlrLayer.Overlay
@@ -1927,7 +1923,7 @@ ShellRoot {
             Column {
                 id: centerStack
 
-                visible: !root.radialHidden && root.view !== "tmux"
+                visible: !root.radialHidden
                 anchors.centerIn: parent
                 width: Math.min(420, parent.width * 0.58)
                 spacing: 12
@@ -1936,6 +1932,7 @@ ShellRoot {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: root.centerTitle()
+                    textFormat: Text.PlainText
                     color: root.accent
                     elide: Text.ElideRight
                     font.family: "JetBrainsMono Nerd Font"
@@ -1955,6 +1952,7 @@ ShellRoot {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: root.centerLine()
+                    textFormat: Text.PlainText
                     color: root.filterMode || root.createMode || root.renameMode || root.leaderMode || root.closingMode ? "#ffffff" : "#707070"
                     elide: Text.ElideMiddle
                     font.family: "JetBrainsMono Nerd Font"
@@ -1962,48 +1960,6 @@ ShellRoot {
                     font.weight: root.filterMode || root.createMode || root.renameMode || root.leaderMode || root.closingMode ? Font.Bold : Font.Normal
                 }
 
-            }
-
-            // The tmux sessions' centre is the Musica glass circle at rest.
-            // The session name sits above it and the status line below it.
-            MusicaNucleus {
-                id: radialNucleus
-
-                visible: root.view === "tmux" && !root.radialHidden
-                anchors.centerIn: parent
-                nucleusRadius: panel.nucleusRadius
-            }
-
-            Text {
-                visible: root.view === "tmux" && !root.radialHidden
-                width: Math.min(420, parent.width * 0.58)
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: radialNucleus.top
-                anchors.bottomMargin: 14
-                horizontalAlignment: Text.AlignHCenter
-                text: root.centerTitle()
-                textFormat: Text.PlainText
-                color: root.accent
-                elide: Text.ElideRight
-                font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 25
-                font.weight: Font.Bold
-            }
-
-            Text {
-                visible: root.view === "tmux" && !root.radialHidden
-                width: Math.min(420, parent.width * 0.58)
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: radialNucleus.bottom
-                anchors.topMargin: 14
-                horizontalAlignment: Text.AlignHCenter
-                text: root.centerLine()
-                textFormat: Text.PlainText
-                color: root.filterMode || root.createMode || root.renameMode || root.leaderMode || root.closingMode ? "#ffffff" : "#707070"
-                elide: Text.ElideMiddle
-                font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: root.filterMode || root.createMode || root.renameMode || root.leaderMode || root.closingMode ? 17 : 10
-                font.weight: root.filterMode || root.createMode || root.renameMode || root.leaderMode || root.closingMode ? Font.Bold : Font.Normal
             }
 
             Repeater {

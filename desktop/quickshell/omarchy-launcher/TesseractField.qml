@@ -21,7 +21,6 @@ Item {
     property real kick: 0
     property bool playing: false
     property real refSide: 0
-    property real nucleusRatio: 0.056
     property bool driftEnabled: false
 
     readonly property color warm: Qt.rgba(1, 0.955, 0.9, 1)
@@ -40,7 +39,6 @@ Item {
     readonly property string bloomSprite: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMDAgMjAwJz48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9J2InPjxzdG9wIG9mZnNldD0nMCUnIHN0b3AtY29sb3I9JyNmZmY0ZTYnIHN0b3Atb3BhY2l0eT0nMC4yOCcvPjxzdG9wIG9mZnNldD0nMzQlJyBzdG9wLWNvbG9yPScjZmZmNGU2JyBzdG9wLW9wYWNpdHk9JzAuMTAnLz48c3RvcCBvZmZzZXQ9JzY4JScgc3RvcC1jb2xvcj0nI2RlZWNmZicgc3RvcC1vcGFjaXR5PScwLjAyOCcvPjxzdG9wIG9mZnNldD0nMTAwJScgc3RvcC1jb2xvcj0nI2RlZWNmZicgc3RvcC1vcGFjaXR5PScwJy8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGNpcmNsZSBjeD0nMTAwJyBjeT0nMTAwJyByPScxMDAnIGZpbGw9J3VybCgjYiknLz48L3N2Zz4="
     readonly property string frontArcSprite: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNDAgMjQwJz48cGF0aCBkPSdNIDIyMCAxMjAgQSAxMDAgMTAwIDAgMCAxIDIwIDEyMCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjZjRmN2ZmJyBzdHJva2Utb3BhY2l0eT0nMC4xNCcgc3Ryb2tlLXdpZHRoPSc1Jy8+PHBhdGggZD0nTSAyMjAgMTIwIEEgMTAwIDEwMCAwIDAgMSAyMCAxMjAnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2Y0ZjdmZicgc3Ryb2tlLW9wYWNpdHk9JzAuNzgnIHN0cm9rZS13aWR0aD0nMS4xNScvPjwvc3ZnPg=="
     readonly property string backArcSprite: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNDAgMjQwJz48cGF0aCBkPSdNIDIwIDEyMCBBIDEwMCAxMDAgMCAwIDEgMjIwIDEyMCcgZmlsbD0nbm9uZScgc3Ryb2tlPScjZGVlY2ZmJyBzdHJva2Utb3BhY2l0eT0nMC4xNCcgc3Ryb2tlLXdpZHRoPSc1Jy8+PHBhdGggZD0nTSAyMCAxMjAgQSAxMDAgMTAwIDAgMCAxIDIyMCAxMjAnIGZpbGw9J25vbmUnIHN0cm9rZT0nI2RlZWNmZicgc3Ryb2tlLW9wYWNpdHk9JzAuNzgnIHN0cm9rZS13aWR0aD0nMS4xNScvPjwvc3ZnPg=="
-    readonly property string nucleusGlowSprite: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMDAgMjAwJz48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9J24nIGN4PSc1MCUnIGN5PSc1NCUnIHI9JzUwJSc+PHN0b3Agb2Zmc2V0PScwJScgc3RvcC1jb2xvcj0nI2ZmZjRlNicgc3RvcC1vcGFjaXR5PScwLjY0Jy8+PHN0b3Agb2Zmc2V0PSc0NSUnIHN0b3AtY29sb3I9JyNmZmY0ZTYnIHN0b3Atb3BhY2l0eT0nMC4yNCcvPjxzdG9wIG9mZnNldD0nODUlJyBzdG9wLWNvbG9yPScjZmZmNGU2JyBzdG9wLW9wYWNpdHk9JzAuMDUnLz48c3RvcCBvZmZzZXQ9JzEwMCUnIHN0b3AtY29sb3I9JyNmZmY0ZTYnIHN0b3Atb3BhY2l0eT0nMCcvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjxjaXJjbGUgY3g9JzEwMCcgY3k9JzEwMCcgcj0nOTgnIGZpbGw9J3VybCgjbiknLz48L3N2Zz4="
 
     property var sim: null
 
@@ -383,12 +381,10 @@ Item {
         const cy = h * 0.5 + driftY;
         const side = field.refSide > 0 ? field.refSide : Math.min(w, h);
         const unit = side / 600;
-        const restNucleusR = side * field.nucleusRatio;
-
         // 1. Core radial bloom (single cached GPU texture).
         coreBloom.x = cx - 100;
         coreBloom.y = cy - 100;
-        coreBloom.scale = restNucleusR * (4.2 + 0.45 * breath + 0.7 * st.swell + 4.0 * kick) / 100;
+        coreBloom.scale = side * (0.24 + 0.03 * breath + 0.045 * st.swell + 0.22 * kick) / 100;
         coreBloom.opacity = Math.min(1, 0.34 + 0.10 * breath + 0.38 * st.glow + 0.60 * kick);
 
         // 2. 3D perspective starfield + razor-sharp radial warp streaks on kick.
@@ -521,12 +517,6 @@ Item {
             updateShellHalf(frontShellPool.itemAt(i), cx, cy, radius, angleDeg, minorScale, frontOpacity);
             updateShellElectron(electronPool, i, cx, cy, unit, radius, a, b, sh, blow);
         }
-
-        // 5. Inner dark-glass singularity nucleus (unified size at rest, swells on beat).
-        nucleus.x = cx - 100;
-        nucleus.y = cy - 100;
-        nucleus.scale = restNucleusR * (1 + 0.03 * breath + 0.08 * st.swell + 0.95 * kick) / 100;
-        nucleus.warmOpacity = Math.min(1, 0.18 + 0.07 * breath + 0.48 * st.glow + 0.82 * kick);
 
         // 6. 4D Hypercube: frequency-coupled multi-plane rotation, bass-punch
         // 4D perspective telescoping, and per-vertex radial elastic displacement.
@@ -797,47 +787,6 @@ Item {
             hasHalo: (index % field.electronTrail) === 0
             haloFactor: 3.6
             dotColor: (index % field.electronTrail) === 0 ? field.warm : field.cool
-        }
-    }
-
-    // 5. Inner dark-glass singularity nucleus.
-    Item {
-        id: nucleus
-
-        property real warmOpacity: 0.24
-
-        z: 14
-        width: 200
-        height: 200
-
-        Image {
-            x: -55
-            y: -55
-            width: 310
-            height: 310
-            source: field.glowSprite
-            sourceSize: Qt.size(64, 64)
-            opacity: 0.28
-            smooth: true
-            cache: true
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 100
-            color: Qt.rgba(0.012, 0.012, 0.016, 0.92)
-            border.width: 2.2
-            border.color: Qt.rgba(field.cool.r, field.cool.g, field.cool.b, 0.58)
-            antialiasing: true
-        }
-
-        Image {
-            anchors.fill: parent
-            source: field.nucleusGlowSprite
-            sourceSize: Qt.size(128, 128)
-            opacity: nucleus.warmOpacity
-            smooth: true
-            cache: true
         }
     }
 

@@ -89,10 +89,13 @@ func TestInstallerUnifiesGPUOrreryAcrossSurfaces(t *testing.T) {
 		t.Fatalf("read screensaver TesseractField.qml: %v", err)
 	}
 	fieldText := string(fieldBytes)
-	for _, want := range []string{"nucleusRatio: 0.056", "edgeBand", "wDist"} {
+	for _, want := range []string{"edgeBand", "wDist"} {
 		if !strings.Contains(fieldText, want) {
 			t.Fatalf("TesseractField.qml missing %q", want)
 		}
+	}
+	if strings.Contains(fieldText, "id: nucleus") {
+		t.Fatalf("TesseractField.qml must not render the central nucleus circle")
 	}
 
 	rainBytes, err := os.ReadFile(filepath.Join(ssDir, "MatrixRain.qml"))
@@ -124,7 +127,7 @@ func TestInstallerUnifiesGPUOrreryAcrossSurfaces(t *testing.T) {
 	}
 
 	launcherShell, err := os.ReadFile(filepath.Join(homeDir, ".config", "quickshell", "omarchy-launcher", "shell.qml"))
-	if err != nil || !strings.Contains(string(launcherShell), "nucleusRadius: 0.056 * shortSide") {
-		t.Fatalf("omarchy-launcher/shell.qml nucleusRadius mismatch: %v", err)
+	if err != nil || strings.Contains(string(launcherShell), "MusicaNucleus") {
+		t.Fatalf("omarchy-launcher/shell.qml must not render MusicaNucleus: %v", err)
 	}
 }
