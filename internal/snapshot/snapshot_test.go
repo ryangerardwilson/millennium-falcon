@@ -39,6 +39,16 @@ func TestRestoreCommandReturnsToShellAfterAgentExit(t *testing.T) {
 			want: `"${SHELL:-/bin/sh}" -lc 'grok --resume '"'"'grok-session'"'"''; exec "${SHELL:-/bin/sh}"`,
 		},
 		{
+			name: "claude",
+			pane: PaneSnapshot{Kind: "claude", ResumeID: "claude-session"},
+			want: `"${SHELL:-/bin/sh}" -lc 'claude --resume '"'"'claude-session'"'"''; exec "${SHELL:-/bin/sh}"`,
+		},
+		{
+			name: "agy",
+			pane: PaneSnapshot{Kind: "agy", ResumeID: "agy-conv"},
+			want: `"${SHELL:-/bin/sh}" -lc 'agy --conversation '"'"'agy-conv'"'"''; exec "${SHELL:-/bin/sh}"`,
+		},
+		{
 			name: "c3po tui",
 			pane: PaneSnapshot{Kind: "c3po", ResumeID: "01a00000-0000-7000-8000-000000000001", Screen: "o"},
 			want: `"${SHELL:-/bin/sh}" -lc 'r2d2 '"'"'o'"'"' --resume '"'"'01a00000-0000-7000-8000-000000000001'"'"''; exec "${SHELL:-/bin/sh}"`,
@@ -93,6 +103,8 @@ func TestRestoreResumesAgentsWhenTmuxPathIsBare(t *testing.T) {
 	}{
 		{tool: "grok", pane: PaneSnapshot{Kind: "grok", ResumeID: id}, args: []string{"--resume", id}},
 		{tool: "codex", pane: PaneSnapshot{Kind: "codex", ResumeID: id, CodexProfile: "zai"}, args: []string{"--profile", "zai", "resume", id}},
+		{tool: "claude", pane: PaneSnapshot{Kind: "claude", ResumeID: id}, args: []string{"--resume", id}},
+		{tool: "agy", pane: PaneSnapshot{Kind: "agy", ResumeID: id}, args: []string{"--conversation", id}},
 		{tool: "r2d2", pane: PaneSnapshot{Kind: "r2d2", ResumeID: id, Screen: "o"}, args: []string{"o", "--resume", id}},
 	}
 
@@ -424,7 +436,7 @@ func TestPaneSnapshotForResumePreservesCodexProfile(t *testing.T) {
 			}
 			children := map[int][]int{10: {11}}
 
-			got := paneSnapshotForResume(api, pane, "agent-thread", processes, children)
+			got := paneSnapshotForResume(api, pane, tmux.Resume{ID: "agent-thread"}, processes, children)
 			if got.Kind != test.wantKind {
 				t.Fatalf("Kind = %q, want %q", got.Kind, test.wantKind)
 			}
@@ -435,6 +447,15 @@ func TestPaneSnapshotForResumePreservesCodexProfile(t *testing.T) {
 				t.Fatalf("ResumeID = %q, want agent-thread", got.ResumeID)
 			}
 		})
+	}
+
+	api := tmux.NewAPI(nil)
+	pane := tmux.Pane{PanePID: 10, CurrentPath: "/work/project"}
+	for _, kind := range []string{"claude", "agy"} {
+		got := paneSnapshotForResume(api, pane, tmux.Resume{ID: "conv-1", Kind: kind}, nil, nil)
+		if got.Kind != kind || got.ResumeID != "conv-1" || got.CWD != "/work/project" {
+			t.Fatalf("%s snapshot = %+v, want kind=%s id=conv-1 cwd=/work/project", kind, got, kind)
+		}
 	}
 }
 

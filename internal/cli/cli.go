@@ -18,13 +18,14 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/quickshell"
 	"github.com/ryangerardwilson/tesseract/internal/reboot"
 	"github.com/ryangerardwilson/tesseract/internal/slack"
+	"github.com/ryangerardwilson/tesseract/internal/sleepwatch"
 	"github.com/ryangerardwilson/tesseract/internal/snapshot"
 	"github.com/ryangerardwilson/tesseract/internal/tmux"
 	"github.com/ryangerardwilson/tesseract/internal/tool"
 	"github.com/ryangerardwilson/tesseract/internal/version"
 )
 
-const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract reboot | tesseract shutdown | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + clean.Usage + " | " + tool.Usage + " | " + peer.Usage
+const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract watch sleep | tesseract reboot | tesseract shutdown | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + clean.Usage + " | " + tool.Usage + " | " + peer.Usage
 
 const helpText = `tesseract
 tmux session picker and restore utility
@@ -65,6 +66,10 @@ features:
   save the current tmux sessions now
   # snapshot sessions
   tesseract snapshot sessions
+
+  watch logind PrepareForSleep signals and checkpoint sessions + local durable mirrors before sleep
+  # watch sleep
+  tesseract watch sleep
 
   save the sessions, wait until nebula keep has copied every database it tracks, then reboot;
   a failed save or a database still unkept stops it before the reboot
@@ -318,6 +323,12 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 		return runDisplay(argv, out, errOut), true
 	case len(argv) == 2 && argv[0] == "restore" && argv[1] == "desktop":
 		return restoreDesktop(out, errOut), true
+	case len(argv) == 2 && argv[0] == "watch" && argv[1] == "sleep":
+		if err := sleepwatch.Run(func() error { return reboot.Checkpoint(api, errOut) }); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1, true
+		}
+		return 0, true
 	case len(argv) == 1 && argv[0] == "reboot":
 		return reboot.Run(reboot.Local(api), out, errOut), true
 	case len(argv) == 1 && argv[0] == "shutdown":
@@ -435,7 +446,11 @@ func dispatch(argv []string, api *tmux.API, out io.Writer) error {
 		return peer.Reapply(api)
 	case "snapshot":
 		_, err := snapshot.WriteRuntimeSnapshotIfNonempty(api, nil)
-		return err
+		if err != nil {
+			return err
+		}
+		reboot.MirrorOwn()
+		return nil
 	case "browser":
 		rc := browser.Run(api, true)
 		if rc != 0 {

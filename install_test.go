@@ -79,6 +79,43 @@ func tryInstaller(t *testing.T, homeDir string, pathPrefix string, args ...strin
 	return string(out), err
 }
 
+func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
+	t.Helper()
+	restore, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-restore.service"))
+	if err != nil {
+		t.Fatalf("read restore service: %v", err)
+	}
+	for _, want := range []string{"After=graphical-session-pre.target", "Restart=on-failure"} {
+		if !strings.Contains(string(restore), want) {
+			t.Fatalf("restore service missing %q:\n%s", want, restore)
+		}
+	}
+	sleepSvc, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-sleep-snapshot.service"))
+	if err != nil {
+		t.Fatalf("read sleep snapshot service: %v", err)
+	}
+	for _, want := range []string{"systemd-inhibit", "--what=sleep", "--mode=delay", "tesseract watch sleep"} {
+		if !strings.Contains(string(sleepSvc), want) {
+			t.Fatalf("sleep snapshot service missing %q:\n%s", want, sleepSvc)
+		}
+	}
+	batteryHookPath := filepath.Join(homeDir, ".config", "omarchy", "hooks", "battery-low.d", "tesseract-snapshot")
+	info, err := os.Stat(batteryHookPath)
+	if err != nil {
+		t.Fatalf("battery-low hook missing: %v", err)
+	}
+	if info.Mode()&0o111 == 0 {
+		t.Fatalf("battery-low hook not executable: %v", info.Mode())
+	}
+	hook, err := os.ReadFile(batteryHookPath)
+	if err != nil {
+		t.Fatalf("read battery-low hook: %v", err)
+	}
+	if !strings.Contains(string(hook), "snapshot sessions") {
+		t.Fatalf("battery-low hook missing snapshot sessions:\n%s", hook)
+	}
+}
+
 func TestInstallerVersionPrintsLatestRelease(t *testing.T) {
 	tmp := t.TempDir()
 	binDir := filepath.Join(tmp, "bin")
@@ -317,6 +354,8 @@ esac
 		"--user reset-failed tesseract-restore.service tesseract-snapshot.service",
 		"--user start tesseract-restore.service",
 		"--user start tesseract-snapshot.timer",
+		"--user enable tesseract-sleep-snapshot.service",
+		"--user restart tesseract-sleep-snapshot.service",
 		"--user enable tesseract-display.service",
 		"--user restart tesseract-display.service",
 	} {
@@ -358,18 +397,12 @@ esac
 	if err != nil {
 		t.Fatalf("read snapshot timer: %v", err)
 	}
-	for _, want := range []string{"OnActiveSec=15min", "OnUnitActiveSec=15min", "WantedBy=timers.target"} {
+	for _, want := range []string{"OnActiveSec=5min", "OnUnitActiveSec=5min", "WantedBy=timers.target"} {
 		if !strings.Contains(string(timer), want) {
 			t.Fatalf("snapshot timer missing %q:\n%s", want, timer)
 		}
 	}
-	restore, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-restore.service"))
-	if err != nil {
-		t.Fatalf("read restore service: %v", err)
-	}
-	if !strings.Contains(string(restore), "After=graphical-session-pre.target") {
-		t.Fatalf("restore service missing session PATH order:\n%s", restore)
-	}
+	assertPowerLossInstallArtifacts(t, homeDir)
 	display, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-display.service"))
 	if err != nil {
 		t.Fatalf("read display service: %v", err)

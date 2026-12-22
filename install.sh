@@ -18,9 +18,11 @@ SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
 TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/tesseract-restore.service"
 TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/tesseract-snapshot.service"
 TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/tesseract-snapshot.timer"
+TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service"
 TM_DISPLAY_SERVICE="$SYSTEMD_USER_DIR/tesseract-display.service"
 TM_CLEAN_SERVICE="$SYSTEMD_USER_DIR/tesseract-clean.service"
 TM_CLEAN_TIMER="$SYSTEMD_USER_DIR/tesseract-clean.timer"
+BATTERY_LOW_HOOK="$HOME/.config/omarchy/hooks/battery-low.d/tesseract-snapshot"
 
 usage() {
   cat <<EOF
@@ -161,10 +163,14 @@ Description=Restore tmux sessions managed by tesseract
 # graphical-session-pre is reached only after uwsm has imported PATH.
 # Restoring earlier starts tmux without mise, so grok and codex are not found.
 After=graphical-session-pre.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
 ExecStart=%h/.local/bin/tesseract restore sessions
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=graphical-session.target
@@ -185,13 +191,31 @@ EOF
 Description=Periodically save tmux sessions managed by tesseract
 
 [Timer]
-OnActiveSec=15min
-OnUnitActiveSec=15min
+OnActiveSec=5min
+OnUnitActiveSec=5min
 AccuracySec=5s
 Unit=tesseract-snapshot.service
 
 [Install]
 WantedBy=timers.target
+EOF
+
+  cat > "$TM_SLEEP_SNAPSHOT_SERVICE" <<EOF
+[Unit]
+Description=Save tmux sessions managed by tesseract before sleep
+After=dbus.socket graphical-session-pre.target
+Requires=dbus.socket
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=delay --who=tesseract --why="Save tmux sessions before sleep" %h/.local/bin/tesseract watch sleep
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
 EOF
 
   cat > "$TM_DISPLAY_SERVICE" <<EOF
@@ -234,6 +258,22 @@ WantedBy=timers.target
 EOF
 }
 
+write_battery_low_hook() {
+  mkdir -p "$(dirname "$BATTERY_LOW_HOOK")"
+  cat > "$BATTERY_LOW_HOOK" <<'EOF'
+#!/usr/bin/env bash
+# Save tesseract sessions and mirror/flush local databases on low battery.
+TESSERACT_S3_TIMEOUT=5s "$HOME/.local/bin/tesseract" snapshot sessions >/dev/null 2>&1 || true
+if command -v nebula >/dev/null 2>&1; then
+  nebula keep sweep >/dev/null 2>&1 || true
+  nebula keep flush --timeout 20s >/dev/null 2>&1 || true
+fi
+sync >/dev/null 2>&1 || true
+exit 0
+EOF
+  chmod 755 "$BATTERY_LOW_HOOK"
+}
+
 activate_systemd_user_units() {
   [[ "${TM_INSTALL_ACTIVATE_SYSTEMD:-1}" == "1" ]] || return 0
   command -v systemctl >/dev/null 2>&1 || return 0
@@ -244,6 +284,8 @@ activate_systemd_user_units() {
   systemctl --user reset-failed tesseract-restore.service tesseract-snapshot.service >/dev/null 2>&1 || true
   systemctl --user start tesseract-restore.service >/dev/null 2>&1 || true
   systemctl --user start tesseract-snapshot.timer >/dev/null 2>&1 || true
+  systemctl --user enable tesseract-sleep-snapshot.service >/dev/null 2>&1 || true
+  systemctl --user restart tesseract-sleep-snapshot.service >/dev/null 2>&1 || true
   systemctl --user enable tesseract-display.service >/dev/null 2>&1 || true
   systemctl --user restart tesseract-display.service >/dev/null 2>&1 || true
   systemctl --user enable tesseract-clean.timer >/dev/null 2>&1 || true
@@ -522,6 +564,7 @@ finalize_install() {
   write_tmux_primary_conf
   remove_legacy_tmux_files
   write_systemd_user_units
+  write_battery_low_hook
   activate_systemd_user_units
 }
 

@@ -174,3 +174,83 @@ PRAGMA user_version = 2;
 		t.Fatalf("after the upgrade loaded %+v, %v; want %+v", again, err, saved)
 	}
 }
+
+const paneSnapshotModelV3 = "model pane_snapshot\n" +
+	"  id integer primary key\n" +
+	"  window_id integer not null references window_snapshot(id) on delete cascade\n" +
+	"  position integer not null\n" +
+	"  cwd text not null\n" +
+	"  kind text not null\n" +
+	"  resume_id text\n" +
+	"  codex_profile text\n" +
+	"  screen text\n" +
+	"  harness_session_id text\n" +
+	"  worktree text\n" +
+	"  scratch_dir text\n" +
+	"  leases text\n" +
+	"  peer_id text\n" +
+	"  check (kind in ('shell', 'codex', 'grok', 'c3po', 'r2d2'))\n" +
+	"  check ((kind = 'shell') = (resume_id is null))\n" +
+	"  check (codex_profile is null or kind = 'codex')\n" +
+	"  check ((screen is not null) = (kind in ('c3po', 'r2d2')))\n" +
+	"  check (harness_session_id is not null or (worktree is null and scratch_dir is null and leases is null))\n" +
+	"  check (worktree is null or substr(worktree, 1, 1) = '/')\n" +
+	"  check (scratch_dir is null or substr(scratch_dir, 1, 1) = '/')\n" +
+	"  check (leases is null or (json_valid(leases) and json_type(leases) = 'array' and json_array_length(leases) > 0))\n" +
+	"  index pane_snapshot_position unique window_id position\n"
+
+// A version 3 file upgrades to version 4 keeping peer_id and harness columns
+// intact and allowing claude and agy pane kinds.
+func TestVersion3DatabaseUpgradesToAllowClaudeAndAgy(t *testing.T) {
+	home := t.TempDir()
+	isolateSQLX(t, home)
+	db := dbFile(databaseName)
+	if err := os.MkdirAll(filepath.Dir(db), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	models := savedSnapshotModel + "\n" + sessionSnapshotModel + "\n" + sessionAgentModel + "\n" +
+		windowSnapshotModel + "\n" + paneSnapshotModelV3
+	if err := applyModels(db, models); err != nil {
+		t.Fatal(err)
+	}
+	seed := `INSERT INTO saved_snapshot(id, version, captured_at) VALUES (1, 1, 1700000100);
+INSERT INTO session_snapshot(id, name, position, active_window_position) VALUES (1, 'super', 0, 0);
+INSERT INTO window_snapshot(id, session_id, position, name, layout, active_pane_position) VALUES (1, 1, 0, 'main', 'tiled', 0);
+INSERT INTO pane_snapshot(id, window_id, position, cwd, kind, resume_id, harness_session_id, worktree, peer_id) VALUES
+  (11, 1, 0, '/home/user', 'grok', 'g1', 'hs1', '/work', 'peer-11');
+PRAGMA user_version = 3;
+`
+	if err := sqliteExec(db, seed); err != nil {
+		t.Fatal(err)
+	}
+
+	saved, err := LoadSavedSnapshot(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &SavedSnapshot{Version: 1, CapturedAt: 1_700_000_100, Sessions: []SessionSnapshot{{
+		Name: "super",
+		Windows: []WindowSnapshot{{Name: "main", Layout: "tiled", Panes: []PaneSnapshot{
+			{CWD: "/home/user", Kind: "grok", ResumeID: "g1", HarnessSessionID: "hs1", Worktree: "/work", PeerID: "peer-11"},
+		}}},
+	}}}
+	if !reflect.DeepEqual(saved, want) {
+		t.Fatalf("saved = %+v, want %+v", saved, want)
+	}
+	if version, err := userVersion(db); err != nil || version != schemaVersion {
+		t.Fatalf("user_version = %d, %v; want %d", version, err, schemaVersion)
+	}
+
+	// Saving claude and agy panes succeeds after upgrade.
+	saved.Sessions[0].Windows[0].Panes = append(saved.Sessions[0].Windows[0].Panes,
+		PaneSnapshot{CWD: "/work/c", Kind: "claude", ResumeID: "c1", PeerID: "peer-12"},
+		PaneSnapshot{CWD: "/work/a", Kind: "agy", ResumeID: "a1", PeerID: "peer-13"},
+	)
+	if err := writeSavedSnapshot(home, saved); err != nil {
+		t.Fatalf("writeSavedSnapshot with claude+agy: %v", err)
+	}
+	again, err := LoadSavedSnapshot(home)
+	if err != nil || !reflect.DeepEqual(again, saved) {
+		t.Fatalf("reloaded = %+v, %v; want %+v", again, err, saved)
+	}
+}

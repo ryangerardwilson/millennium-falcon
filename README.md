@@ -1,10 +1,10 @@
 # tesseract
 
-`tesseract` is a small tmux session browser. Session snapshots live in its own sqlite. [nebula](https://github.com/ryangerardwilson/nebula) `s3` backs that file up.
+`tesseract` is a small tmux session browser. Session snapshots live in its own sqlite under `$XDG_RUNTIME_DIR`, mirrored atomically to `~/.tesseract/state/` for offline power-loss recovery and backed up through [nebula](https://github.com/ryangerardwilson/nebula) `s3`.
 
 This replaces shell-function glue and custom tmux chooser bindings with a real terminal app.
 
-Session snapshots every 15 minutes (and restore at login) keep parallel agent work durable and inspectable. A crashed or restarted environment comes back with its sessions, panes, and Codex and Grok conversations.
+Session snapshots every 5 minutes, before sleep, and on low battery (plus restore at login with offline fallback) keep parallel agent work durable and inspectable. A crashed, power-lost, or restarted environment comes back with its sessions, panes, and Codex, Grok, Claude, and Agy conversations.
 
 ## Install
 
@@ -104,11 +104,15 @@ session, copy-mode, and status-bar setup repo-owned in separate ordered
 fragments while still sourcing the active Omarchy theme from
 `~/.config/omarchy/current/theme/tmux.conf`.
 
-The installer writes and enables `tesseract-restore.service` and
-`tesseract-snapshot.timer` under `~/.config/systemd/user/`. Login restore runs once
-from the service, while the timer invokes the one-shot `tesseract snapshot sessions`
-command every 15 minutes. Looptab remains available for general automation but
-does not schedule `tesseract` snapshots.
+The installer writes and enables `tesseract-restore.service`,
+`tesseract-snapshot.timer`, and `tesseract-sleep-snapshot.service` under
+`~/.config/systemd/user/`, and installs `~/.config/omarchy/hooks/battery-low.d/tesseract-snapshot`.
+Login restore runs from `tesseract-restore.service` (retrying on failure and falling
+back to the local durable mirror under `~/.tesseract/state/` when offline), the timer
+invokes `tesseract snapshot sessions` every 5 minutes, `tesseract-sleep-snapshot.service`
+checkpoints sessions and mirrors before suspend/hibernate via `systemd-inhibit --mode=delay`,
+and the `battery-low` hook checkpoints sessions and flushes `nebula keep` when battery is low.
+Looptab remains available for general automation but does not schedule `tesseract` snapshots.
 
 The snapshot command does not overwrite the saved state when there are no live
 non-index tmux sessions, so a fresh login cannot erase the last useful restore
@@ -135,6 +139,7 @@ tesseract display watch
 tesseract reload bindings
 tesseract restore sessions
 tesseract snapshot sessions
+tesseract watch sleep
 tesseract reboot
 tesseract shutdown
 tesseract attach session super
@@ -234,7 +239,7 @@ tesseract open browser
 
 `tesseract open browser` opens the persistent terminal session browser.
 
-The installed systemd timer writes an automatic restore snapshot every 15 minutes.
+The installed systemd timer writes an automatic restore snapshot every 5 minutes.
 The persistent terminal browser also writes a snapshot in the background.
 Direct named-session flows and `tesseract open browser` also ensure the managed
 `index` session exists and that its `index` window is running `tesseract open browser`.
@@ -449,20 +454,22 @@ than 30 days.
 Attached sessions are always protected, and last-access time persists across
 tmux server restarts so restoring a session does not reset its age.
 
-If a saved AI pane (Codex or Grok) cannot be resumed, restore falls back to a
+If a saved AI pane (Codex, Grok, Claude, or Agy) cannot be resumed, restore falls back to a
 shell in the saved working directory and continues restoring the remaining
 sessions.
 
 Restore behavior:
 
-- recreates tmux sessions, windows, and pane splits from the latest snapshot
+- recreates tmux sessions, windows, and pane splits from the latest snapshot (choosing the fresher of `~/.tesseract/state/tesseract.sqlite` and `s3://backups/tesseract.sqlite`, and working offline from the local mirror)
 - resumes ordinary Codex panes with `codex resume <thread_id>`
 - resumes GLM-via-Codex panes with `codex --profile zai resume <thread_id>`
 - resumes Grok panes with `grok --resume <session-id>` (Grok Build TUI sessions in `~/.grok/sessions/`)
+- resumes Claude panes with `claude --resume <session-id>`
+- resumes Agy panes with `agy --conversation <conversation-id>`
 - reopens non-AI panes as shells in the saved working directory
 - marks each restored session seen, so the session picker does not show a restart as unseen agent work; work its agents do while they come back up stays seen until the operator attaches the session
 
-This restores tmux layout and AI conversations (Codex + Grok Build). It does not
+This restores tmux layout and AI conversations (Codex, Grok Build, Claude, and Agy). It does not
 checkpoint arbitrary in-memory process state mid-flight. Status detection,
 Quickshell picker orbits, and the omarchy bar now include both.
 

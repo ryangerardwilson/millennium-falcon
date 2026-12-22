@@ -10,11 +10,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+)
+
+const (
+	defaultS3Timeout = 60 * time.Second
+	mirrorS3Timeout  = 5 * time.Second
 )
 
 // Model is one table parsed from the model text Prepare applies.
@@ -53,10 +59,76 @@ func File(name string) string {
 	return filepath.Join(base, name+".sqlite")
 }
 
-// Prepare makes the file ready to use. A missing file is fetched from s3
-// first. When s3 has no object a fresh file is created, and any other get
-// error is returned before a file exists. The models are then applied.
+// MirrorFile is the persistent local fallback path for name under
+// ~/.tesseract/state/<name>.sqlite. It is empty when SQLX_ROOT is set.
+func MirrorFile(name string) string {
+	if os.Getenv("SQLX_ROOT") != "" {
+		return ""
+	}
+	home := os.Getenv("HOME")
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".tesseract", "state", name+".sqlite")
+}
+
+func pendingFile(mirrorPath string) string {
+	return mirrorPath + ".pending"
+}
+
+// MirrorObject atomically copies path to its persistent local mirror under
+// ~/.tesseract/state/ and marks it pending until a subsequent S3 put succeeds.
+// It does nothing under SQLX_ROOT or when path does not exist.
+func MirrorObject(path, name string) error {
+	mirror := MirrorFile(name)
+	if mirror == "" || path == "" {
+		return nil
+	}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return nil
+	}
+	if err := copyFileAtomic(path, mirror); err != nil {
+		return err
+	}
+	_ = os.WriteFile(pendingFile(mirror), []byte("1\n"), 0o600)
+	return nil
+}
+
+// MirrorExisting mirrors each named database whose runtime file exists to
+// ~/.tesseract/state/ and returns the names it mirrored.
+func MirrorExisting(names ...string) []string {
+	if os.Getenv("SQLX_ROOT") != "" {
+		return nil
+	}
+	var mirrored []string
+	for _, name := range names {
+		path := File(name)
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			continue
+		}
+		if err := MirrorObject(path, name); err == nil {
+			mirrored = append(mirrored, name)
+		}
+	}
+	return mirrored
+}
+
+// Prepare makes the file ready to use. A missing file is restored from s3 or
+// its persistent local mirror. When neither exists and s3 has no object a fresh
+// file is created; any other get error with no local mirror is returned before
+// a file exists. The models are then applied.
 func Prepare(path, name, models string) error {
+	return PrepareWithFreshness(path, name, models, nil)
+}
+
+// PrepareWithFreshness behaves like Prepare and, when both a local durable
+// mirror and an s3 object exist for a missing runtime file, uses preferLocal to
+// pick the fresher copy. When preferLocal is nil, an unpushed .pending marker
+// prefers the local mirror and s3 wins otherwise.
+func PrepareWithFreshness(path, name, models string, preferLocal func(localPath, remotePath string) bool) error {
 	if root := os.Getenv("SQLX_ROOT"); root != "" {
 		if err := os.MkdirAll(root, 0o700); err != nil {
 			return err
@@ -73,7 +145,7 @@ func Prepare(path, name, models string) error {
 		return err
 	}
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		if err := RestoreObject(path, name); err != nil && !errors.Is(err, ErrNotFound) {
+		if err := restoreRuntimeFile(path, name, preferLocal); err != nil {
 			return err
 		}
 	}
@@ -89,6 +161,128 @@ func Prepare(path, name, models string) error {
 		return err
 	}
 	return os.Chmod(path, 0o600)
+}
+
+func restoreRuntimeFile(path, name string, preferLocal func(localPath, remotePath string) bool) error {
+	if os.Getenv("SQLX_ROOT") != "" {
+		return nil
+	}
+	mirror := MirrorFile(name)
+	if !hasNonEmptyFile(mirror) {
+		if err := RestoreObject(path, name); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				return nil
+			}
+			return err
+		}
+		if mirror != "" && hasNonEmptyFile(path) {
+			_ = copyFileAtomic(path, mirror)
+			_ = os.Remove(pendingFile(mirror))
+		}
+		return nil
+	}
+	return restoreWithMirror(path, name, mirror, preferLocal)
+}
+
+func restoreWithMirror(path, name, mirror string, preferLocal func(localPath, remotePath string) bool) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+name+".s3-*")
+	if err != nil {
+		return copyFileAtomic(mirror, path)
+	}
+	tmpPath := tmp.Name()
+	_ = tmp.Close()
+	_ = os.Remove(tmpPath)
+	defer os.Remove(tmpPath)
+
+	s3Err := restoreObjectWithTimeout(tmpPath, name, s3Timeout(mirrorS3Timeout))
+	if s3Err != nil || !hasNonEmptyFile(tmpPath) {
+		return copyFileAtomic(mirror, path)
+	}
+	useLocal := hasPendingMarker(mirror)
+	if preferLocal != nil {
+		useLocal = preferLocal(mirror, tmpPath)
+	}
+	if useLocal {
+		return copyFileAtomic(mirror, path)
+	}
+	if err := os.Chmod(tmpPath, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	_ = copyFileAtomic(path, mirror)
+	_ = os.Remove(pendingFile(mirror))
+	return nil
+}
+
+func hasNonEmptyFile(path string) bool {
+	if path == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir() && info.Size() > 0
+}
+
+func hasPendingMarker(mirrorPath string) bool {
+	_, err := os.Stat(pendingFile(mirrorPath))
+	return err == nil
+}
+
+func copyFileAtomic(srcPath, dstPath string) error {
+	dir := filepath.Dir(dstPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return err
+	}
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(dstPath)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	ok := false
+	defer func() {
+		if !ok {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := io.Copy(tmp, src); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, dstPath); err != nil {
+		return err
+	}
+	ok = true
+	syncDir(dir)
+	return nil
+}
+
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err != nil {
+		return
+	}
+	_ = d.Sync()
+	_ = d.Close()
 }
 
 func writeSchemaFile(name, models string) error {
@@ -112,6 +306,10 @@ var ErrNotFound = errors.New("not found")
 // RestoreObject fetches s3://backups/<name>.sqlite to path. It does nothing
 // under SQLX_ROOT.
 func RestoreObject(path, name string) error {
+	return restoreObjectWithTimeout(path, name, s3Timeout(defaultS3Timeout))
+}
+
+func restoreObjectWithTimeout(path, name string, timeout time.Duration) error {
 	if os.Getenv("SQLX_ROOT") != "" {
 		return nil
 	}
@@ -119,7 +317,7 @@ func RestoreObject(path, name string) error {
 	if err != nil {
 		return err
 	}
-	msg, err := runS3(bin, args)
+	msg, err := runS3Timeout(bin, args, timeout)
 	if err == nil {
 		return nil
 	}
@@ -132,26 +330,31 @@ func RestoreObject(path, name string) error {
 	return fmt.Errorf("s3 get s3://backups/%s.sqlite: %s", name, strings.TrimSpace(msg))
 }
 
-// PublishObject copies the file to s3://backups/<name>.sqlite. It does
-// nothing under SQLX_ROOT. The error names a failed put. The local file is
-// kept either way.
+// PublishObject mirrors the file atomically to ~/.tesseract/state/ and copies
+// it to s3://backups/<name>.sqlite. It does nothing under SQLX_ROOT. The error
+// names a failed put. Both the runtime file and local mirror are kept either way.
 func PublishObject(path, name string) error {
 	if os.Getenv("SQLX_ROOT") != "" || path == "" {
 		return nil
 	}
+	_ = MirrorObject(path, name)
+	timeout := s3Timeout(defaultS3Timeout)
 	if bin, args, err := s3Args("make", "bucket", "backups"); err == nil {
-		_, _ = runS3(bin, args)
+		_, _ = runS3Timeout(bin, args, timeout)
 	}
 	object := "s3://backups/" + name + ".sqlite"
 	bin, args, err := s3Args("put", path, object)
 	if err != nil {
 		return fmt.Errorf("s3 put %s: %w", object, err)
 	}
-	if msg, err := runS3(bin, args); err != nil {
+	if msg, err := runS3Timeout(bin, args, timeout); err != nil {
 		if strings.TrimSpace(msg) == "" {
 			msg = err.Error()
 		}
 		return fmt.Errorf("s3 put %s: %s", object, strings.TrimSpace(msg))
+	}
+	if mirror := MirrorFile(name); mirror != "" {
+		_ = os.Remove(pendingFile(mirror))
 	}
 	return nil
 }
@@ -177,8 +380,17 @@ func PublishExisting(names ...string) ([]string, error) {
 	return copied, nil
 }
 
-func runS3(bin string, args []string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+func s3Timeout(fallback time.Duration) time.Duration {
+	if raw := strings.TrimSpace(os.Getenv("TESSERACT_S3_TIMEOUT")); raw != "" {
+		if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+			return d
+		}
+	}
+	return fallback
+}
+
+func runS3Timeout(bin string, args []string, timeout time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	out, err := cmd.CombinedOutput()

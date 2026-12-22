@@ -28,6 +28,7 @@ func stubPath(t *testing.T) string {
 	}
 	t.Setenv("PATH", dir+":/usr/bin:/bin")
 	t.Setenv("S3_LOG", filepath.Join(dir, "s3.log"))
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("SQLX_ROOT", "")
 	t.Setenv("SQLX_RUNTIME", "")
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
@@ -118,5 +119,117 @@ func TestPublishExistingSkipsMissingFilesAndStopsAtAFailedPut(t *testing.T) {
 	copied, err = PublishExisting("one", "two")
 	if err == nil || len(copied) != 0 {
 		t.Fatalf("PublishExisting after a failed put = %q, %v", copied, err)
+	}
+}
+
+func TestPublishObjectMirrorsLocallyEvenWhenS3PutFailsAndRestoresOffline(t *testing.T) {
+	stubPath(t)
+	t.Setenv("S3_GET", "object not found")
+	path := File("demo")
+	if err := Prepare(path, "demo", model); err != nil {
+		t.Fatal(err)
+	}
+	if err := Exec(path, "INSERT INTO note (body) VALUES ('offline-kept')"); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("S3_PUT", "network unreachable")
+	if err := PublishObject(path, "demo"); err == nil {
+		t.Fatal("expected s3 put failure")
+	}
+	mirror := MirrorFile("demo")
+	if _, err := os.Stat(mirror); err != nil {
+		t.Fatalf("local mirror missing after failed put: %v", err)
+	}
+	if !hasPendingMarker(mirror) {
+		t.Fatal("expected .pending marker after failed put")
+	}
+
+	// Simulate power loss wiping $XDG_RUNTIME_DIR and cold boot with no network.
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("S3_GET", "network unreachable")
+	newPath := File("demo")
+	if err := Prepare(newPath, "demo", model); err != nil {
+		t.Fatalf("offline Prepare with local mirror failed: %v", err)
+	}
+	var rows []struct {
+		Body string `json:"body"`
+	}
+	if err := QueryJSON(newPath, "SELECT body FROM note", &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Body != "offline-kept" {
+		t.Fatalf("restored rows = %+v, want offline-kept", rows)
+	}
+}
+
+func TestPrepareWithFreshnessPicksNewerBetweenMirrorAndS3(t *testing.T) {
+	dir := t.TempDir()
+	remoteDB := filepath.Join(dir, "remote.sqlite")
+	s3Script := `#!/bin/bash
+case "$1" in
+  get) cp "$REMOTE_DB" "$3" ;;
+  put) cp "$2" "$REMOTE_DB" ;;
+esac
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(dir, "s3"), []byte(s3Script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SQLX_ROOT", "")
+	t.Setenv("SQLX_RUNTIME", "")
+	t.Setenv("REMOTE_DB", remoteDB)
+
+	// Seed remote with 'remote-v1' and local mirror with 'local-v2'.
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	if err := ApplyModels(remoteDB, model); err != nil {
+		t.Fatal(err)
+	}
+	if err := Exec(remoteDB, "INSERT INTO note (body) VALUES ('remote-v1')"); err != nil {
+		t.Fatal(err)
+	}
+	localSeed := filepath.Join(t.TempDir(), "local.sqlite")
+	if err := ApplyModels(localSeed, model); err != nil {
+		t.Fatal(err)
+	}
+	if err := Exec(localSeed, "INSERT INTO note (body) VALUES ('local-v2')"); err != nil {
+		t.Fatal(err)
+	}
+	if err := MirrorObject(localSeed, "demo"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Case 1: preferLocal returns true -> local mirror wins.
+	path1 := File("demo")
+	if err := PrepareWithFreshness(path1, "demo", model, func(localPath, remotePath string) bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Body string `json:"body"`
+	}
+	if err := QueryJSON(path1, "SELECT body FROM note", &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Body != "local-v2" {
+		t.Fatalf("preferLocal=true got %+v, want local-v2", rows)
+	}
+
+	// Case 2: preferLocal returns false -> remote S3 wins and refreshes mirror.
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	path2 := File("demo")
+	if err := PrepareWithFreshness(path2, "demo", model, func(localPath, remotePath string) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	rows = nil
+	if err := QueryJSON(path2, "SELECT body FROM note", &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].Body != "remote-v1" {
+		t.Fatalf("preferLocal=false got %+v, want remote-v1", rows)
+	}
+	if hasPendingMarker(MirrorFile("demo")) {
+		t.Fatal("expected .pending cleared when remote won")
 	}
 }

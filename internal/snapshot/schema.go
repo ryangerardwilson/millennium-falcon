@@ -72,7 +72,7 @@ const paneSnapshotModel = "model pane_snapshot\n" +
 	"  scratch_dir text\n" +
 	"  leases text\n" +
 	"  peer_id text\n" +
-	"  check (kind in ('shell', 'codex', 'grok', 'c3po', 'r2d2'))\n" +
+	"  check (kind in ('shell', 'codex', 'grok', 'claude', 'agy', 'c3po', 'r2d2'))\n" +
 	"  check ((kind = 'shell') = (resume_id is null))\n" +
 	"  check (codex_profile is null or kind = 'codex')\n" +
 	"  check ((screen is not null) = (kind in ('c3po', 'r2d2')))\n" +
@@ -90,8 +90,9 @@ func ormText() string {
 // schemaVersion is the PRAGMA user_version of the schema above. Version 2
 // replaced the flat tables, which linked windows and panes to a session by its
 // name and kept the header as text in meta, with tables linked by id. Version
-// 3 added the harness columns to pane_snapshot.
-const schemaVersion = 3
+// 3 added the harness columns to pane_snapshot. Version 4 widened pane_snapshot
+// kind checks to include claude and agy.
+const schemaVersion = 4
 
 // linkedVersion is the first version with tables linked by id. A file below
 // it has no linked tables of its own: Prepare has just created them from the
@@ -208,37 +209,36 @@ func linkTablesByID(dbPath string) error {
 	return sqliteExec(dbPath, b.String())
 }
 
-// copyPaneSnapshotV2 fills the rebuilt pane_snapshot. Prepare has already
-// added the harness columns to the old table, so a second run copies them too.
-const copyPaneSnapshotV2 = `INSERT INTO pane_snapshot(id, window_id, position, cwd, kind, resume_id, codex_profile, screen,
-  harness_session_id, worktree, scratch_dir, leases)
+// copyPaneSnapshotPrev fills the rebuilt pane_snapshot from a version 2 or 3
+// table. Prepare has already added any missing columns (harness columns and
+// peer_id) to the old table before this migration runs.
+const copyPaneSnapshotPrev = `INSERT INTO pane_snapshot(id, window_id, position, cwd, kind, resume_id, codex_profile, screen,
+  harness_session_id, worktree, scratch_dir, leases, peer_id)
 SELECT id, window_id, position, cwd, kind, resume_id, codex_profile, screen,
-  harness_session_id, worktree, scratch_dir, leases
-FROM pane_snapshot_v2;
-DROP TABLE pane_snapshot_v2;
+  harness_session_id, worktree, scratch_dir, leases, peer_id
+FROM pane_snapshot_prev;
+DROP TABLE pane_snapshot_prev;
 `
 
-// addHarnessColumns upgrades a version 2 database to version 3.
+// upgradePaneSnapshot upgrades a version 2 or 3 database to version 4.
 //
-// Backfill: Prepare adds the four columns as nulls, which is a pane with no
-// harness Session. sqlite cannot add a check to a table, so pane_snapshot is
-// rebuilt from its model and every row copied, keeping pane ids.
+// Backfill: Prepare adds any missing columns as nulls. sqlite cannot alter a
+// CHECK constraint in place, so pane_snapshot is rebuilt from its current
+// model and every row copied, keeping pane ids, peer_id, and harness columns.
 //
 // Rollback: the rebuild and the version bump are one transaction, so a failure
-// leaves the version 2 table as it was. A finished upgrade is not reversed: an
-// older tesseract finds the file at or above its version, ignores the new
-// columns, and writes panes with them null, which the checks accept.
-func addHarnessColumns(dbPath string) error {
+// leaves the previous table as it was.
+func upgradePaneSnapshot(dbPath string) error {
 	version, err := userVersion(dbPath)
 	if err != nil || version >= schemaVersion {
 		return err
 	}
 	var b strings.Builder
-	b.WriteString("BEGIN IMMEDIATE;\nALTER TABLE pane_snapshot RENAME TO pane_snapshot_v2;\n")
+	b.WriteString("BEGIN IMMEDIATE;\nALTER TABLE pane_snapshot RENAME TO pane_snapshot_prev;\n")
 	for _, model := range parseModels(paneSnapshotModel) {
 		b.WriteString(createSQL(model) + ";\n")
 	}
-	b.WriteString(copyPaneSnapshotV2)
+	b.WriteString(copyPaneSnapshotPrev)
 	fmt.Fprintf(&b, "PRAGMA user_version = %d;\nCOMMIT;\n", schemaVersion)
 	if err := sqliteExec(dbPath, b.String()); err != nil {
 		return err

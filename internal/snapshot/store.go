@@ -341,13 +341,28 @@ func snapshotSaved(dbPath string) (bool, error) {
 }
 
 func ensure(dbPath string) error {
-	if err := prepareAppDB(dbPath, databaseName, ormText()); err != nil {
+	if err := prepareAppDB(dbPath, databaseName, ormText(), preferLocalSnapshot); err != nil {
 		return err
 	}
 	if err := linkTablesByID(dbPath); err != nil {
 		return err
 	}
-	return addHarnessColumns(dbPath)
+	return upgradePaneSnapshot(dbPath)
+}
+
+// preferLocalSnapshot returns true when the local durable mirror holds a
+// snapshot captured strictly later than the remote s3 copy (or when the remote
+// copy has no snapshot header at all).
+func preferLocalSnapshot(localPath, remotePath string) bool {
+	_, localAt, localHas, localErr := readHeader(localPath)
+	if localErr != nil || !localHas {
+		return false
+	}
+	_, remoteAt, remoteHas, remoteErr := readHeader(remotePath)
+	if remoteErr != nil || !remoteHas {
+		return true
+	}
+	return localAt > remoteAt
 }
 
 func sqlIntOrNull(value int64) string {

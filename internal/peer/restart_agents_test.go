@@ -11,22 +11,6 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/snapshot"
 )
 
-func TestAgyIDFromTargetsPrefersConversationDBOverPresenceLock(t *testing.T) {
-	got := agyIDFromTargets([]string{
-		"/home/u/.gemini/antigravity-cli/presence/p-1.lock",
-		"/home/u/.gemini/antigravity-cli/conversations/c-2.db",
-	})
-	if got != "c-2" {
-		t.Fatalf("got %q, want c-2", got)
-	}
-	gotLock := agyIDFromTargets([]string{
-		"/home/u/.gemini/antigravity-cli/presence/13dde610-20a2-49c3-a6f0-bd841ad97abd.lock",
-	})
-	if gotLock != "13dde610-20a2-49c3-a6f0-bd841ad97abd" {
-		t.Fatalf("got %q, want lock uuid", gotLock)
-	}
-}
-
 func TestRestartSessionsResumesAgyPaneViaPresenceFD(t *testing.T) {
 	dir := t.TempDir()
 	id := "13dde610-20a2-49c3-a6f0-bd841ad97abd"

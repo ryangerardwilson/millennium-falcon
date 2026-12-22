@@ -180,7 +180,7 @@ func captureRuntimeSnapshot(api *tmux.API, sessionOrder []string, previous map[s
 					activePanePosition = panePosition
 				}
 				resume := api.PaneAgentResume(pane, processes, children)
-				snap := paneSnapshotForResume(api, pane, resume.ID, processes, children)
+				snap := paneSnapshotForResume(api, pane, resume, processes, children)
 				if (resume.Kind == "c3po" || resume.Kind == "r2d2") && resume.ID != "" {
 					snap.Kind = resume.Kind
 					snap.Screen = resume.Screen
@@ -219,15 +219,23 @@ func captureRuntimeSnapshot(api *tmux.API, sessionOrder []string, previous map[s
 	}, nil
 }
 
-func paneSnapshotForResume(api *tmux.API, pane tmux.Pane, resumeID string, processes map[int]tmux.ProcessInfo, children map[int][]int) PaneSnapshot {
+func paneSnapshotForResume(api *tmux.API, pane tmux.Pane, resume tmux.Resume, processes map[int]tmux.ProcessInfo, children map[int][]int) PaneSnapshot {
 	kind := "shell"
 	codexProfile := ""
-	if resumeID != "" {
-		if api.PaneCodexProcessPID(pane, processes, children) > 0 {
+	if resume.ID != "" {
+		switch resume.Kind {
+		case "codex":
 			kind = "codex"
 			codexProfile = api.PaneCodexProfile(pane, processes, children)
-		} else {
-			kind = "grok"
+		case "grok", "claude", "agy", "c3po", "r2d2":
+			kind = resume.Kind
+		default:
+			if api.PaneCodexProcessPID(pane, processes, children) > 0 {
+				kind = "codex"
+				codexProfile = api.PaneCodexProfile(pane, processes, children)
+			} else {
+				kind = "grok"
+			}
 		}
 	}
 	cwd := pane.CurrentPath
@@ -237,7 +245,7 @@ func paneSnapshotForResume(api *tmux.API, pane tmux.Pane, resumeID string, proce
 	return PaneSnapshot{
 		CWD:          cwd,
 		Kind:         kind,
-		ResumeID:     resumeID,
+		ResumeID:     resume.ID,
 		CodexProfile: codexProfile,
 	}
 }
@@ -469,6 +477,12 @@ func restoreCommand(pane PaneSnapshot) string {
 	if pane.Kind == "grok" {
 		// Grok supports --resume <session-id> (see ~/.grok/docs/user-guide/17-sessions.md)
 		return commandWithShellFallback("grok --resume " + tmux.ShellQuote(pane.ResumeID))
+	}
+	if pane.Kind == "claude" {
+		return commandWithShellFallback("claude --resume " + tmux.ShellQuote(pane.ResumeID))
+	}
+	if pane.Kind == "agy" {
+		return commandWithShellFallback("agy --conversation " + tmux.ShellQuote(pane.ResumeID))
 	}
 	if pane.Kind == "c3po" || pane.Kind == "r2d2" {
 		if pane.Screen == "" || pane.ResumeID == "" {

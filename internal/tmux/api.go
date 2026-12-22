@@ -331,9 +331,10 @@ type Resume struct {
 }
 
 // PaneAgentResume returns what the pane's agent resumes: a Codex thread, a
-// Grok session, or a c3po screen session. Workspace is the directory Grok
-// stored that session under. grok --resume only finds a session from that
-// workspace, so restore must start there.
+// Grok session, a Claude session, an Agy conversation, or a c3po/r2d2 screen
+// session. Workspace is the directory Grok stored that session under.
+// grok --resume only finds a session from that workspace, so restore must
+// start there.
 func (api *API) PaneAgentResume(pane Pane, processes map[int]ProcessInfo, children map[int][]int) Resume {
 	if processes == nil || children == nil {
 		processes, children = api.ProcessTree()
@@ -355,6 +356,20 @@ func (api *API) PaneAgentResume(pane Pane, processes map[int]ProcessInfo, childr
 	for _, process := range grokProcesses {
 		if id, workspace := api.grokResumeForProcess(process, pane.CurrentPath); id != "" {
 			return Resume{ID: id, Workspace: workspace, Kind: "grok"}
+		}
+	}
+	for _, process := range paneProcs {
+		if isAgyProcess(process) {
+			if id := api.agyResumeIDFromProcess(process); id != "" {
+				return Resume{ID: id, Kind: "agy"}
+			}
+		}
+	}
+	for _, process := range paneProcs {
+		if isClaudeProcess(process) {
+			if id := api.claudeResumeIDFromProcess(process); id != "" {
+				return Resume{ID: id, Kind: "claude"}
+			}
 		}
 	}
 	for _, process := range paneProcs {

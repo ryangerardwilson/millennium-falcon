@@ -11,8 +11,8 @@ func dbFile(name string) string {
 	return appdb.File(name)
 }
 
-func prepareAppDB(path, name, models string) error {
-	return appdb.Prepare(path, name, models)
+func prepareAppDB(path, name, models string, preferLocal func(localPath, remotePath string) bool) error {
+	return appdb.PrepareWithFreshness(path, name, models, preferLocal)
 }
 
 // publishObject keeps the session snapshot's behavior: a failed put is not

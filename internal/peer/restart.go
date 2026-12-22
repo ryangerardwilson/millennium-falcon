@@ -3,7 +3,6 @@ package peer
 import (
 	"fmt"
 	"io"
-	"strings"
 	"time"
 
 	"github.com/ryangerardwilson/tesseract/internal/snapshot"
@@ -98,69 +97,18 @@ func restartCommand(api *tmux.API, pane tmux.Pane, processes map[int]tmux.Proces
 		}
 		command += " resume " + tmux.ShellQuote(resume.ID)
 		return shellFallback(command), pane.CurrentPath, true
-	}
-	if id := agyResumeID(api, pane, processes, children); id != "" {
-		return shellFallback("agy --conversation " + tmux.ShellQuote(id)), pane.CurrentPath, true
-	}
-	if id := claudeResumeID(api, pane, processes, children); id != "" {
-		return shellFallback("claude --resume " + tmux.ShellQuote(id)), pane.CurrentPath, true
+	case "agy":
+		if resume.ID == "" {
+			return "", "", false
+		}
+		return shellFallback("agy --conversation " + tmux.ShellQuote(resume.ID)), pane.CurrentPath, true
+	case "claude":
+		if resume.ID == "" {
+			return "", "", false
+		}
+		return shellFallback("claude --resume " + tmux.ShellQuote(resume.ID)), pane.CurrentPath, true
 	}
 	return "", "", false
-}
-
-func claudeResumeID(api *tmux.API, pane tmux.Pane, processes map[int]tmux.ProcessInfo, children map[int][]int) string {
-	for _, process := range paneProcesses(api, pane, processes, children) {
-		if !isClaudeComm(process) {
-			continue
-		}
-		if id := flagArg(process.Args, "--resume", "-r"); id != "" {
-			return id
-		}
-		if id := claudeIDFromSessionFile(api, process.PID); id != "" {
-			return id
-		}
-		if id := claudeIDFromFDs(process.PID); id != "" {
-			return id
-		}
-	}
-	return ""
-}
-
-func paneProcesses(api *tmux.API, pane tmux.Pane, processes map[int]tmux.ProcessInfo, children map[int][]int) []tmux.ProcessInfo {
-	_ = api
-	var out []tmux.ProcessInfo
-	var walk func(int)
-	walk = func(pid int) {
-		if process, ok := processes[pid]; ok {
-			out = append(out, process)
-		}
-		for _, child := range children[pid] {
-			walk(child)
-		}
-	}
-	walk(pane.PanePID)
-	return out
-}
-
-func isClaudeComm(process tmux.ProcessInfo) bool {
-	if process.Comm == "claude" {
-		return true
-	}
-	args := process.Args
-	return strings.Contains(args, "/bin/claude") || strings.Contains(args, "/claude ") || strings.HasSuffix(args, "/claude")
-}
-
-func resumeArg(args string) string {
-	fields := strings.Fields(args)
-	for i, field := range fields {
-		if field == "--resume" && i+1 < len(fields) && fields[i+1] != "" && fields[i+1][0] != '-' {
-			return fields[i+1]
-		}
-		if strings.HasPrefix(field, "--resume=") {
-			return strings.TrimPrefix(field, "--resume=")
-		}
-	}
-	return ""
 }
 
 func shellFallback(command string) string {
