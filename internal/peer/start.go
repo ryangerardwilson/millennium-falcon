@@ -119,6 +119,7 @@ func StartSession(api *tmux.API, dir string, env, argv []string) (Started, error
 	if err != nil {
 		return Started{}, err
 	}
+	wd := api.SyncWaylandDisplay()
 	out, err := api.Command("new-session", "-d", "-s", name, "-c", dir, "-P", "-F", "#{pane_id}")
 	if err != nil {
 		return Started{}, err
@@ -129,8 +130,15 @@ func StartSession(api *tmux.API, dir string, env, argv []string) (Started, error
 		return Started{}, err
 	}
 	args := []string{"respawn-pane", "-k", "-t", pane, "-c", dir}
+	hasWayland := false
 	for _, kv := range env {
+		if strings.HasPrefix(kv, "WAYLAND_DISPLAY=") {
+			hasWayland = true
+		}
 		args = append(args, "-e", kv)
+	}
+	if !hasWayland && wd != "" {
+		args = append(args, "-e", "WAYLAND_DISPLAY="+wd)
 	}
 	if _, err := api.Command(append(append(args, "--"), argv...)...); err != nil {
 		return Started{}, err

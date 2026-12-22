@@ -160,9 +160,10 @@ write_systemd_user_units() {
   cat > "$TM_RESTORE_SERVICE" <<EOF
 [Unit]
 Description=Restore tmux sessions managed by tesseract
-# graphical-session-pre is reached only after uwsm has imported PATH.
-# Restoring earlier starts tmux without mise, so grok and codex are not found.
-After=graphical-session-pre.target
+# graphical-session is reached only after uwsm has imported PATH and Wayland
+# variables (WAYLAND_DISPLAY, HYPRLAND_INSTANCE_SIGNATURE). Restoring earlier
+# starts tmux without mise or WAYLAND_DISPLAY.
+After=graphical-session.target
 StartLimitIntervalSec=120
 StartLimitBurst=5
 

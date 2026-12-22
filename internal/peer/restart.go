@@ -14,6 +14,7 @@ import (
 // cannot be read is left running. The return is the number of panes left
 // running because their id was missing, and an error only when tmux fails.
 func RestartSessions(api *tmux.API, out io.Writer) (int, error) {
+	wd := api.SyncWaylandDisplay()
 	panes, err := api.ListPanes("")
 	if err != nil {
 		return 0, err
@@ -43,7 +44,7 @@ func RestartSessions(api *tmux.API, out io.Writer) (int, error) {
 			continue
 		}
 		_ = snapshot.MarkRestoredSeen(api.Env["HOME"], []string{pane.SessionName}, time.Now())
-		if err := respawnAgent(api, pane.PaneID, dir, command); err != nil {
+		if err := respawnAgent(api, pane.PaneID, dir, wd, command); err != nil {
 			return left, err
 		}
 		if !seenSession[pane.SessionName] {
@@ -115,10 +116,13 @@ func shellFallback(command string) string {
 	return `"${SHELL:-/bin/sh}" -lc ` + tmux.ShellQuote(command) + `; exec "${SHELL:-/bin/sh}"`
 }
 
-func respawnAgent(api *tmux.API, pane, dir, command string) error {
+func respawnAgent(api *tmux.API, pane, dir, waylandDisplay, command string) error {
 	args := []string{"respawn-pane", "-k", "-t", pane}
 	if dir != "" {
 		args = append(args, "-c", dir)
+	}
+	if waylandDisplay != "" {
+		args = append(args, "-e", "WAYLAND_DISPLAY="+waylandDisplay)
 	}
 	args = append(args, command)
 	_, err := api.Command(args...)

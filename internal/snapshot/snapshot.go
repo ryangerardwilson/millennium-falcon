@@ -358,6 +358,7 @@ func SavedSessionOrder(home string) ([]string, error) {
 }
 
 func RestoreSnapshot(api *tmux.API, saved *SavedSnapshot) *RestoreResult {
+	api.SyncWaylandDisplay()
 	result := &RestoreResult{}
 	for _, session := range saved.Sessions {
 		if api.HasSession(session.Name) {
@@ -370,6 +371,7 @@ func RestoreSnapshot(api *tmux.API, saved *SavedSnapshot) *RestoreResult {
 		}
 		result.RestoredSessions = append(result.RestoredSessions, session.Name)
 	}
+	api.SyncWaylandDisplay()
 	return result
 }
 

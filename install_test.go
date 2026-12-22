@@ -85,7 +85,7 @@ func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
 	if err != nil {
 		t.Fatalf("read restore service: %v", err)
 	}
-	for _, want := range []string{"After=graphical-session-pre.target", "Restart=on-failure"} {
+	for _, want := range []string{"After=graphical-session.target", "Restart=on-failure"} {
 		if !strings.Contains(string(restore), want) {
 			t.Fatalf("restore service missing %q:\n%s", want, restore)
 		}

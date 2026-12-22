@@ -63,6 +63,7 @@ func Fork(api *tmux.API, args []string) error {
 	if err != nil {
 		return err
 	}
+	api.SyncWaylandDisplay()
 	if err := forkExec(bin, []string{"k2so", "fork", args[0], strconv.Itoa(position)}, envList(api)); err != nil {
 		return fmt.Errorf("exec %s: %w", bin, err)
 	}
@@ -100,6 +101,7 @@ func forkAgent(api *tmux.API, session, rawPos, agent string) error {
 	if _, err := k2so(api, "fork", "--check", session, strconv.Itoa(position), agent); err != nil {
 		return err
 	}
+	api.SyncWaylandDisplay()
 	if err := forkExec(bin, []string{"k2so", "fork", session, strconv.Itoa(position), agent}, envList(api)); err != nil {
 		return fmt.Errorf("exec %s: %w", bin, err)
 	}

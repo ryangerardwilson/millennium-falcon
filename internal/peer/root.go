@@ -42,6 +42,7 @@ func adoptRootSession(api *tmux.API) error {
 // a leftover super pane background. A live root operator session is
 // renamed to super first.
 func EnsureSuper(api *tmux.API) error {
+	api.SyncWaylandDisplay()
 	if err := adoptRootSession(api); err != nil {
 		return err
 	}
