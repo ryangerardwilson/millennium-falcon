@@ -175,11 +175,9 @@ ShellRoot {
                 Loader {
                     id: picture
 
-                    anchors.centerIn: parent
-                    width: parent.width * 0.94
-                    height: parent.height * 0.86
+                    anchors.fill: parent
                     active: true
-                    source: "MusicaOrbit.qml"
+                    source: "TesseractField.qml"
                     onLoaded: picture.item.anchors.fill = picture
                 }
 
@@ -221,7 +219,7 @@ ShellRoot {
                 Binding {
                     target: picture.item
                     property: "playing"
-                    value: root.playing
+                    value: root.playing && !panel.covered
                     when: picture.item !== null
                 }
 

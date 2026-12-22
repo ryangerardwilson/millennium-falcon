@@ -1837,14 +1837,9 @@ ShellRoot {
         // 172 px in from each side: the 24 px margin and the widest token
         // radial.
         readonly property real spaceWidth: Math.max(stageSize, width - 344)
-        // The Musica glass circle at rest, drawn at the tmux radial's centre.
-        // The picture box is the one MusicaCenter gives the orbit. The reach
-        // is the outer shell at its fullest, which is what sizes that circle.
-        readonly property real nucleusReach: (1.06 + 0.5 * Math.pow(0.62, 7)) * (0.155 + 0.043 * 7) + 0.012
-        readonly property real nucleusPictureWidth: spaceWidth * 0.94
-        readonly property real nucleusPictureHeight: Math.max(1, height - 84 - Math.round(height * 0.07))
-        readonly property real nucleusSide: Math.max(1, Math.min(nucleusPictureWidth / (2 * nucleusReach), nucleusPictureHeight / (2 * nucleusReach)))
-        readonly property real nucleusRadius: 0.074 * nucleusSide
+        // Unified central glass circle radius at rest: 0.056 * shortSide,
+        // matching TesseractField in the background, Musica center, and screensaver.
+        readonly property real nucleusRadius: 0.056 * shortSide
 
         exclusiveZone: 0
         color: "transparent"
@@ -2146,7 +2141,10 @@ ShellRoot {
                 height: panel.height
                 active: root.musicaShown
                 source: "MusicaCenter.qml"
-                onLoaded: root.musicaCenter.command = root.musicaCommand
+                onLoaded: {
+                    root.musicaCenter.command = root.musicaCommand;
+                    root.musicaCenter.refSide = panel.shortSide;
+                }
             }
 
 

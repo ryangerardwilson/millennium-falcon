@@ -16,6 +16,9 @@ Item {
     // The musica binary: `musica serve` when no session answers, and
     // `musica end` for a session that will not stream frames.
     property string command: "musica"
+    // Optional reference short-side from the host screen so the central circle
+    // matches the desktop background, Super+T radial, and screensaver exactly.
+    property real refSide: 0
     // The last frame musica sent, or null before the first.
     property var frame: null
     // Frames have arrived on this connection.
@@ -620,14 +623,12 @@ Item {
         }
     }
 
-    MusicaOrbit {
+    TesseractField {
         id: picture
 
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.fill: parent
         visible: center.pictureShown
-        y: center.pictureTop
-        width: center.width * 0.94
-        height: center.pictureBottom - center.pictureTop
+        refSide: center.refSide
         levels: center.frame !== null ? center.frame.levels : []
         peaks: center.frame !== null ? center.frame.peaks : []
         bass: center.frame !== null ? center.frame.bass : 0

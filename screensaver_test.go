@@ -78,3 +78,53 @@ func TestInstallerInstallsUpgradedScreensaver(t *testing.T) {
 		t.Fatalf("MatrixRain.qml should render on the GPU scene graph, not software Canvas")
 	}
 }
+
+func TestInstallerUnifiesGPUOrreryAcrossSurfaces(t *testing.T) {
+	homeDir, sourceBinary := installerHome(t)
+	_ = runInstaller(t, homeDir, "", "from", sourceBinary)
+
+	ssDir := filepath.Join(homeDir, ".config", "quickshell", "omarchy-screensaver")
+	fieldBytes, err := os.ReadFile(filepath.Join(ssDir, "TesseractField.qml"))
+	if err != nil {
+		t.Fatalf("read screensaver TesseractField.qml: %v", err)
+	}
+	fieldText := string(fieldBytes)
+	for _, want := range []string{"nucleusRatio: 0.056", "edgeBand", "wDist"} {
+		if !strings.Contains(fieldText, want) {
+			t.Fatalf("TesseractField.qml missing %q", want)
+		}
+	}
+
+	rainBytes, err := os.ReadFile(filepath.Join(ssDir, "MatrixRain.qml"))
+	if err != nil {
+		t.Fatalf("read screensaver MatrixRain.qml: %v", err)
+	}
+	rainText := string(rainBytes)
+
+	for _, surface := range []string{"musica-underlay", "omarchy-launcher"} {
+		sDir := filepath.Join(homeDir, ".config", "quickshell", surface)
+		sField, err := os.ReadFile(filepath.Join(sDir, "TesseractField.qml"))
+		if err != nil || string(sField) != fieldText {
+			t.Fatalf("%s TesseractField.qml mismatch: %v", surface, err)
+		}
+		sRain, err := os.ReadFile(filepath.Join(sDir, "MatrixRain.qml"))
+		if err != nil || string(sRain) != rainText {
+			t.Fatalf("%s MatrixRain.qml mismatch: %v", surface, err)
+		}
+	}
+
+	underlayShell, err := os.ReadFile(filepath.Join(homeDir, ".config", "quickshell", "musica-underlay", "shell.qml"))
+	if err != nil || !strings.Contains(string(underlayShell), `source: "TesseractField.qml"`) {
+		t.Fatalf("musica-underlay/shell.qml missing TesseractField.qml: %v", err)
+	}
+
+	musicaCenter, err := os.ReadFile(filepath.Join(homeDir, ".config", "quickshell", "omarchy-launcher", "MusicaCenter.qml"))
+	if err != nil || !strings.Contains(string(musicaCenter), "TesseractField {") || !strings.Contains(string(musicaCenter), "refSide: center.refSide") {
+		t.Fatalf("MusicaCenter.qml missing aligned TesseractField: %v", err)
+	}
+
+	launcherShell, err := os.ReadFile(filepath.Join(homeDir, ".config", "quickshell", "omarchy-launcher", "shell.qml"))
+	if err != nil || !strings.Contains(string(launcherShell), "nucleusRadius: 0.056 * shortSide") {
+		t.Fatalf("omarchy-launcher/shell.qml nucleusRadius mismatch: %v", err)
+	}
+}

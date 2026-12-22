@@ -1,101 +1,174 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
-Canvas {
+// GPU-accelerated MatrixRain: translates cached glyph-atlas columns smoothly
+// at monitor refresh rate with fixed text colors and zero per-frame Canvas
+// uploads or color rebuilds.
+Item {
     id: rain
 
     property string glyphs: "01ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    property int cell: 18
-    property int interval: 42
-    property real minSpeed: 0.34
-    property real maxSpeed: 1.12
-    property real tailRatio: 0.42
-    property real headAlpha: 0.76
-    property real tailAlpha: 0.38
-    // How hard music pushes the rain, from 0 to 1. Musica sets it from its
-    // kick, which lasts about two ticks: a whole one throws every drop
-    // forward by several cells, stretches the tails to more than twice
-    // their length, and brightens heads and tails, so the columns streak,
-    // and the rain is back at its own pace once the kick is gone.
+    property int cell: 19
+    property int interval: 48
+    property real minSpeed: 0.22
+    property real maxSpeed: 0.76
+    property real tailRatio: 0.34
+    property real headAlpha: 0.38
+    property real tailAlpha: 0.16
     property real drive: 0
-    // How many cells long a drop's tail is, stretched while music pushes.
-    readonly property int tailCells: Math.max(2, Math.ceil(height / cell * tailRatio * (1 + 1.4 * drive)))
-    property int tick: 0
-    property var drops: []
-    property var speeds: []
-    property var offsets: []
 
-    antialiasing: false
+    readonly property int columnCount: Math.max(1, Math.min(96, Math.ceil(width / Math.max(12, cell)) + 1))
+    readonly property int fontSize: Math.max(7, cell - 3)
+    readonly property real headOpacity: Math.min(1, rain.headAlpha * (1 + 1.6 * rain.drive))
+    readonly property real midOpacity: Math.min(1, rain.tailAlpha * (1 + 1.4 * rain.drive))
+    readonly property real farOpacity: Math.min(1, rain.tailAlpha * 0.42 * (1 + 1.4 * rain.drive))
+    readonly property real stretchFactor: 1 + 0.55 * rain.drive
 
-    function resetColumns() {
-        drops = [];
-        speeds = [];
-        offsets = [];
+    property var colState: []
+    property int glyphCursor: 0
+    clip: true
+
+    function randomGlyph() {
+        return rain.glyphs.charAt(Math.floor(Math.random() * rain.glyphs.length));
     }
 
-    function ensureColumns() {
-        const count = Math.max(1, Math.ceil(width / cell) + 2);
-        if (drops.length === count)
+    function makeStrip(lines) {
+        let out = "";
+        for (let i = 0; i < lines; i++) {
+            if (i > 0)
+                out += "\n";
+            out += randomGlyph();
+        }
+        return out;
+    }
+
+    function ensureState() {
+        const count = rain.columnCount;
+        if (rain.colState.length === count)
             return;
 
-        drops = [];
-        speeds = [];
-        offsets = [];
+        const next = [];
+        const h = Math.max(400, rain.height);
         for (let i = 0; i < count; i++) {
-            drops.push(-Math.random() * Math.max(6, height / cell));
-            speeds.push(minSpeed + Math.random() * Math.max(0.01, maxSpeed - minSpeed));
-            offsets.push(Math.floor(Math.random() * glyphs.length));
+            next.push({
+                y: -Math.random() * h * 1.4,
+                speed: (rain.minSpeed + Math.random() * Math.max(0.05, rain.maxSpeed - rain.minSpeed)) * rain.cell * 20.0
+            });
+            const item = colPool.itemAt(i);
+            if (item)
+                item.x = i * rain.cell;
+        }
+        rain.colState = next;
+    }
+
+    function syncVisuals(dt) {
+        const w = rain.width;
+        const h = rain.height;
+        if (w <= 0 || h <= 0)
+            return;
+        ensureState();
+
+        const push = 1 + 6.5 * rain.drive;
+        const stretch = rain.stretchFactor;
+
+        for (let i = 0; i < rain.colState.length; i++) {
+            const st = rain.colState[i];
+            const item = colPool.itemAt(i);
+            if (!item)
+                continue;
+            st.y += st.speed * push * dt;
+            if (st.y - item.height * stretch > h + rain.cell * 2) {
+                st.y = -Math.random() * h * 0.55;
+                st.speed = (rain.minSpeed + Math.random() * Math.max(0.05, rain.maxSpeed - rain.minSpeed)) * rain.cell * 20.0;
+            }
+            item.y = st.y - item.height;
         }
     }
 
-    onWidthChanged: resetColumns()
-    onHeightChanged: resetColumns()
+    FrameAnimation {
+        running: rain.visible && rain.width > 0 && rain.height > 0
+        onTriggered: rain.syncVisuals(Math.min(0.05, Math.max(0.001, frameTime)))
+    }
 
     Timer {
-        interval: rain.interval
+        interval: 110
         repeat: true
         running: rain.visible && rain.width > 0 && rain.height > 0
         onTriggered: {
-            rain.tick += 1;
-            rain.requestPaint();
+            const count = rain.columnCount;
+            if (count <= 0)
+                return;
+            const batch = Math.max(3, Math.floor(count / 10));
+            for (let k = 0; k < batch; k++) {
+                const idx = (rain.glyphCursor + k) % count;
+                const item = colPool.itemAt(idx);
+                if (!item)
+                    continue;
+                item.headGlyph = rain.randomGlyph();
+                if ((idx + rain.glyphCursor) % 3 === 0)
+                    item.midText = rain.makeStrip(5);
+                if ((idx + rain.glyphCursor) % 5 === 0)
+                    item.farText = rain.makeStrip(6);
+            }
+            rain.glyphCursor = (rain.glyphCursor + batch) % count;
         }
     }
 
-    onPaint: {
-        ensureColumns();
+    Repeater {
+        id: colPool
 
-        const ctx = getContext("2d");
-        const w = width;
-        const h = height;
-        const leadSize = Math.max(7, cell - 3);
-        const tail = tailCells;
-        const push = 1 + 8 * drive;
-        const head = Math.min(1, headAlpha * (1 + 1.6 * drive));
-        const trail = Math.min(1, tailAlpha * (1 + 1.4 * drive));
-        ctx.reset();
-        ctx.clearRect(0, 0, w, h);
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "700 " + leadSize + "px JetBrainsMono Nerd Font, monospace";
+        model: rain.columnCount
 
-        for (let column = 0; column < drops.length; column++) {
-            const x = column * cell + cell * 0.5;
-            drops[column] += speeds[column] * push;
-            if (drops[column] * cell > h + tail * cell) {
-                drops[column] = -Math.random() * 18;
-                speeds[column] = minSpeed + Math.random() * Math.max(0.01, maxSpeed - minSpeed);
-                offsets[column] = Math.floor(Math.random() * glyphs.length);
+        Column {
+            id: col
+
+            required property int index
+            property string farText: rain.makeStrip(6)
+            property string midText: rain.makeStrip(5)
+            property string headGlyph: rain.randomGlyph()
+
+            x: col.index * rain.cell
+            width: rain.cell
+            spacing: 0
+            transform: Scale {
+                yScale: rain.stretchFactor
+                origin.y: col.height
             }
 
-            for (let step = 0; step < tail; step++) {
-                const y = (drops[column] - step) * cell;
-                if (y < -cell || y > h + cell)
-                    continue;
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: col.farText
+                color: "#d0d0d0"
+                opacity: rain.farOpacity
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: rain.fontSize
+                font.weight: Font.Bold
+                lineHeight: 1.15
+            }
 
-                const index = (offsets[column] + column * 11 + step * 17 + Math.floor(tick / 4)) % glyphs.length;
-                const fade = Math.max(0, 1 - step / tail);
-                const alpha = step === 0 ? head : trail * fade * fade;
-                ctx.fillStyle = step === 0 ? "rgba(255, 255, 255, " + head.toFixed(3) + ")" : "rgba(210, 210, 210, " + alpha.toFixed(3) + ")";
-                ctx.fillText(glyphs.charAt(index), x, y);
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: col.midText
+                color: "#dcdcdc"
+                opacity: rain.midOpacity
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: rain.fontSize
+                font.weight: Font.Bold
+                lineHeight: 1.15
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: col.headGlyph
+                color: "#ffffff"
+                opacity: rain.headOpacity
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: rain.fontSize
+                font.weight: Font.Bold
+                lineHeight: 1.15
             }
         }
     }
