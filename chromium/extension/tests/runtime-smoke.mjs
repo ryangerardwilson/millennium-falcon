@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const extensionRoots = [root, join(root, "theme")];
+const extensionRoots = [root];
 const extensionArg = extensionRoots.join(",");
 const chromium = findChromium();
 const profileDir = await mkdtemp(join(tmpdir(), "tesseract-chromium-extension-"));

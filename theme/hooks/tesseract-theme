@@ -8,7 +8,7 @@ if [[ ${TESSERACT_SKIP_LOGIN_THEME:-0} != 1 ]] && sudo -n true 2>/dev/null; then
   "$HOME/.config/omarchy/themes/tesseract/bin/install-login-theme" >/dev/null 2>&1 || true
 fi
 
-# Undo Omarchy BrowserThemeColor for Chromium; keep the extension theme + flags.
+# Keep tesseract Chromium extension flags, Local State, and managed policies intact.
 if [[ -x "$HOME/.tesseract/bin/tesseract-ensure-chromium" ]]; then
   "$HOME/.tesseract/bin/tesseract-ensure-chromium" >/dev/null 2>&1 || true
 fi

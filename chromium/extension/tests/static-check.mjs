@@ -7,8 +7,6 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifestPath = join(root, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const themeManifestPath = join(root, "theme", "manifest.json");
-const themeManifest = JSON.parse(readFileSync(themeManifestPath, "utf8"));
 const contentSource = readFileSync(join(root, "src", "content.js"), "utf8");
 const launcherSource = readFileSync(join(root, "scripts", "launch-chromium"), "utf8");
 
@@ -49,16 +47,8 @@ assert.match(contentSource, /tesseract-chromium-extension-black-layer/);
 assert.match(contentSource, /#000000/);
 assert.match(contentSource, /pointer-events/);
 assert.match(contentSource, /location\.protocol === "chrome:"/);
-assert.match(launcherSource, /THEME_ROOT="\$ROOT\/theme"/);
-assert.match(launcherSource, /--load-extension="\$ROOT,\$THEME_ROOT"/);
-
-assert.equal(themeManifest.manifest_version, 3);
-assert.equal(themeManifest.name, "tesseract-chromium-extension Black Theme");
-assert.equal(themeManifest.version, "0.1.0");
-assert.deepEqual(themeManifest.theme.colors.frame, [0, 0, 0]);
-assert.deepEqual(themeManifest.theme.colors.frame_inactive, [0, 0, 0]);
-assert.deepEqual(themeManifest.theme.colors.toolbar, [0, 0, 0]);
-assert.deepEqual(themeManifest.theme.colors.ntp_background, [0, 0, 0]);
+assert.match(launcherSource, /--load-extension="\$ROOT"/);
+assert.equal(existsSync(join(root, "theme", "manifest.json")), false);
 
 for (const script of [...contentScript.js, manifest.background.service_worker]) {
   const scriptPath = join(root, script);

@@ -39,24 +39,26 @@ func TestApplyDesktopRepairsChromiumFlagsLocalStateAndPolicies(t *testing.T) {
 	env.mustRun("snapshot", "desktop")
 
 	// Seed Omarchy-like regressions: tilde load-extension, missing tesseract paths,
-	// extra custom flag to preserve, color.json, and retired rgwos policies.
+	// extra custom flag to preserve, Omarchy color.json (must be preserved), stale
+	// companion theme dir (must be removed), and retired rgwos policies.
 	flagsPath := filepath.Join(env.config, "chromium-flags.conf")
 	env.write(flagsPath, "--ozone-platform=wayland\n--load-extension=~/.local/share/omarchy/default/chromium/extensions/copy-url\n--custom-durable-flag=keep\n")
+	extDir := filepath.Join(env.home, ".tesseract", "app", "chromium", "extension")
+	themeDir := filepath.Join(extDir, "theme")
+	env.write(filepath.Join(themeDir, "manifest.json"), `{"name":"stale-theme"}`+"\n")
 	policyDir := os.Getenv("TESSERACT_CHROMIUM_POLICY_DIR")
-	env.write(filepath.Join(policyDir, "color.json"), `{"BrowserThemeColor":"#123456"}`+"\n")
+	env.write(filepath.Join(policyDir, "color.json"), `{"BrowserThemeColor":"#000000"}`+"\n")
 	env.write(filepath.Join(policyDir, "rgwos-chromium-extension.json"), `{}`+"\n")
 	env.write(filepath.Join(policyDir, "rgwos-extension-settings.json"), `{}`+"\n")
 	env.write(filepath.Join(policyDir, "rgwos-notifications.json"), `{}`+"\n")
 
 	env.mustRun("apply", "desktop")
 
-	extDir := filepath.Join(env.home, ".tesseract", "app", "chromium", "extension")
-	themeDir := filepath.Join(extDir, "theme")
 	if body := env.read(filepath.Join(extDir, "manifest.json")); !strings.Contains(body, `"tesseract-chromium-extension"`) {
 		t.Fatalf("extension manifest missing renamed name:\n%s", body)
 	}
-	if body := env.read(filepath.Join(themeDir, "manifest.json")); !strings.Contains(body, `"tesseract-chromium-extension Black Theme"`) {
-		t.Fatalf("theme manifest missing renamed name:\n%s", body)
+	if _, err := os.Stat(themeDir); !os.IsNotExist(err) {
+		t.Fatalf("retired theme extension dir still exists: %v", err)
 	}
 	ensurePath := filepath.Join(env.home, ".tesseract", "bin", "tesseract-ensure-chromium")
 	info, err := os.Stat(ensurePath)
@@ -69,7 +71,7 @@ func TestApplyDesktopRepairsChromiumFlagsLocalStateAndPolicies(t *testing.T) {
 		"--ozone-platform=wayland",
 		"--ozone-platform-hint=wayland",
 		"--enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder",
-		"--load-extension=" + os.Getenv("TESSERACT_CHROMIUM_COPY_URL") + "," + extDir + "," + themeDir,
+		"--load-extension=" + os.Getenv("TESSERACT_CHROMIUM_COPY_URL") + "," + extDir + "\n",
 		"--password-store=gnome-libsecret",
 		"--no-default-browser-check",
 		"--custom-durable-flag=keep",
@@ -78,8 +80,8 @@ func TestApplyDesktopRepairsChromiumFlagsLocalStateAndPolicies(t *testing.T) {
 			t.Fatalf("chromium-flags.conf missing %q:\n%s", want, flags)
 		}
 	}
-	if strings.Contains(flags, "~") || strings.Contains(flags, "rgwos") {
-		t.Fatalf("chromium-flags.conf holds tilde or rgwos:\n%s", flags)
+	if strings.Contains(flags, "~") || strings.Contains(flags, "rgwos") || strings.Contains(flags, "/extension/theme") {
+		t.Fatalf("chromium-flags.conf holds tilde, rgwos, or retired theme:\n%s", flags)
 	}
 
 	var localState struct {
@@ -100,16 +102,17 @@ func TestApplyDesktopRepairsChromiumFlagsLocalStateAndPolicies(t *testing.T) {
 		t.Fatalf("Local State missing extensions-on-chrome-urls: %+v", localState)
 	}
 
-	for _, stale := range []string{"color.json", "rgwos-chromium-extension.json", "rgwos-extension-settings.json", "rgwos-notifications.json"} {
+	if body := env.read(filepath.Join(policyDir, "color.json")); !strings.Contains(body, `"BrowserThemeColor":"#000000"`) {
+		t.Fatalf("Omarchy color.json was not preserved:\n%s", body)
+	}
+	for _, stale := range []string{"rgwos-chromium-extension.json", "rgwos-extension-settings.json", "rgwos-notifications.json"} {
 		if _, err := os.Stat(filepath.Join(policyDir, stale)); !os.IsNotExist(err) {
 			t.Fatalf("stale policy %s still exists", stale)
 		}
 	}
 	extSettings := env.read(filepath.Join(policyDir, "tesseract-extension-settings.json"))
-	for _, id := range []string{expectedChromiumExtID(t, extDir), expectedChromiumExtID(t, themeDir)} {
-		if !strings.Contains(extSettings, id) {
-			t.Fatalf("tesseract-extension-settings.json missing computed id %s:\n%s", id, extSettings)
-		}
+	if id := expectedChromiumExtID(t, extDir); !strings.Contains(extSettings, id) {
+		t.Fatalf("tesseract-extension-settings.json missing computed id %s:\n%s", id, extSettings)
 	}
 	if strings.Contains(extSettings, "@TESSERACT_") {
 		t.Fatalf("unreplaced placeholder in tesseract-extension-settings.json:\n%s", extSettings)

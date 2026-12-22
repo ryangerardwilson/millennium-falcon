@@ -2,18 +2,16 @@
 
 Tesseract Chromium keyboard, page-layer, and monochrome theme customizations.
 
-It ships a companion theme extension at `theme/` so browser frame, toolbar, and
-new-tab colors are owned by extension manifests instead of Chromium color
-policy files. Do not keep a managed `BrowserThemeColor` policy (`color.json`)
-active for Chromium while using this theme; Chromium can reject the theme as
-administrator-blocked.
+Browser frame and toolbar colors are left to Omarchy's managed
+`BrowserThemeColor` policy (`color.json`) so Chromium never rejects a companion
+theme extension as administrator-blocked, while this extension keeps keyboard
+shortcuts and the pure-black `#000000` page layer on `chrome://` pages.
 
 Tesseract installs and repairs this stack under `~/.tesseract/app/chromium/`
 and `~/.tesseract/bin/tesseract-ensure-chromium`:
 
 - live flags: `~/.config/chromium-flags.conf` (absolute `--load-extension`
-  paths for Omarchy `copy-url`, `~/.tesseract/app/chromium/extension`, and
-  `~/.tesseract/app/chromium/extension/theme`)
+  paths for Omarchy `copy-url` and `~/.tesseract/app/chromium/extension`)
 - policy templates: `~/.tesseract/app/chromium/policies/managed/`
 - repair entrypoint: `~/.tesseract/bin/tesseract-ensure-chromium` (also invoked
   by `tesseract apply desktop`, `install.sh`, and the `tesseract-theme` hook)

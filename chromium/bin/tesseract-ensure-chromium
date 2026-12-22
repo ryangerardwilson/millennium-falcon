@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Ensure the tesseract Chromium extension + black theme install contract.
-# Survives Omarchy refresh (flags rewrite) and theme-set (color.json rewrite).
+# Ensure the tesseract Chromium extension install contract.
+# Survives Omarchy refresh (flags rewrite) and theme-set while letting Omarchy's
+# managed BrowserThemeColor policy (color.json) own Chromium frame colors.
 #
 # Optional env overrides (used by tests):
 #   TESSERACT_CHROMIUM_HOME, TESSERACT_CHROMIUM_FLAGS_FILE,
 #   TESSERACT_CHROMIUM_TEMPLATE_DIR, TESSERACT_CHROMIUM_POLICY_DIR,
 #   TESSERACT_CHROMIUM_COPY_URL, TESSERACT_CHROMIUM_EXT,
-#   TESSERACT_CHROMIUM_THEME, TESSERACT_CHROMIUM_LOCAL_STATE
+#   TESSERACT_CHROMIUM_LOCAL_STATE
 set -euo pipefail
 
 HOME_DIR="${TESSERACT_CHROMIUM_HOME:-${HOME:-}}"
@@ -27,8 +28,7 @@ else
 fi
 
 TESSERACT_EXT="${TESSERACT_CHROMIUM_EXT:-$HOME_DIR/.tesseract/app/chromium/extension}"
-TESSERACT_THEME="${TESSERACT_CHROMIUM_THEME:-$HOME_DIR/.tesseract/app/chromium/extension/theme}"
-LOAD_EXTENSION="$COPY_URL,$TESSERACT_EXT,$TESSERACT_THEME"
+LOAD_EXTENSION="$COPY_URL,$TESSERACT_EXT"
 
 die() {
   printf 'tesseract-ensure-chromium: %s\n' "$*" >&2
@@ -38,7 +38,6 @@ die() {
 ensure_paths() {
   [[ -d "$COPY_URL" ]] || die "missing copy-url extension dir: $COPY_URL"
   [[ -f "$TESSERACT_EXT/manifest.json" ]] || die "missing keyboard extension: $TESSERACT_EXT"
-  [[ -f "$TESSERACT_THEME/manifest.json" ]] || die "missing theme extension: $TESSERACT_THEME"
   [[ -d "$TEMPLATE_DIR" ]] || die "missing managed policy templates: $TEMPLATE_DIR"
 }
 
@@ -106,7 +105,7 @@ PY
 }
 
 install_policies() {
-  local src base tmp ext_id theme_id
+  local src base tmp ext_id
   [[ -d "$POLICY_DIR" ]] || die "missing Chromium managed policy dir: $POLICY_DIR"
 
   shopt -s nullglob
@@ -115,27 +114,24 @@ install_policies() {
   (( ${#files[@]} > 0 )) || die "no policy templates in $TEMPLATE_DIR"
 
   ext_id="$(unpacked_extension_id "$TESSERACT_EXT")"
-  theme_id="$(unpacked_extension_id "$TESSERACT_THEME")"
 
   for src in "${files[@]}"; do
     base="$(basename "$src")"
     tmp="$(mktemp)"
-    python3 -I - "$src" "$tmp" "$ext_id" "$theme_id" <<'PY'
+    python3 -I - "$src" "$tmp" "$ext_id" <<'PY'
 from pathlib import Path
 import sys
-src, dst, ext_id, theme_id = sys.argv[1:]
+src, dst, ext_id = sys.argv[1:]
 text = Path(src).read_text(encoding="utf-8")
-text = text.replace("@TESSERACT_EXT_ID@", ext_id).replace("@TESSERACT_THEME_ID@", theme_id)
+text = text.replace("@TESSERACT_EXT_ID@", ext_id)
 Path(dst).write_text(text, encoding="utf-8")
 PY
     policy_cmd install -m 0644 "$tmp" "$POLICY_DIR/$base"
     rm -f "$tmp"
   done
 
-  # Omarchy theme-set-browser rewrites color.json and blocks the extension theme.
-  # Also remove retired rgwos policy files.
+  # Remove retired rgwos policy files; preserve Omarchy color.json (BrowserThemeColor).
   policy_cmd rm -f \
-    "$POLICY_DIR/color.json" \
     "$POLICY_DIR/rgwos-chromium-extension.json" \
     "$POLICY_DIR/rgwos-extension-settings.json" \
     "$POLICY_DIR/rgwos-notifications.json"
@@ -177,7 +173,7 @@ main() {
   printf '  flags: %s\n' "$FLAGS_FILE"
   printf '  load-extension: %s\n' "$LOAD_EXTENSION"
   printf '  local state: %s (%s)\n' "$LOCAL_STATE" "$CHROME_URLS_EXPERIMENT"
-  printf '  policies: %s (color.json and retired rgwos policies removed if present)\n' "$POLICY_DIR"
+  printf '  policies: %s (retired rgwos policies removed if present; color.json preserved)\n' "$POLICY_DIR"
 }
 
 main "$@"

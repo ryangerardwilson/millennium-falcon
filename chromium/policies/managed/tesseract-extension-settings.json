@@ -13,9 +13,6 @@
     },
     "@TESSERACT_EXT_ID@": {
       "installation_mode": "allowed"
-    },
-    "@TESSERACT_THEME_ID@": {
-      "installation_mode": "allowed"
     }
   }
 }

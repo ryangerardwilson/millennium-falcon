@@ -702,7 +702,7 @@ tesseract tool unbind codex composer queue
 - Grok has no keybindings file; `vim` is its key setting.
 - Grok memory is `[memory_v2] enabled`. `set grok memory on|off` writes `true` or `false`, and apply leaves `[memory] enabled` unchanged.
 - When `~/.grok/bin/grok` exists, `tesseract tool apply grok`, `tesseract apply desktop`, and `install.sh` keep `~/.local/bin/grok` linked to `~/.grok/bin/grok` and write `~/.local/state/omarchy/agent-accounts/bin/grok` to select the Omarchy Grok account and directly exec `~/.grok/bin/grok`.
-- `chromium/` holds `tesseract-chromium-extension` (keyboard/page extension + companion black theme), managed policy templates, and `tesseract-ensure-chromium`. `install.sh` and `tesseract apply desktop` materialize them under `~/.tesseract/app/chromium/` and `~/.tesseract/bin/tesseract-ensure-chromium` and repair `~/.config/chromium-flags.conf`, Chromium `Local State`, and `/etc/chromium/policies/managed/`.
+- `chromium/` holds `tesseract-chromium-extension` (keyboard shortcuts and pure-black `chrome://` page layer), managed policy templates, and `tesseract-ensure-chromium`. `install.sh` and `tesseract apply desktop` materialize them under `~/.tesseract/app/chromium/` and `~/.tesseract/bin/tesseract-ensure-chromium` and repair `~/.config/chromium-flags.conf`, Chromium `Local State`, and `/etc/chromium/policies/managed/` while leaving Omarchy's `color.json` (`BrowserThemeColor`) intact.
 - `tool vim snapshot` records `.vimrc`, `.vimrc.d`, `.config/vim`, and the
   `.vim` ftplugin, after, colors, plugin, and syntax directories. `tool vim
   apply` writes those files back. View, undo, and swap files stay local.

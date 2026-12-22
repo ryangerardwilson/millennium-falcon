@@ -2,8 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-THEME_ROOT="$ROOT/theme"
 
 exec chromium \
-  --load-extension="$ROOT,$THEME_ROOT" \
+  --load-extension="$ROOT" \
   "$@"

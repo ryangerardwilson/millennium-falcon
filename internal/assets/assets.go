@@ -51,10 +51,14 @@ func Write(targetDir string) error {
 	})
 }
 
-// WriteChromium materializes the embedded Chromium extension, companion black
-// theme, managed policy templates, and ensure script into appDir/chromium and
-// installs the executable ensure script into binDir/tesseract-ensure-chromium.
+// WriteChromium materializes the embedded Chromium extension, managed policy
+// templates, and ensure script into appDir/chromium, removes any retired
+// companion theme directory, and installs the executable ensure script into
+// binDir/tesseract-ensure-chromium.
 func WriteChromium(appDir, binDir string) error {
+	if err := os.RemoveAll(filepath.Join(appDir, "chromium", "extension", "theme")); err != nil {
+		return err
+	}
 	err := fs.WalkDir(root.Assets, "chromium", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err

@@ -508,12 +508,12 @@ EOF
 install_chromium() {
   local root
   root="$(installer_root)/chromium"
+  rm -rf "$APP_DIR/chromium/extension/theme"
   if [[ -d "$root" ]]; then
-    mkdir -p "$APP_DIR/chromium/extension/src" "$APP_DIR/chromium/extension/theme" "$APP_DIR/chromium/policies/managed" "$APP_DIR/chromium/bin"
+    mkdir -p "$APP_DIR/chromium/extension/src" "$APP_DIR/chromium/policies/managed" "$APP_DIR/chromium/bin"
     install -m 0644 "$root/extension/manifest.json" "$APP_DIR/chromium/extension/manifest.json"
     install -m 0644 "$root/extension/src/background.js" "$APP_DIR/chromium/extension/src/background.js"
     install -m 0644 "$root/extension/src/content.js" "$APP_DIR/chromium/extension/src/content.js"
-    install -m 0644 "$root/extension/theme/manifest.json" "$APP_DIR/chromium/extension/theme/manifest.json"
     cp -f "$root/policies/managed/"*.json "$APP_DIR/chromium/policies/managed/"
     chmod 0644 "$APP_DIR/chromium/policies/managed/"*.json
     install -m 0755 "$root/bin/tesseract-ensure-chromium" "$APP_DIR/chromium/bin/tesseract-ensure-chromium"

@@ -612,7 +612,7 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 		t.Fatal(err)
 	}
 	extDir := filepath.Join(homeDir, ".tesseract", "app", "chromium", "extension")
-	if !strings.Contains(string(flags), "--load-extension="+copyURL+","+extDir+","+filepath.Join(extDir, "theme")) {
+	if !strings.Contains(string(flags), "--load-extension="+copyURL+","+extDir+"\n") {
 		t.Fatalf("chromium-flags.conf:\n%s", flags)
 	}
 	if _, err := os.Stat(filepath.Join(policyDir, "tesseract-extension-settings.json")); err != nil {
