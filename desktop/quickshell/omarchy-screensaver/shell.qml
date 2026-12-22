@@ -303,6 +303,8 @@ ShellRoot {
 
                         anchors.fill: parent
                         source: "file://@HOME@/.config/omarchy/current/background"
+                        sourceSize.width: Math.max(640, Math.round(surface.width))
+                        sourceSize.height: Math.max(360, Math.round(surface.height))
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         smooth: true

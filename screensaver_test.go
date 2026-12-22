@@ -53,8 +53,8 @@ func TestInstallerInstallsUpgradedScreensaver(t *testing.T) {
 	for _, want := range []string{
 		"rotate4D",
 		"project4D",
-		"drawShellHalf",
-		"drawShellElectron",
+		"updateShellHalf",
+		"updateShellElectron",
 		"FrameAnimation",
 	} {
 		if !strings.Contains(fieldText, want) {
@@ -62,11 +62,19 @@ func TestInstallerInstallsUpgradedScreensaver(t *testing.T) {
 		}
 	}
 
+	if strings.Contains(fieldText, "Canvas {") {
+		t.Fatalf("TesseractField.qml should render on the GPU scene graph, not software Canvas")
+	}
+
 	rainBytes, err := os.ReadFile(filepath.Join(dir, "MatrixRain.qml"))
 	if err != nil {
 		t.Fatalf("read MatrixRain.qml: %v", err)
 	}
-	if !strings.Contains(string(rainBytes), "property real drive:") {
+	rainText := string(rainBytes)
+	if !strings.Contains(rainText, "property real drive:") {
 		t.Fatalf("MatrixRain.qml missing music drive property")
+	}
+	if strings.Contains(rainText, "Canvas {") {
+		t.Fatalf("MatrixRain.qml should render on the GPU scene graph, not software Canvas")
 	}
 }
