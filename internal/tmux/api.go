@@ -1500,6 +1500,8 @@ func grokStatusLineShowsWorking(line, lower string) bool {
 	return false
 }
 
+var agyActiveTasksRE = regexp.MustCompile(`(?i)\b[1-9][0-9]*\s+task(?:\(s\)|s)?\b`)
+
 func agyPaneTextShowsWorking(text string) bool {
 	lines := make([]string, 0)
 	for _, line := range strings.Split(text, "\n") {
@@ -1522,12 +1524,14 @@ func agyPaneTextShowsWorking(text string) bool {
 		footerStart = 0
 	}
 	for _, line := range lines[footerStart:] {
-		if strings.Contains(strings.ToLower(line), "esc to cancel") {
+		if agyFooterLineShowsWorking(line) || agyTaskTrayLineShowsWorking(line) {
 			return true
 		}
 	}
-	if len(rules) >= 2 {
-		topRule := rules[len(rules)-2]
+	if len(rules) >= 3 && agyTrayShowsWorking(lines[rules[len(rules)-2]+1:rules[len(rules)-1]]) {
+		return true
+	}
+	if topRule, ok := agyComposerTopRule(lines, rules); ok {
 		checked := 0
 		for i := topRule - 1; i >= 0 && checked < 3; i-- {
 			line := lines[i]
@@ -1536,6 +1540,48 @@ func agyPaneTextShowsWorking(text string) bool {
 				continue
 			}
 			return agySpinnerStatusLine(line)
+		}
+	}
+	return false
+}
+
+func agyFooterLineShowsWorking(line string) bool {
+	lower := strings.ToLower(line)
+	return strings.Contains(lower, "esc to cancel") || agyActiveTasksRE.MatchString(line)
+}
+
+func agyTrayShowsWorking(tray []string) bool {
+	for _, line := range tray {
+		if agyTaskTrayLineShowsWorking(line) {
+			return true
+		}
+	}
+	return false
+}
+
+func agyTaskTrayLineShowsWorking(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	if !strings.HasPrefix(trimmed, "●") && !strings.HasPrefix(trimmed, "○") && !grokLineStartsWithBraille(trimmed) {
+		return false
+	}
+	lower := strings.ToLower(trimmed)
+	return strings.HasSuffix(lower, " running") || strings.Contains(lower, "timer running") || strings.Contains(lower, "cron running")
+}
+
+func agyComposerTopRule(lines []string, rules []int) (int, bool) {
+	if len(rules) < 2 {
+		return 0, false
+	}
+	if len(rules) >= 3 && agySectionHasPrompt(lines[rules[len(rules)-3]+1:rules[len(rules)-2]]) && !agySectionHasPrompt(lines[rules[len(rules)-2]+1:rules[len(rules)-1]]) {
+		return rules[len(rules)-3], true
+	}
+	return rules[len(rules)-2], true
+}
+
+func agySectionHasPrompt(section []string) bool {
+	for _, line := range section {
+		if line == ">" || strings.HasPrefix(line, "> ") {
+			return true
 		}
 	}
 	return false

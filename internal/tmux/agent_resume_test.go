@@ -86,13 +86,28 @@ func TestAgyPaneTextShowsWorking(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "monitoring with active background timer in tray and footer task count",
+			text: "Monitoring run 50775091383 now.\n" + rule + "\n>\n" + rule + "\n  ● [14:11:58] 3m timer running\n" + rule + "\n? for shortcuts                auto · Gemini Neon · high · 1 task(s) · /tasks\n",
+			want: true,
+		},
+		{
+			name: "monitoring with active background timer when footer is clipped",
+			text: "Monitoring run 50775091383 now.\n" + rule + "\n>\n" + rule + "\n  ● [14:11:58] 3m timer running\n",
+			want: true,
+		},
+		{
+			name: "monitoring with active background task in tray and truncated footer",
+			text: "Monitoring run.\n" + rule + "\n>\n" + rule + "\n  ● [14:12:58] c3po slack 1 list running\n" + rule + "\n? for shortcuts\n",
+			want: true,
+		},
+		{
 			name: "idle agy prompt",
 			text: "Done.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
 			want: false,
 		},
 		{
-			name: "idle agy transcript mentioning esc to cancel and spinner",
-			text: "Notice esc to cancel on the footer and ⣻ Reading file...\nAll checks passed.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
+			name: "idle agy transcript mentioning esc to cancel spinner and quoted timer tray",
+			text: "Notice esc to cancel on the footer and ⣻ Reading file...\n" + rule + "\n>\n" + rule + "\n  ● [14:11:58] 3m timer running\nAll checks passed.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
 			want: false,
 		},
 	}
