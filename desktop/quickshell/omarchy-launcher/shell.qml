@@ -95,10 +95,10 @@ ShellRoot {
     // The session radial's ? modal: the keys handleKey takes on the tmux
     // radial. A second ? closes it. No legend is painted at rest.
     property bool radialKeysShown: false
-    readonly property var radialKeyLines: ["H K  LEFT UP     PREVIOUS SESSION", "L J  RIGHT DOWN  NEXT SESSION", "0  $            FIRST, LAST SESSION", "1 - 9           OPEN THAT SESSION", "ENTER  SPACE    OPEN THE SESSION", "/               FILTER", "N               NEW SESSION", "X               DELETE THE SESSION", ",RN             RENAME THE SESSION", "TAB             MUSICA", "SHIFT+TAB       THE SLACK DESK", "R               RELOAD MUSICA FROM THE LATEST BINARY", "SUPER+ENTER     THE HUB", "SUPER+A  B      APPS, BOOKS", "Q  ESC          CLOSE THE MENU", "?               CLOSE THESE KEYS"]
-    // The tmux view's three centers, in the order Tab walks them. Shift+Tab
+    readonly property var radialKeyLines: ["H K  LEFT UP     PREVIOUS ITEM", "L J  RIGHT DOWN  NEXT ITEM", "0  $            FIRST, LAST ITEM", "1 - 9           OPEN THAT ITEM", "ENTER  SPACE    OPEN THE ITEM", "/               FILTER", "N               NEW SESSION", "X               DELETE THE SESSION", ",RN             RENAME THE SESSION", "TAB             NEXT TAB (TMUX / APPS / MUSICA / SLACK)", "SHIFT+TAB       PREVIOUS TAB", "R               RELOAD MUSICA FROM THE LATEST BINARY", "SUPER+ENTER     THE HUB", "SUPER+B         BOOKS", "Q  ESC          CLOSE THE MENU", "?               CLOSE THESE KEYS"]
+    // The Super+T menu's four tabs, in the order Tab walks them. Shift+Tab
     // walks back, and both wrap.
-    readonly property var centers: ["tmux", "musica", "slack"]
+    readonly property var centers: ["tmux", "apps", "musica", "slack"]
     readonly property int maxNavigable: maxVisible * maxRotations
     readonly property var navigableItems: view === "hub" ? hubItems : (view === "apps" ? shownApps : (view === "browser" ? shownTabs : (view === "tmux" ? shownSessions : (view === "shaders" ? shownShaders : shownBooks))))
     readonly property int rotationStart: view === "hub" ? 0 : rotationIndex * maxVisible
@@ -213,9 +213,6 @@ ShellRoot {
 
         if (event.key === Qt.Key_T)
             return "tmux";
-
-        if (event.key === Qt.Key_A)
-            return "apps";
 
         return "";
     }
@@ -1202,7 +1199,40 @@ ShellRoot {
             return "musica";
         if (root.slackShown)
             return "slack";
-        return root.spaceShown ? "space" : "tmux";
+        if (root.spaceShown)
+            return "space";
+        if (root.view === "apps" || root.view === "shaders")
+            return "apps";
+        return "tmux";
+    }
+
+    function selectCenter(target) {
+        if (target === "musica") {
+            root.slackShown = false;
+            root.view = "tmux";
+            root.showMusica();
+            return ;
+        }
+        if (target === "slack") {
+            root.view = "tmux";
+            root.showSlack();
+            return ;
+        }
+        if (target === "apps") {
+            root.enterView("apps");
+            return ;
+        }
+        root.musicaShown = false;
+        root.slackShown = false;
+        if (root.musicaCenter && root.musicaCenter.releaseLeader)
+            root.musicaCenter.releaseLeader();
+        if (target === "space")
+            root.showSpace();
+        else {
+            root.leaveSpace();
+            if (root.view !== "tmux")
+                root.enterView("tmux");
+        }
     }
 
     // cycleCenter shows the center step places on from the one showing: 1 for
@@ -1211,24 +1241,9 @@ ShellRoot {
     // musica serve. None of it writes or clears the reopen mark.
     function cycleCenter(step) {
         const count = root.centers.length;
-        const next = root.centers[(root.centers.indexOf(root.currentCenter()) + step + count) % count];
-        if (next === "musica") {
-            root.slackShown = false;
-            root.showMusica();
-            return ;
-        }
-        if (next === "slack") {
-            root.showSlack();
-            return ;
-        }
-        root.musicaShown = false;
-        root.slackShown = false;
-        if (root.musicaCenter && root.musicaCenter.releaseLeader)
-            root.musicaCenter.releaseLeader();
-        if (next === "space")
-            root.showSpace();
-        else
-            root.leaveSpace();
+        const idx = root.centers.indexOf(root.currentCenter());
+        const next = root.centers[((idx < 0 ? 0 : idx) + step + count) % count];
+        root.selectCenter(next);
     }
 
     function tabCenter(event) {
@@ -1386,7 +1401,7 @@ ShellRoot {
         } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
             root.moveSelection(-1);
             event.accepted = true;
-        } else if (root.view === "tmux" && root.isTabKey(event)) {
+        } else if ((root.view === "tmux" || root.view === "apps" || root.view === "shaders") && root.isTabKey(event)) {
             root.tabCenter(event);
             event.accepted = true;
         } else if (root.isBacktabKey(event)) {
@@ -2100,6 +2115,9 @@ ShellRoot {
                 onLoaded: {
                     root.musicaCenter.command = root.musicaCommand;
                     root.musicaCenter.refSide = panel.shortSide;
+                    root.musicaCenter.orbitRadius = panel.orbitRadius;
+                    root.musicaCenter.tileSize = panel.tileSize;
+                    root.musicaCenter.stageSize = panel.stageSize;
                 }
             }
 
@@ -2157,6 +2175,62 @@ ShellRoot {
                 target: root.spaceNavigator
             }
 
+        }
+
+        // Top-center tab strip for the Super+T tabbable views.
+        Row {
+            id: centerTabs
+
+            visible: root.view === "tmux" || root.view === "apps" || root.view === "shaders" || root.musicaShown || root.slackShown
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 24
+            spacing: 22
+            z: 20
+
+            Repeater {
+                model: root.centers
+
+                Item {
+                    id: tabItem
+
+                    required property string modelData
+                    readonly property bool active: root.currentCenter() === modelData
+
+                    width: tabLabel.implicitWidth + 8
+                    height: tabLabel.implicitHeight + 8
+
+                    Text {
+                        id: tabLabel
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top
+                        text: tabItem.modelData.toUpperCase()
+                        textFormat: Text.PlainText
+                        color: tabItem.active ? "#ffffff" : "#666666"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 11
+                        font.weight: tabItem.active ? Font.Bold : Font.Normal
+                        font.letterSpacing: 1.6
+                    }
+
+                    Rectangle {
+                        visible: tabItem.active
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        width: tabLabel.implicitWidth
+                        height: 2
+                        color: "#ffffff"
+                        opacity: 0.9
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.selectCenter(tabItem.modelData)
+                    }
+                }
+            }
         }
 
         TokenRadial {

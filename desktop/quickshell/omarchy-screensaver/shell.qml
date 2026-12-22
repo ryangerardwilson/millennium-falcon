@@ -17,6 +17,7 @@ ShellRoot {
     property int storage: 0
     property int battery: -1
     property string batteryStatus: "AC"
+    property bool onAC: true
     property int aiWorking: 0
     property int aiTotal: 0
 
@@ -47,6 +48,7 @@ ShellRoot {
             root.storage = Number(parsed.storage || 0);
             root.battery = parsed.battery === null || parsed.battery === undefined ? -1 : Number(parsed.battery);
             root.batteryStatus = String(parsed.battery_status || "AC");
+            root.onAC = parsed.on_ac !== false;
             root.aiWorking = Number(parsed.ai_working || 0);
             root.aiTotal = Number(parsed.ai_total || 0);
         } catch (error) {
@@ -251,7 +253,7 @@ ShellRoot {
     }
 
     FrameAnimation {
-        running: root.kick > 0
+        running: root.onAC && root.kick > 0
         onTriggered: {
             const t = Math.min(1, (Date.now() - root.kickAt) / 120);
             root.kick = root.kickPeak * (1 - t) * (1 - t) * (1 + 2 * t);
@@ -313,7 +315,7 @@ ShellRoot {
 
                         SequentialAnimation on opacity {
                             loops: Animation.Infinite
-                            running: surface.visible
+                            running: surface.visible && root.onAC
 
                             NumberAnimation {
                                 from: 0.16
@@ -335,6 +337,8 @@ ShellRoot {
                         id: matrixRain
 
                         anchors.fill: parent
+                        visible: root.onAC
+                        animating: root.onAC
                         opacity: 0.42
                         cell: 19
                         interval: 48
@@ -350,6 +354,8 @@ ShellRoot {
                         id: tesseractField
 
                         anchors.fill: parent
+                        visible: root.onAC
+                        animating: root.onAC
                         levels: root.frame !== null ? root.frame.levels : []
                         peaks: root.frame !== null ? root.frame.peaks : []
                         bass: root.frame !== null ? root.frame.bass : 0

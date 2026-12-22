@@ -169,8 +169,10 @@ switch_workspace() {
   @HOME@/.config/hypr/switch-workspace-shader.sh "$workspace" >/dev/null 2>&1 \
     || hyprctl dispatch workspace "$workspace" >/dev/null 2>&1 \
     || true
-  rm -f "$HOME/.local/state/hypr/screen-shader-enabled"
-  hyprctl keyword decoration:screen_shader '[[EMPTY]]' >/dev/null 2>&1 || true
+  if [[ ! -f "$HOME/.local/state/hypr/low-battery-red-shader" ]]; then
+    rm -f "$HOME/.local/state/hypr/screen-shader-enabled"
+    hyprctl keyword decoration:screen_shader '[[EMPTY]]' >/dev/null 2>&1 || true
+  fi
 }
 
 wait_for_workspace() {

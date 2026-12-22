@@ -21,7 +21,16 @@ ShellRoot {
     property real kickPeak: 0
     property real kickAt: 0
     property bool reached: false
+    property bool onAC: true
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+
+    function applyPower(text) {
+        try {
+            const parsed = JSON.parse(text);
+            root.onAC = parsed.on_ac !== false;
+        } catch (error) {
+        }
+    }
 
     function attach() {
         socket.connected = true;
@@ -120,7 +129,7 @@ ShellRoot {
                 property int layoutTick: 0
 
                 screen: modelData
-                visible: true
+                visible: root.onAC
                 color: "transparent"
                 surfaceFormat.opaque: false
                 exclusionMode: ExclusionMode.Ignore
@@ -155,12 +164,14 @@ ShellRoot {
                 Timer {
                     interval: 400
                     repeat: true
-                    running: true
+                    running: root.onAC
                     onTriggered: panel.layoutTick = panel.layoutTick + 1
                 }
 
                 MatrixRain {
                     anchors.fill: parent
+                    visible: root.onAC
+                    animating: root.onAC
                     opacity: 0.5
                     cell: 19
                     interval: 48
@@ -176,9 +187,16 @@ ShellRoot {
                     id: picture
 
                     anchors.fill: parent
-                    active: true
+                    active: root.onAC
                     source: "TesseractField.qml"
                     onLoaded: picture.item.anchors.fill = picture
+                }
+
+                Binding {
+                    target: picture.item
+                    property: "animating"
+                    value: root.onAC
+                    when: picture.item !== null
                 }
 
                 Binding {
@@ -267,8 +285,29 @@ ShellRoot {
         onTriggered: root.attach()
     }
 
+    Process {
+        id: powerLoader
+
+        running: true
+        command: ["@HOME@/.config/quickshell/omarchy-bar/power-state.sh"]
+
+        stdout: StdioCollector {
+            onStreamFinished: root.applyPower(this.text)
+        }
+    }
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: true
+        onTriggered: {
+            if (!powerLoader.running)
+                powerLoader.running = true;
+        }
+    }
+
     FrameAnimation {
-        running: root.kick > 0
+        running: root.onAC && root.kick > 0
         onTriggered: {
             const t = Math.min(1, (Date.now() - root.kickAt) / 120);
             root.kick = root.kickPeak * (1 - t) * (1 - t) * (1 + 2 * t);

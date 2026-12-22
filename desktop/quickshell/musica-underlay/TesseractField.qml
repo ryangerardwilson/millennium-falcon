@@ -22,6 +22,7 @@ Item {
     property bool playing: false
     property real refSide: 0
     property bool driftEnabled: false
+    property bool animating: true
 
     readonly property color warm: Qt.rgba(1, 0.955, 0.9, 1)
     readonly property color cool: Qt.rgba(0.87, 0.925, 1, 1)
@@ -632,7 +633,7 @@ Item {
     }
 
     FrameAnimation {
-        running: field.visible && field.width > 0 && field.height > 0
+        running: field.animating && field.visible && field.width > 0 && field.height > 0
         onTriggered: field.step(frameTime)
     }
 

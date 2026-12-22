@@ -39,8 +39,11 @@ def memory_percent() -> int:
     return round(max(0, min(100, 100 * (1 - available / total))))
 
 
-def battery() -> tuple[int | None, str]:
-    supplies = sorted(Path("/sys/class/power_supply").glob("BAT*"))
+def battery() -> tuple[int | None, str, bool]:
+    power_root = Path("/sys/class/power_supply")
+    supplies = sorted(power_root.glob("BAT*"))
+    bat_cap: int | None = None
+    bat_status = "AC"
     for supply in supplies:
         capacity_path = supply / "capacity"
         status_path = supply / "status"
@@ -49,8 +52,26 @@ def battery() -> tuple[int | None, str]:
             status = status_path.read_text(encoding="utf-8").strip().upper()
         except OSError:
             continue
-        return max(0, min(100, capacity)), status
-    return None, "AC"
+        bat_cap = max(0, min(100, capacity))
+        bat_status = status
+        break
+    if bat_cap is None:
+        return None, "AC", True
+    has_mains = False
+    mains_online = False
+    for supply in sorted(power_root.iterdir()):
+        type_path = supply / "type"
+        online_path = supply / "online"
+        try:
+            if type_path.read_text(encoding="utf-8").strip() == "Mains":
+                has_mains = True
+                if online_path.read_text(encoding="utf-8").strip() == "1":
+                    mains_online = True
+                    break
+        except OSError:
+            continue
+    on_ac = mains_online if has_mains else (bat_status != "DISCHARGING")
+    return bat_cap, bat_status, on_ac
 
 
 def tmux_ai() -> tuple[int, int]:
@@ -76,7 +97,7 @@ def tmux_ai() -> tuple[int, int]:
 
 
 disk = shutil.disk_usage(str(Path.home()))
-battery_percent, battery_status = battery()
+battery_percent, battery_status, on_ac = battery()
 ai_working, ai_total = tmux_ai()
 
 print(
@@ -87,6 +108,7 @@ print(
             "storage": round(100 * disk.used / disk.total),
             "battery": battery_percent,
             "battery_status": battery_status,
+            "on_ac": on_ac,
             "ai_working": ai_working,
             "ai_total": ai_total,
         },

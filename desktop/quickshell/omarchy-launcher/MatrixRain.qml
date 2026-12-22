@@ -16,6 +16,7 @@ Item {
     property real headAlpha: 0.38
     property real tailAlpha: 0.16
     property real drive: 0
+    property bool animating: true
 
     readonly property int columnCount: Math.max(1, Math.min(96, Math.ceil(width / Math.max(12, cell)) + 1))
     readonly property int fontSize: Math.max(7, cell - 3)
@@ -86,14 +87,14 @@ Item {
     }
 
     FrameAnimation {
-        running: rain.visible && rain.width > 0 && rain.height > 0
+        running: rain.animating && rain.visible && rain.width > 0 && rain.height > 0
         onTriggered: rain.syncVisuals(Math.min(0.05, Math.max(0.001, frameTime)))
     }
 
     Timer {
         interval: 110
         repeat: true
-        running: rain.visible && rain.width > 0 && rain.height > 0
+        running: rain.animating && rain.visible && rain.width > 0 && rain.height > 0
         onTriggered: {
             const count = rain.columnCount;
             if (count <= 0)

@@ -63,6 +63,10 @@ storage="$(
 
 battery_capacity=""
 battery_status=""
+power_helper="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/power-state.sh"
+if [[ -x "$power_helper" ]]; then
+  "$power_helper" >/dev/null 2>&1 || true
+fi
 battery_dir="$(find /sys/class/power_supply -maxdepth 1 -type l -name 'BAT*' -print -quit 2>/dev/null || true)"
 if [[ -n "$battery_dir" ]]; then
   battery_capacity="$(cat "$battery_dir/capacity" 2>/dev/null || true)"

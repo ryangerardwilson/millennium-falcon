@@ -16,9 +16,12 @@ Item {
     // The musica binary: `musica serve` when no session answers, and
     // `musica end` for a session that will not stream frames.
     property string command: "musica"
-    // Optional reference short-side from the host screen so the central circle
-    // matches the desktop background, Super+T radial, and screensaver exactly.
+    // Optional reference short-side and radial dimensions from the host screen
+    // so the 4D orrery and cassette/song radial match TMUX and APPS exactly.
     property real refSide: 0
+    property real orbitRadius: 0
+    property real tileSize: 0
+    property real stageSize: 0
     // The last frame musica sent, or null before the first.
     property var frame: null
     // Frames have arrived on this connection.
@@ -60,9 +63,23 @@ Item {
     // field on the right. It shows while the menu is open and the download
     // list is not.
     readonly property bool dialShown: !center.downloadsShown && center.frame !== null && center.frame.menu
-    // The overlay is one thin box across the picture: the dial, the download
-    // list, or a prompt's one line, or the dial with the prompt under it.
-    readonly property bool overlayShown: center.dialShown || center.downloadsShown || center.prompt !== null
+    readonly property var radialRows: center.frame !== null && Array.isArray(center.frame.rows) ? center.frame.rows : []
+    readonly property int selectedRowIndex: {
+        if (center.frame === null || center.radialRows.length === 0)
+            return 0;
+        for (let i = 0; i < center.radialRows.length; i++) {
+            if (center.radialRows[i].index === center.frame.selected)
+                return i;
+        }
+        return 0;
+    }
+    readonly property var selectedRow: center.radialRows.length > 0 ? center.radialRows[center.selectedRowIndex] : null
+    readonly property real effectiveShortSide: center.refSide > 0 ? center.refSide : Math.min(center.width, center.height)
+    readonly property real effectiveOrbitRadius: center.orbitRadius > 0 ? center.orbitRadius : Math.max(154, Math.min(center.effectiveShortSide * 0.31, 270))
+    readonly property real effectiveTileSize: center.tileSize > 0 ? center.tileSize : Math.max(70, Math.min(center.effectiveShortSide * 0.12, 92))
+    readonly property real effectiveStageSize: center.stageSize > 0 ? center.stageSize : Math.max(440, center.effectiveOrbitRadius * 2 + center.effectiveTileSize * 2 + 84)
+    // The compact box holds downloads and text prompts, clear of the radial set.
+    readonly property bool overlayShown: center.downloadsShown || center.prompt !== null
     // The picture stays up under the menu, a prompt, and the download list.
     // Before the first frame nothing is known, so it waits.
     readonly property bool pictureShown: center.frame !== null
@@ -106,6 +123,12 @@ Item {
         if (event.key === Qt.Key_Escape || (ctrl && event.key === Qt.Key_BracketLeft))
             return "";
 
+        if (center.prompt === null && center.dialShown) {
+            if (event.key === Qt.Key_Left || event.key === Qt.Key_Up)
+                return "k";
+            if (event.key === Qt.Key_Right || event.key === Qt.Key_Down)
+                return "j";
+        }
         if (event.key === Qt.Key_Up || event.key === Qt.Key_Down || event.key === Qt.Key_Left || event.key === Qt.Key_Right)
             return "";
 
@@ -392,6 +415,51 @@ Item {
         socket.connected = true;
     }
 
+    function angleFor(index) {
+        const count = Math.max(1, center.radialRows.length);
+        return -90 + (360 / count) * index;
+    }
+
+    function radialTitle() {
+        if (center.frame === null)
+            return center.notice;
+        if (center.frame.count === 0)
+            return center.frame.view === "tracks" ? "NO TRACKS" : "NO CASSETTES";
+        const row = center.selectedRow;
+        if (!row)
+            return center.frame.view === "tracks" && center.frame.cassette ? String(center.frame.cassette).toUpperCase() : "CASSETTES";
+        return String(row.name || "(EMPTY)").toUpperCase();
+    }
+
+    function radialSubtitle() {
+        if (center.frame === null)
+            return "";
+        if (center.frame.count === 0)
+            return center.frame.view === "tracks" ? "H BACK TO CASSETTES" : "Y YOUTUBE OR N NEW CASSETTE";
+        const row = center.selectedRow;
+        if (!row)
+            return "";
+        const pos = "[" + row.slot + "] " + center.twoDigits(center.frame.selected + 1) + "/" + center.twoDigits(Math.max(1, center.frame.count));
+        const kind = row.live ? "LIVE" : String(row.kind || "");
+        if (center.frame.view === "tracks" && center.frame.cassette)
+            return String(center.frame.cassette).toUpperCase() + "  ·  " + pos + "  ·  " + kind;
+        return pos + "  ·  " + kind;
+    }
+
+    function selectRadialRow(targetIndex) {
+        if (!center.watched || targetIndex < 0 || targetIndex >= center.radialRows.length)
+            return ;
+        const delta = targetIndex - center.selectedRowIndex;
+        if (delta === 0) {
+            center.press("enter");
+            return ;
+        }
+        const key = delta > 0 ? "j" : "k";
+        const steps = Math.abs(delta);
+        for (let i = 0; i < steps; i++)
+            center.press(key);
+    }
+
     function stateLine() {
         if (center.frame === null)
             return center.notice;
@@ -644,18 +712,113 @@ Item {
         font.pixelSize: 12
     }
 
-    // The overlay lies across the middle of the picture as the terminal's
-    // menu box lay over its visualizer: a thin box, a line or a few tall, so
-    // the nucleus and the shells stay in sight above and below it.
+    // Radial cassette and song menu aligned with the TMUX sessions and APPS radial set.
+    Item {
+        id: radialStage
+
+        visible: center.dialShown
+        width: center.effectiveStageSize
+        height: center.effectiveStageSize
+        anchors.centerIn: parent
+
+        RingField {
+            anchors.fill: parent
+            orbitRadius: center.effectiveOrbitRadius
+            accent: "#ffffff"
+            focusAngle: center.angleFor(center.selectedRowIndex)
+        }
+
+        Column {
+            id: radialCenterStack
+
+            visible: center.prompt === null
+            anchors.centerIn: parent
+            width: Math.min(420, parent.width * 0.58)
+            spacing: 12
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: center.radialTitle()
+                textFormat: Text.PlainText
+                color: "#ffffff"
+                elide: Text.ElideRight
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 25
+                font.weight: Font.Bold
+            }
+
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 88
+                height: 2
+                color: "#ffffff"
+                opacity: 0.88
+            }
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: center.radialSubtitle()
+                textFormat: Text.PlainText
+                color: "#707070"
+                elide: Text.ElideMiddle
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 10
+            }
+        }
+
+        Repeater {
+            model: center.dialShown ? center.radialRows : []
+
+            OrbitTile {
+                required property var modelData
+                required property int index
+                readonly property real angle: center.angleFor(index) * Math.PI / 180
+
+                appName: modelData.name || "(empty)"
+                iconName: ""
+                accent: modelData.live ? "#ffffff" : "#cfd8dc"
+                selected: center.frame !== null && modelData.index === center.frame.selected
+                showLabel: true
+                tileSize: center.effectiveTileSize
+                x: radialStage.width / 2 - width / 2 + Math.cos(angle) * center.effectiveOrbitRadius
+                y: radialStage.height / 2 - height / 2 + Math.sin(angle) * center.effectiveOrbitRadius
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: center.selectRadialRow(parent.index)
+                }
+
+                Behavior on x {
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                Behavior on y {
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
+        }
+    }
+
+    // Compact box for downloads and text prompts, kept clear of the radial set.
     Rectangle {
         id: overlay
 
         visible: center.overlayShown
         anchors.horizontalCenter: parent.horizontalCenter
-        y: picture.y + Math.round((picture.height - overlay.height) / 2)
+        y: center.dialShown ? Math.max(24, center.footTop - overlay.height - 18) : (picture.y + Math.round((picture.height - overlay.height) / 2))
         width: Math.round(Math.min(center.width * 0.62, 124 * dialMetrics.averageCharacterWidth + 24))
         height: overlayLines.implicitHeight + 12
-        color: Qt.rgba(0, 0, 0, 0.55)
+        color: Qt.rgba(0, 0, 0, 0.72)
         border.color: Qt.rgba(1, 1, 1, 0.5)
         border.width: 1
 
@@ -665,15 +828,6 @@ Item {
             anchors.centerIn: parent
             width: overlay.width - 24
             spacing: 4
-
-            Text {
-                visible: center.dialShown
-                width: parent.width
-                text: center.dialShown ? center.dialLine(center.dialColumns) : ""
-                textFormat: Text.PlainText
-                color: "#ffffff"
-                font: dialMetrics.font
-            }
 
             Text {
                 visible: center.downloadsShown
