@@ -233,3 +233,27 @@ exit 0
 		t.Fatal("expected .pending cleared when remote won")
 	}
 }
+
+func TestMirrorObjectSkipsIdenticalFileWithoutReMarkingPending(t *testing.T) {
+	stubPath(t)
+	t.Setenv("S3_GET", "object not found")
+	path := File("demo")
+	if err := Prepare(path, "demo", model); err != nil {
+		t.Fatal(err)
+	}
+	if err := Exec(path, "INSERT INTO note (body) VALUES ('synced')"); err != nil {
+		t.Fatal(err)
+	}
+	if err := PublishObject(path, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if hasPendingMarker(MirrorFile("demo")) {
+		t.Fatal("expected .pending cleared after successful PublishObject")
+	}
+	if err := MirrorObject(path, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if hasPendingMarker(MirrorFile("demo")) {
+		t.Fatal("MirrorObject re-marked .pending for an identical already-synced mirror")
+	}
+}

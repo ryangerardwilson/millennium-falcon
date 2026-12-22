@@ -6,6 +6,7 @@
 package appdb
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -80,8 +81,9 @@ func pendingFile(mirrorPath string) string {
 }
 
 // MirrorObject atomically copies path to its persistent local mirror under
-// ~/.tesseract/state/ and marks it pending until a subsequent S3 put succeeds.
-// It does nothing under SQLX_ROOT or when path does not exist.
+// ~/.tesseract/state/ when missing or changed, and marks it pending until a
+// subsequent S3 put succeeds. It does nothing under SQLX_ROOT, when path does
+// not exist, or when the mirror is already byte-identical.
 func MirrorObject(path, name string) error {
 	mirror := MirrorFile(name)
 	if mirror == "" || path == "" {
@@ -90,11 +92,34 @@ func MirrorObject(path, name string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil
 	}
+	if filesEqual(path, mirror) {
+		return nil
+	}
 	if err := copyFileAtomic(path, mirror); err != nil {
 		return err
 	}
 	_ = os.WriteFile(pendingFile(mirror), []byte("1\n"), 0o600)
 	return nil
+}
+
+func filesEqual(a, b string) bool {
+	ia, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	ib, err := os.Stat(b)
+	if err != nil || ia.Size() != ib.Size() {
+		return false
+	}
+	da, err := os.ReadFile(a)
+	if err != nil {
+		return false
+	}
+	db, err := os.ReadFile(b)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(da, db)
 }
 
 // MirrorExisting mirrors each named database whose runtime file exists to
@@ -338,6 +363,9 @@ func PublishObject(path, name string) error {
 		return nil
 	}
 	_ = MirrorObject(path, name)
+	if mirror := MirrorFile(name); mirror != "" && hasNonEmptyFile(mirror) {
+		_ = os.WriteFile(pendingFile(mirror), []byte("1\n"), 0o600)
+	}
 	timeout := s3Timeout(defaultS3Timeout)
 	if bin, args, err := s3Args("make", "bucket", "backups"); err == nil {
 		_, _ = runS3Timeout(bin, args, timeout)
