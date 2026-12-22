@@ -268,7 +268,7 @@ func TestACGatedAnimationsTabbedAppsAndMusicaRadial(t *testing.T) {
 		t.Fatal(err)
 	}
 	launcherText := string(launcher)
-	for _, want := range []string{`centers: ["tmux", "apps", "musica", "slack"]`, "id: centerTabs", "root.musicaCenter.orbitRadius = panel.orbitRadius"} {
+	for _, want := range []string{`centers: ["tmux", "apps", "musica", "slack"]`, "id: centerTabs", "function centerTabStep(event)", "event.key === Qt.Key_H", "event.key === Qt.Key_L", "root.musicaCenter.orbitRadius = panel.orbitRadius"} {
 		if !strings.Contains(launcherText, want) {
 			t.Fatalf("omarchy-launcher/shell.qml missing %q", want)
 		}

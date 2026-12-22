@@ -95,7 +95,7 @@ ShellRoot {
     // The session radial's ? modal: the keys handleKey takes on the tmux
     // radial. A second ? closes it. No legend is painted at rest.
     property bool radialKeysShown: false
-    readonly property var radialKeyLines: ["H K  LEFT UP     PREVIOUS ITEM", "L J  RIGHT DOWN  NEXT ITEM", "0  $            FIRST, LAST ITEM", "1 - 9           OPEN THAT ITEM", "ENTER  SPACE    OPEN THE ITEM", "/               FILTER", "N               NEW SESSION", "X               DELETE THE SESSION", ",RN             RENAME THE SESSION", "TAB             NEXT TAB (TMUX / APPS / MUSICA / SLACK)", "SHIFT+TAB       PREVIOUS TAB", "R               RELOAD MUSICA FROM THE LATEST BINARY", "SUPER+ENTER     THE HUB", "SUPER+B         BOOKS", "Q  ESC          CLOSE THE MENU", "?               CLOSE THESE KEYS"]
+    readonly property var radialKeyLines: ["H K  LEFT UP     PREVIOUS ITEM", "L J  RIGHT DOWN  NEXT ITEM", "0  $            FIRST, LAST ITEM", "1 - 9           OPEN THAT ITEM", "ENTER  SPACE    OPEN THE ITEM", "/               FILTER", "N               NEW SESSION", "X               DELETE THE SESSION", ",RN             RENAME THE SESSION", "TAB CTRL+I/L    NEXT TAB (TMUX / APPS / MUSICA / SLACK)", "S-TAB CTRL+S-I/H PREVIOUS TAB", "R               RELOAD MUSICA FROM THE LATEST BINARY", "SUPER+ENTER     THE HUB", "SUPER+B         BOOKS", "Q  ESC          CLOSE THE MENU", "?               CLOSE THESE KEYS"]
     // The Super+T menu's four tabs, in the order Tab walks them. Shift+Tab
     // walks back, and both wrap.
     readonly property var centers: ["tmux", "apps", "musica", "slack"]
@@ -133,6 +133,20 @@ ShellRoot {
     // Shift+Tab arrives as Backtab, or as Tab or Ctrl+I with Shift held.
     function isBacktabKey(event) {
         return event.key === Qt.Key_Backtab || (root.isTabKey(event) && (event.modifiers & Qt.ShiftModifier) !== 0);
+    }
+
+    // centerTabStep returns +1 for Tab/Ctrl+I/Ctrl+L, -1 for
+    // Shift+Tab/Ctrl+Shift+I/Ctrl+H, and 0 otherwise.
+    function centerTabStep(event) {
+        if (root.isTabKey(event))
+            return root.isBacktabKey(event) ? -1 : 1;
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+        const noAltMeta = (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) === 0;
+        if (ctrl && noAltMeta && event.key === Qt.Key_H)
+            return -1;
+        if (ctrl && noAltMeta && event.key === Qt.Key_L)
+            return 1;
+        return 0;
     }
 
     // A bare ? opens and closes the keys of the screen that shows. Shift
@@ -1186,8 +1200,9 @@ ShellRoot {
 
     function handleSlackKey(event) {
         event.accepted = true;
-        if (root.isTabKey(event))
-            root.tabCenter(event);
+        const step = root.centerTabStep(event);
+        if (step !== 0)
+            root.cycleCenter(step);
         else if (root.isEscapeKey(event))
             root.dismiss("escape slack");
         else if (root.slackDesk)
@@ -1294,15 +1309,16 @@ ShellRoot {
     // session radial, and every other key is the navigator's.
     function handleSpaceKey(event) {
         event.accepted = true;
-        if (root.isTabKey(event))
-            root.tabCenter(event);
+        const step = root.centerTabStep(event);
+        if (step !== 0)
+            root.cycleCenter(step);
         else if (root.spaceNavigator)
             root.spaceNavigator.handleKey(event);
     }
 
-    // While Musica shows, Tab goes on to the session radial and Shift+Tab
-    // back to the space, except into an open Musica prompt, which keeps it.
-    // Escape and Ctrl+[ are escapeMusica's, and every other key is Musica's.
+    // While Musica shows, Tab/Ctrl+I/Ctrl+L moves right and
+    // Shift+Tab/Ctrl+Shift+I/Ctrl+H moves left across tabs, except into an open
+    // Musica prompt, which keeps them. Escape and Ctrl+[ are escapeMusica's.
     function handleMusicaKey(event) {
         event.accepted = true;
         const center = root.musicaCenter;
@@ -1311,8 +1327,9 @@ ShellRoot {
         if (event.isAutoRepeat && center && (center.keyName(event) === "f" || center.keyName(event) === "b"))
             return;
 
-        if (root.isTabKey(event) && !(center && center.prompt !== null))
-            root.tabCenter(event);
+        const step = root.centerTabStep(event);
+        if (step !== 0 && !(center && center.prompt !== null))
+            root.cycleCenter(step);
         else if (root.isEscapeKey(event))
             root.escapeMusica();
         else if (center)
@@ -1401,8 +1418,8 @@ ShellRoot {
         } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
             root.moveSelection(-1);
             event.accepted = true;
-        } else if ((root.view === "tmux" || root.view === "apps" || root.view === "shaders") && root.isTabKey(event)) {
-            root.tabCenter(event);
+        } else if ((root.view === "tmux" || root.view === "apps" || root.view === "shaders") && root.centerTabStep(event) !== 0) {
+            root.cycleCenter(root.centerTabStep(event));
             event.accepted = true;
         } else if (root.isBacktabKey(event)) {
             root.moveSelection(-1);
