@@ -13,6 +13,7 @@ Item {
     property real light: 1
     property real glow: 0
     property real phase: 0
+    property real turn: 0
     property real seed: 0
     property color core: Qt.rgba(1, 0.955, 0.9, 1)
     property color rim: Qt.rgba(0.87, 0.925, 1, 1)
@@ -123,10 +124,13 @@ Item {
         const t = sphere.phase + sphere.seed;
         const focus = Math.max(0, Math.min(1.5, sphere.glow));
         const bloom = Math.max(0, focus - 1);
-        const aXW = 0.52 + t * 0.44 + bloom * 0.55;
-        const aYZ = 0.64 + t * 0.25 + bloom * 0.28;
-        const aZW = 0.30 + t * 0.18 + bloom * 0.22;
-        const aXY = 0.16 + t * 0.11;
+        const stepTurn = sphere.turn;
+        // Directional 4D rotation driven by workspace moves (+pi/2 XW eversion
+        // per workspace step right, -pi/2 left) with a calm continuous drift.
+        const aXW = 0.52 + t * 0.18 + stepTurn * 1.5708 + bloom * 0.25;
+        const aYZ = 0.64 + t * 0.11 + stepTurn * 1.12;
+        const aZW = 0.30 + t * 0.08 + stepTurn * 0.84;
+        const aXY = 0.16 + t * 0.05 + stepTurn * 0.42;
 
         const wDist = 2.48 - 0.30 * Math.min(1, focus * 0.55) - 0.32 * bloom;
         const zDist = 3.6;
@@ -182,6 +186,7 @@ Item {
     }
 
     onPhaseChanged: updateGeometry()
+    onTurnChanged: updateGeometry()
     onRadiusChanged: updateGeometry()
     onLightChanged: updateGeometry()
     onGlowChanged: updateGeometry()

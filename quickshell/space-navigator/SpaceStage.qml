@@ -41,6 +41,8 @@ Item {
     // How far the orbit has turned, in workspaces, without wrapping. It eases
     // to `columnSteps`, and the workspace it is nearest holds the nucleus.
     property real orbit: 0
+    // Eased unbounded workspace turn count driving directional 4D tesseract rotation.
+    property real cubeTurn: 0
     // An extra turn of the whole orbit, in radians, that settles on open.
     property real spin: 0
     // 0 while the shells are folded into the nucleus, 1 when they are out.
@@ -92,6 +94,9 @@ Item {
         orbitEase.enabled = false;
         stage.orbit = stage.columnSteps;
         orbitEase.enabled = true;
+        cubeTurnEase.enabled = false;
+        stage.cubeTurn = stage.columnSteps;
+        cubeTurnEase.enabled = true;
         stage.heldColumn = stage.column;
         stage.depth = stage.layerSteps;
         stage.leavingDepth = stage.layerSteps;
@@ -390,6 +395,7 @@ Item {
         }
         stage.heldColumn = stage.column;
         stage.orbit = stage.columnSteps;
+        stage.cubeTurn = stage.columnSteps;
         stage.bloomAt(0, 0.7, 140, 280);
     }
     onCarryingChanged: {
@@ -435,59 +441,7 @@ Item {
             color: stage.warm
         }
 
-        SpaceRing {
-            z: -9999999
-            lens: eye
-            points: eye.ring(0, 0, eye.orbitRadius, 0)
-            light: 0.6 * stage.rushFade
-            color: stage.cool
-        }
 
-        // The orbit's dust: a thin band of motes that turns with the orbit,
-        // brighter toward the front and lit a little by the halo's breath.
-        Repeater {
-            model: eye.moteCount
-
-            Item {
-                id: speck
-
-                required property int index
-                readonly property var mote: stage.dust[index] || null
-
-                x: mote ? mote.x : 0
-                y: mote ? mote.y : 0
-                z: mote ? -mote.depth : 0
-                opacity: mote ? mote.light * (0.7 + 0.3 * stage.breath) * stage.rushFade : 0
-                visible: opacity > 0.01
-
-                Rectangle {
-                    readonly property real size: speck.mote ? speck.mote.size * 3.4 : 0
-
-                    x: -size / 2
-                    y: -size / 2
-                    width: size
-                    height: size
-                    radius: size / 2
-                    color: stage.cool
-                    opacity: 0.12
-                }
-
-                Rectangle {
-                    readonly property real size: speck.mote ? speck.mote.size : 0
-
-                    x: -size / 2
-                    y: -size / 2
-                    width: size
-                    height: size
-                    radius: size / 2
-                    antialiasing: true
-                    color: stage.cool
-                    opacity: 0.9
-                }
-
-            }
-
-        }
 
         // Each workspace has one body in each of the two laps of the orbit.
         Repeater {
@@ -503,6 +457,7 @@ Item {
                 bloom: stage.bloom
                 sway: stage.drift
                 phase: stage.phase
+                turn: stage.cubeTurn
                 warm: stage.warm
                 cool: stage.cool
                 opacity: stage.rushFade * (index < stage.workspaces.length ? stage.orbitLaps.here : stage.orbitLaps.next)
@@ -511,43 +466,7 @@ Item {
 
         }
 
-        // Each shell is a ring, the half behind the nucleus and the half in
-        // front, over a soft band that shimmers as the halo breathes.
-        Repeater {
-            model: stage.ownerLayers.length * 2
 
-            SpaceRing {
-                required property int index
-                readonly property var shell: stage.shells[index] || null
-
-                z: -stage.nucleus.depth - 0.5
-                lens: eye
-                points: shell ? shell.back : []
-                light: shell ? shell.light * (1 + 0.5 * stage.bloom) : 0
-                weight: shell ? shell.weight : 1
-                shimmer: shell ? stage.shimmer(shell.along) : 0
-                color: shell ? shell.tint : "white"
-            }
-
-        }
-
-        Repeater {
-            model: stage.ownerLayers.length * 2
-
-            SpaceRing {
-                required property int index
-                readonly property var shell: stage.shells[index] || null
-
-                z: -stage.nucleus.depth + 0.5
-                lens: eye
-                points: shell ? shell.front : []
-                light: shell ? shell.light * (1 + 0.5 * stage.bloom) : 0
-                weight: shell ? shell.weight : 1
-                shimmer: shell ? stage.shimmer(shell.along) : 0
-                color: shell ? shell.tint : "white"
-            }
-
-        }
 
         Repeater {
             model: stage.ownerLayers.length * 2
@@ -631,6 +550,16 @@ Item {
 
         NumberAnimation {
             duration: 180
+            easing.type: Easing.OutCubic
+        }
+
+    }
+
+    Behavior on cubeTurn {
+        id: cubeTurnEase
+
+        NumberAnimation {
+            duration: 320
             easing.type: Easing.OutCubic
         }
 

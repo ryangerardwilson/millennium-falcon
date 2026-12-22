@@ -247,7 +247,7 @@ func TestSpaceNavigatorRendersTesseractHypercubes(t *testing.T) {
 		t.Fatal(err)
 	}
 	sphereText := string(sphere)
-	for _, want := range []string{"rotate4D", "project4D"} {
+	for _, want := range []string{"rotate4D", "project4D", "onTurnChanged"} {
 		if !strings.Contains(sphereText, want) {
 			t.Fatalf("SpaceSphere.qml missing 4D hypercube helper %q", want)
 		}
@@ -259,7 +259,20 @@ func TestSpaceNavigatorRendersTesseractHypercubes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(body), "component Wisp") {
-		t.Fatal("SpaceBody.qml must not render planetary solar Wisp filaments")
+	for _, banned := range []string{"component Wisp", "orbitalRingSprite"} {
+		if strings.Contains(string(body), banned) {
+			t.Fatalf("SpaceBody.qml must not render %q", banned)
+		}
+	}
+	stage, err := os.ReadFile(filepath.Join(dir, "SpaceStage.qml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stageText := string(stage)
+	if strings.Contains(stageText, "SpaceRing {") {
+		t.Fatal("SpaceStage.qml must not render SpaceRing orbits")
+	}
+	if !strings.Contains(stageText, "property real cubeTurn:") {
+		t.Fatal("SpaceStage.qml missing workspace-driven cubeTurn rotation")
 	}
 }
