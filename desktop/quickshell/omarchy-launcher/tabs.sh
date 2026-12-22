@@ -36,7 +36,7 @@ list_tabs() {
   local active_title tabs_json
 
   if ! cdp_available; then
-    json_message "CHROMIUM DEBUG PORT IS OFF"
+    json_message "CHROME DEBUG PORT IS OFF"
     return 0
   fi
 
@@ -93,7 +93,7 @@ new_tab() {
   local tab_json tab_id
 
   if ! cdp_available; then
-    setsid -f uwsm-app -- /usr/bin/chromium about:blank >/dev/null 2>&1 || true
+    setsid -f uwsm-app -- /usr/bin/google-chrome-stable about:blank >/dev/null 2>&1 || true
     focus_chromium
     return 0
   fi

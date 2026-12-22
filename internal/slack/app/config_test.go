@@ -56,14 +56,14 @@ func TestSlackConfigDefaultsWhenTheFileIsAbsent(t *testing.T) {
 	t.Setenv("SLK_CONFIG", "")
 	t.Setenv("SLK_BROWSER", "")
 	cfg := loadSlackConfig()
-	if cfg.Model != defaultGrokModel || cfg.Refresh != "30m" || cfg.Grok != "" || cfg.Browser != "/usr/bin/chromium" || cfg.Accounts != "" {
+	if cfg.Model != defaultGrokModel || cfg.Refresh != "30m" || cfg.Grok != "" || cfg.Browser != "/usr/bin/google-chrome-stable" || cfg.Accounts != "" {
 		t.Fatalf("defaults %#v", cfg)
 	}
 	if RefreshEvery() != 30*time.Minute {
 		t.Fatalf("refresh %s", RefreshEvery())
 	}
 	deps := depsFromEnv()
-	if deps.Model != defaultGrokModel || deps.Grok != "grok" || browserBin() != "/usr/bin/chromium" {
+	if deps.Model != defaultGrokModel || deps.Grok != "grok" || browserBin() != "/usr/bin/google-chrome-stable" {
 		t.Fatalf("deps %#v browser %s", deps, browserBin())
 	}
 }

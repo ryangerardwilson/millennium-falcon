@@ -361,7 +361,7 @@ func TestChromiumFocusCommandIsASlackCommand(t *testing.T) {
 
 func TestPickChromiumPrefersTheExistingWindow(t *testing.T) {
 	clients := []hyprClient{
-		{Address: "0x1", Class: "chromium", FocusHistoryID: 0},
+		{Address: "0x1", Class: "google-chrome", FocusHistoryID: 0},
 		{Address: "0x2", Class: "chromium", FocusHistoryID: 4},
 		{Address: "0x3", Class: "kitty", FocusHistoryID: 0},
 	}
@@ -404,24 +404,26 @@ func TestChromiumLaunchReusesTheWindow(t *testing.T) {
 
 func TestChromiumHandoffUsesTheRunningBrowser(t *testing.T) {
 	url := "https://app.slack.com/client/T0ACME0001/D1/1.2"
-	var started []string
-	err := deliverBrowser("/usr/bin/chromium", url,
-		func(args ...string) error {
-			if len(args) != 3 || args[0] != "omarchy-cmd-browser-handoff" || args[1] != "/usr/bin/chromium" || args[2] != url {
-				t.Fatalf("handoff %#v", args)
-			}
-			if strings.Contains(strings.Join(args, " "), "--new-window") {
-				t.Fatal("handoff asked for a new window")
-			}
-			return nil
-		},
-		func(args ...string) error {
-			started = append(started, args...)
-			return nil
-		},
-	)
-	if err != nil || len(started) != 0 {
-		t.Fatalf("err %v started %#v", err, started)
+	for _, bin := range []string{"/usr/bin/google-chrome-stable", "/usr/bin/chromium"} {
+		var started []string
+		err := deliverBrowser(bin, url,
+			func(args ...string) error {
+				if len(args) != 3 || args[0] != "omarchy-cmd-browser-handoff" || args[1] != bin || args[2] != url {
+					t.Fatalf("handoff %#v", args)
+				}
+				if strings.Contains(strings.Join(args, " "), "--new-window") {
+					t.Fatal("handoff asked for a new window")
+				}
+				return nil
+			},
+			func(args ...string) error {
+				started = append(started, args...)
+				return nil
+			},
+		)
+		if err != nil || len(started) != 0 {
+			t.Fatalf("bin %s err %v started %#v", bin, err, started)
+		}
 	}
 }
 

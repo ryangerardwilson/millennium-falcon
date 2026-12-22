@@ -515,6 +515,7 @@ install_chromium() {
     install -m 0644 "$root/extension/manifest.json" "$APP_DIR/chromium/extension/manifest.json"
     install -m 0644 "$root/extension/src/background.js" "$APP_DIR/chromium/extension/src/background.js"
     install -m 0644 "$root/extension/src/content.js" "$APP_DIR/chromium/extension/src/content.js"
+    install -m 0644 "$root/extension/src/newtab.html" "$APP_DIR/chromium/extension/src/newtab.html"
     cp -f "$root/policies/managed/"*.json "$APP_DIR/chromium/policies/managed/"
     chmod 0644 "$APP_DIR/chromium/policies/managed/"*.json
     install -m 0755 "$root/bin/tesseract-ensure-chromium" "$APP_DIR/chromium/bin/tesseract-ensure-chromium"

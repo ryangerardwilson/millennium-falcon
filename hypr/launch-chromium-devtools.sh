@@ -2,16 +2,16 @@
 set -euo pipefail
 
 CDP_URL="http://127.0.0.1:9222/json/version"
-CHROMIUM="/usr/bin/chromium"
+CHROME="/usr/bin/google-chrome-stable"
 
-# Omarchy keeps a hidden Chromium up (--no-startup-window --keep-alive-for-test).
-# pgrep matches that process. A second Chromium with no URL does not open a
+# Omarchy keeps a hidden Chrome up (--no-startup-window --keep-alive-for-test).
+# pgrep matches that process. A second Chrome with no URL does not open a
 # window, and a failed notification used to abort this script before launch.
 open_window() {
-  if omarchy-cmd-browser-handoff "$CHROMIUM" --new-window about:blank; then
+  if omarchy-cmd-browser-handoff "$CHROME" --new-window about:blank; then
     exit 0
   fi
-  exec uwsm-app -- "$CHROMIUM" --new-window about:blank
+  exec uwsm-app -- "$CHROME" --new-window about:blank
 }
 
 user_browser=0
@@ -28,7 +28,7 @@ while read -r pid; do
   else
     user_browser=1
   fi
-done < <(pgrep -x chromium || true)
+done < <(pgrep -x chrome || true)
 
 if curl -fsS --max-time 2 "$CDP_URL" >/dev/null 2>&1; then
   open_window
@@ -37,8 +37,8 @@ fi
 if ((user_browser)); then
   if command -v notify-send >/dev/null 2>&1; then
     notify-send \
-      "Chromium needs one restart" \
-      "Close Chromium once, then press Super+B again to relaunch it with remote debugging on port 9222." || true
+      "Chrome needs one restart" \
+      "Close Chrome once, then press Super+B again to relaunch it with remote debugging on port 9222." || true
   fi
   open_window
 fi
@@ -47,4 +47,4 @@ if ((prewarm)); then
   open_window
 fi
 
-exec uwsm-app -- "$CHROMIUM" --remote-debugging-port=9222
+exec uwsm-app -- "$CHROME" --remote-debugging-port=9222

@@ -11,9 +11,10 @@ import (
 	"github.com/ryangerardwilson/tesseract/internal/assets"
 )
 
-// applyChromium installs the embedded tesseract Chromium extension, managed
+// applyChromium installs the embedded tesseract Chrome extension, managed
 // policy templates, and ensure script, then runs the ensure script to repair
-// flags, Local State, and managed policies while preserving Omarchy color.json.
+// Chrome flags, CRX3 packaging, and managed policies while preserving Omarchy
+// policies (color.json, omarchy.json, omarchy-extensions.json).
 func applyChromium(_ Record, _ io.Writer) error {
 	home := homeDir()
 	appDir := filepath.Join(home, ".tesseract", "app")

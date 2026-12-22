@@ -1501,7 +1501,15 @@ func printStatus(board Board) {
 }
 
 func browserBin() string {
-	return firstNonEmpty(os.Getenv("SLK_BROWSER"), loadSlackConfig().Browser, "/usr/bin/chromium")
+	return firstNonEmpty(os.Getenv("SLK_BROWSER"), loadSlackConfig().Browser, "/usr/bin/google-chrome-stable")
+}
+
+func isChromeBrowser(browser string) bool {
+	return browser == "/usr/bin/google-chrome-stable" || browser == "/usr/bin/chromium"
+}
+
+func isChromeClientClass(class string) bool {
+	return strings.EqualFold(class, "google-chrome") || strings.EqualFold(class, "chromium")
 }
 
 func configPath() string {
@@ -1686,7 +1694,7 @@ var startProcess = func(args ...string) error {
 
 func deliverBrowser(browser, rawURL string, run, start func(args ...string) error) error {
 	args := launchArgs(browser, rawURL)
-	if browser == "/usr/bin/chromium" {
+	if isChromeBrowser(browser) {
 		if err := run(append([]string{"omarchy-cmd-browser-handoff"}, args...)...); err == nil {
 			return nil
 		}
@@ -1699,13 +1707,13 @@ func launchBrowser(browser, rawURL string) error {
 		return errors.New("browser is missing")
 	}
 	var before []string
-	if browser == "/usr/bin/chromium" {
+	if isChromeBrowser(browser) {
 		before = chromiumAddresses()
 	}
 	if err := deliverBrowser(browser, rawURL, runProcess, startProcess); err != nil {
 		return err
 	}
-	if browser == "/usr/bin/chromium" {
+	if isChromeBrowser(browser) {
 		armChromiumFocus(before)
 	}
 	return nil
@@ -1724,7 +1732,7 @@ func chromiumAddresses() []string {
 	}
 	out := make([]string, 0, len(clients))
 	for _, client := range clients {
-		if strings.EqualFold(client.Class, "chromium") && client.Address != "" {
+		if isChromeClientClass(client.Class) && client.Address != "" {
 			out = append(out, client.Address)
 		}
 	}
@@ -1799,7 +1807,7 @@ func hyprClients() ([]hyprClient, error) {
 func pickChromium(clients []hyprClient, before map[string]struct{}) string {
 	var fresh, known []hyprClient
 	for _, client := range clients {
-		if !strings.EqualFold(client.Class, "chromium") || client.Address == "" {
+		if !isChromeClientClass(client.Class) || client.Address == "" {
 			continue
 		}
 		if _, ok := before[client.Address]; ok {

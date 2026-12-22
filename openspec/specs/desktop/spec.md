@@ -439,31 +439,33 @@ When `theme/hooks/tesseract-theme` runs for theme `tesseract` while a tmux serve
 
 ### Requirement: Tesseract owns the Chromium extension, flags, policies, and ensure script
 
-Tesseract SHALL own the renamed Chromium extension `tesseract-chromium-extension`, its managed policy templates (`tesseract-chromium-extension.json`, `tesseract-extension-settings.json`, `tesseract-notifications.json`), and its executable ensure script `tesseract-ensure-chromium`. Tesseract SHALL NOT ship or load a companion Chromium theme extension (`extension/theme`), letting Omarchy's managed `BrowserThemeColor` policy (`color.json`) style the Chromium frame without triggering `DISABLE_BLOCKED_BY_POLICY`.
+Tesseract SHALL own the browser extension `tesseract-chromium-extension`, its managed policy templates (`tesseract-chromium-extension.json`, `tesseract-extension-settings.json`, `tesseract-notifications.json`), and its executable ensure script `tesseract-ensure-chromium`, targeting **Google Chrome**. Tesseract SHALL NOT ship or load a companion browser theme extension (`extension/theme`), letting Omarchy's managed `BrowserThemeColor` policy (`color.json`) style the Chrome frame without triggering `DISABLE_BLOCKED_BY_POLICY`.
 
-`install.sh` and `tesseract apply desktop` (and therefore `tesseract apply rig`) SHALL materialize the extension and policy templates under `~/.tesseract/app/chromium/`, remove any leftover `~/.tesseract/app/chromium/extension/theme` directory, and install the executable ensure script at `~/.tesseract/bin/tesseract-ensure-chromium`, then run that ensure script to repair the live Chromium setup.
+`install.sh` and `tesseract apply desktop` (and therefore `tesseract apply rig`) SHALL materialize the extension and policy templates under `~/.tesseract/app/chromium/`, remove any leftover `~/.tesseract/app/chromium/extension/theme` directory, and install the executable ensure script at `~/.tesseract/bin/tesseract-ensure-chromium`, then run that ensure script to repair the live Google Chrome setup.
 
 `tesseract-ensure-chromium` SHALL:
-- Write `~/.config/chromium-flags.conf` with `--ozone-platform=wayland`, `--ozone-platform-hint=wayland`, `--enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder`, `--load-extension=<copy-url>,<ext>` using absolute paths (never a leading `~` and never a companion theme extension), `--password-store=gnome-libsecret`, and `--no-default-browser-check`, while preserving other non-comment durable flags already present.
-- Ensure `extensions-on-chrome-urls` is present in `browser.enabled_labs_experiments` inside `~/.config/chromium/Local State`.
-- Render `tesseract-extension-settings.json` with the Chromium unpacked extension ID derived from the resolved extension directory, install all managed policy files into `/etc/chromium/policies/managed/` (using passwordless `sudo -n` when needed), preserve `/etc/chromium/policies/managed/color.json` when present, and remove retired `rgwos-chromium-extension.json`, `rgwos-extension-settings.json`, and `rgwos-notifications.json` when present.
-- Update user-level files before touching `/etc/chromium/policies/managed/`, and when the policy directory is not writable without interactive root, leave user-level files updated and report the remaining privileged step.
+- Write `~/.config/chrome-flags.conf` with `--ozone-platform=wayland`, `--ozone-platform-hint=wayland`, `--enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder`, `--password-store=gnome-libsecret`, `--no-default-browser-check`, and `--no-first-run`, omitting `--load-extension` (stripping any stale `--load-extension=` line and never writing a leading `~` or companion theme extension), while preserving other non-comment durable flags already present.
+- Generate a persistent local RSA-2048 signing key at `~/.tesseract/app/chromium/crx/extension.pem` (`0600`) when absent (reusing it on subsequent runs so the extension ID stays stable), pack `~/.tesseract/app/chromium/extension/` into a signed CRX3 at `~/.tesseract/app/chromium/crx/tesseract-extension.crx` (`0644`), and write `~/.tesseract/app/chromium/crx/updates.xml` (`0644`) with the derived CRX3 extension ID and manifest version.
+- Render `tesseract-extension-settings.json` with `PolicyDictionaryMultipleSourceMergeList: ["ExtensionSettings"]` and `ExtensionSettings.<ext_id>` set to `installation_mode: "force_installed"` and `update_url: "file://<updates_xml>"`, install all managed policy files into `/etc/opt/chrome/policies/managed/` (using passwordless `sudo -n` with `root:root` ownership and mode `0644` when needed), preserve `/etc/opt/chrome/policies/managed/color.json`, `omarchy.json`, and `omarchy-extensions.json` when present, and remove retired `rgwos-chromium-extension.json`, `rgwos-extension-settings.json`, and `rgwos-notifications.json` when present.
+- Update user-level files (`chrome-flags.conf`, CRX3, and `updates.xml`) before touching `/etc/opt/chrome/policies/managed/`, and when the policy directory is not writable without interactive root, leave user-level files updated and report the remaining privileged step.
 
 `theme/hooks/tesseract-theme` SHALL invoke `~/.tesseract/bin/tesseract-ensure-chromium` when theme `tesseract` is set and MUST NOT invoke `~/.local/bin/rgwos-ensure-chromium`.
 
-The keyboard extension MUST keep Manifest V3 keyboard commands (`Alt+t`, `Alt+w`, `Alt+h`, `Alt+l`), content mappings (`j`, `k`, `Ctrl+i`, `Ctrl+m`, `Alt+s`, `Ctrl+n`, `Ctrl+p`, leaving plain `w` and editable fields alone), and the non-interactive pure black page layer (`id="tesseract-chromium-extension-black-layer"`) on `chrome://` pages only.
+The keyboard extension MUST keep Manifest V3 keyboard commands (`Alt+t`, `Alt+w`, `Alt+h`, `Alt+l`), content mappings (`j`, `k`, `Ctrl+i`, `Ctrl+m`, `Alt+s`, `Ctrl+n`, `Ctrl+p`, leaving plain `w` and editable fields alone), `<all_urls>` content script matching compatible with Google Chrome (no `chrome://` content script match schemes), and a pure black `#000000` new tab override (`chrome_url_overrides.newtab` -> `src/newtab.html`).
+
+`hypr/launch-chromium-devtools.sh`, `desktop/quickshell/omarchy-launcher/tabs.sh`, and `tesseract slack` SHALL default to `/usr/bin/google-chrome-stable` (`pgrep -x chrome` and `google-chrome` Hyprland window class, while keeping `chromium` focus/handoff compatibility).
 
 #### Scenario: Apply desktop repairs flags, Local State, and managed policies
 
-- **GIVEN** `~/.config/chromium-flags.conf` was rewritten by Omarchy with a tilde `--load-extension` path and missing tesseract paths, `/etc/chromium/policies/managed/color.json` and retired `rgwos-*.json` policies exist, and a stale `~/.tesseract/app/chromium/extension/theme` directory exists
+- **GIVEN** `~/.config/chrome-flags.conf` was rewritten by Omarchy with a `--load-extension` line and a custom durable flag, `/etc/opt/chrome/policies/managed/color.json`, `omarchy-extensions.json`, and retired `rgwos-*.json` policies exist, and a stale `~/.tesseract/app/chromium/extension/theme` directory exists
 - **WHEN** `tesseract apply desktop` runs
-- **THEN** `~/.tesseract/app/chromium/extension/manifest.json` MUST name `tesseract-chromium-extension`
+- **THEN** `~/.tesseract/app/chromium/extension/manifest.json` MUST name `tesseract-chromium-extension` without `chrome://` content script match schemes and declare `chrome_url_overrides.newtab`
 - **AND** `~/.tesseract/app/chromium/extension/theme` MUST be absent
 - **AND** `~/.tesseract/bin/tesseract-ensure-chromium` MUST be executable
-- **AND** `~/.config/chromium-flags.conf` MUST hold Wayland ozone flags, `OverlayScrollbar` and accelerated video features, `--password-store=gnome-libsecret`, `--no-default-browser-check`, and absolute `--load-extension` paths for `copy-url` and `~/.tesseract/app/chromium/extension` only
-- **AND** `~/.config/chromium/Local State` MUST enable `extensions-on-chrome-urls`
-- **AND** managed policy files `tesseract-chromium-extension.json`, `tesseract-extension-settings.json` (with the computed extension ID), and `tesseract-notifications.json` MUST be installed
-- **AND** `/etc/chromium/policies/managed/color.json` MUST be preserved while retired `rgwos-*.json` policy files MUST be absent
+- **AND** `~/.config/chrome-flags.conf` MUST hold Wayland ozone flags, `OverlayScrollbar` and accelerated video features, `--password-store=gnome-libsecret`, `--no-default-browser-check`, `--no-first-run`, and the preserved custom flag, with no `--load-extension` line
+- **AND** `~/.tesseract/app/chromium/crx/tesseract-extension.crx` MUST be a valid CRX3 archive signed by `~/.tesseract/app/chromium/crx/extension.pem`, and `~/.tesseract/app/chromium/crx/updates.xml` MUST reference that CRX3 and extension ID
+- **AND** managed policy files `tesseract-chromium-extension.json`, `tesseract-extension-settings.json` (merging `ExtensionSettings` with the computed CRX3 extension ID and `updates.xml` `file://` URL), and `tesseract-notifications.json` MUST be installed
+- **AND** `/etc/opt/chrome/policies/managed/color.json` and `omarchy-extensions.json` MUST be preserved while retired `rgwos-*.json` policy files MUST be absent
 
 #### Scenario: Theme hook calls tesseract ensure path
 
@@ -476,7 +478,7 @@ The keyboard extension MUST keep Manifest V3 keyboard commands (`Alt+t`, `Alt+w`
 
 - **GIVEN** the managed policy directory is not writable and passwordless sudo is unavailable
 - **WHEN** `tesseract-ensure-chromium` runs
-- **THEN** `~/.config/chromium-flags.conf` and `~/.config/chromium/Local State` MUST be updated
+- **THEN** `~/.config/chrome-flags.conf`, `~/.tesseract/app/chromium/crx/tesseract-extension.crx`, and `~/.tesseract/app/chromium/crx/updates.xml` MUST be updated
 - **AND** stderr MUST report that the managed policy directory could not be written
 
 ### Requirement: The files launcher opens Folio

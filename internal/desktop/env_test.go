@@ -132,15 +132,11 @@ func newEnv(t *testing.T) *testEnv {
 	t.Setenv("STUB", env.stub)
 	t.Setenv("SQLX_ROOT", "")
 	t.Setenv("SQLX_RUNTIME", "")
-	policyDir := filepath.Join(root, "chromium-policies")
-	copyURL := filepath.Join(env.home, ".local", "share", "omarchy", "default", "chromium", "extensions", "copy-url")
-	for _, dir := range []string{policyDir, copyURL} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	policyDir := filepath.Join(root, "chrome-policies")
+	if err := os.MkdirAll(policyDir, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("TESSERACT_CHROMIUM_POLICY_DIR", policyDir)
-	t.Setenv("TESSERACT_CHROMIUM_COPY_URL", copyURL)
 	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "test")
 	os.Unsetenv(ApplyingEnv)
 	return env

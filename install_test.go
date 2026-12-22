@@ -589,10 +589,6 @@ func TestInstallerRunsThemeHookAfterActivatingTheme(t *testing.T) {
 func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 	homeDir, sourceBinary := installerHome(t)
 	policyDir := t.TempDir()
-	copyURL := filepath.Join(homeDir, ".local", "share", "omarchy", "default", "chromium", "extensions", "copy-url")
-	if err := os.MkdirAll(copyURL, 0o755); err != nil {
-		t.Fatal(err)
-	}
 	grokBin := filepath.Join(homeDir, ".grok", "bin", "grok")
 	if err := os.MkdirAll(filepath.Dir(grokBin), 0o755); err != nil {
 		t.Fatal(err)
@@ -600,20 +596,21 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 	writeExecutable(t, grokBin, "#!/usr/bin/env bash\necho grok-build\n")
 	t.Setenv("TESSERACT_INSTALL_CHROMIUM", "1")
 	t.Setenv("TESSERACT_CHROMIUM_POLICY_DIR", policyDir)
-	t.Setenv("TESSERACT_CHROMIUM_COPY_URL", copyURL)
 
 	_ = runInstaller(t, homeDir, "", "from", sourceBinary)
 
 	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "bin", "tesseract-ensure-chromium")); err != nil {
 		t.Fatalf("missing tesseract-ensure-chromium: %v", err)
 	}
-	flags, err := os.ReadFile(filepath.Join(homeDir, ".config", "chromium-flags.conf"))
+	flags, err := os.ReadFile(filepath.Join(homeDir, ".config", "chrome-flags.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	extDir := filepath.Join(homeDir, ".tesseract", "app", "chromium", "extension")
-	if !strings.Contains(string(flags), "--load-extension="+copyURL+","+extDir+"\n") {
-		t.Fatalf("chromium-flags.conf:\n%s", flags)
+	if !strings.Contains(string(flags), "--no-first-run\n") || strings.Contains(string(flags), "--load-extension") {
+		t.Fatalf("chrome-flags.conf:\n%s", flags)
+	}
+	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "app", "chromium", "crx", "tesseract-extension.crx")); err != nil {
+		t.Fatalf("missing tesseract-extension.crx: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(policyDir, "tesseract-extension-settings.json")); err != nil {
 		t.Fatalf("missing tesseract-extension-settings.json: %v", err)

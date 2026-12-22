@@ -8,12 +8,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const manifestPath = join(root, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const contentSource = readFileSync(join(root, "src", "content.js"), "utf8");
+const newtabSource = readFileSync(join(root, "src", "newtab.html"), "utf8");
 const launcherSource = readFileSync(join(root, "scripts", "launch-chromium"), "utf8");
 
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.name, "tesseract-chromium-extension");
-assert.equal(manifest.version, "0.1.0");
+assert.equal(manifest.version, "0.2.0");
 assert.deepEqual(manifest.permissions, ["tabs"]);
+assert.deepEqual(manifest.chrome_url_overrides, { newtab: "src/newtab.html" });
 assert.equal("theme" in manifest, false);
 assert.deepEqual(manifest.background, {
   service_worker: "src/background.js",
@@ -33,20 +35,16 @@ assert.equal(manifest.commands["next-tab"].suggested_key.default, "Alt+L");
 assert.equal(manifest.content_scripts.length, 1);
 const [contentScript] = manifest.content_scripts;
 assert.deepEqual(contentScript.matches, [
-  "<all_urls>",
-  "chrome://downloads/*",
-  "chrome://new-tab-page/*",
-  "chrome://newtab/*",
-  "chrome://settings/*",
-  "chrome://settings-frame/*"
+  "<all_urls>"
 ]);
 assert.deepEqual(contentScript.js, ["src/content.js"]);
 assert.equal(contentScript.run_at, "document_start");
 assert.equal(contentScript.all_frames, true);
+assert.match(newtabSource, /#000000/);
+assert.match(newtabSource, /src="content\.js"/);
 assert.match(contentSource, /tesseract-chromium-extension-black-layer/);
 assert.match(contentSource, /#000000/);
 assert.match(contentSource, /pointer-events/);
-assert.match(contentSource, /location\.protocol === "chrome:"/);
 assert.match(launcherSource, /--load-extension="\$ROOT"/);
 assert.equal(existsSync(join(root, "theme", "manifest.json")), false);
 

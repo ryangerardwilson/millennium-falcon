@@ -1,18 +1,11 @@
 {
+  "PolicyDictionaryMultipleSourceMergeList": [
+    "ExtensionSettings"
+  ],
   "ExtensionSettings": {
-    "*": {
-      "installation_mode": "allowed",
-      "allowed_types": [
-        "extension",
-        "theme",
-        "hosted_app",
-        "legacy_packaged_app",
-        "platform_app",
-        "user_script"
-      ]
-    },
     "@TESSERACT_EXT_ID@": {
-      "installation_mode": "allowed"
+      "installation_mode": "force_installed",
+      "update_url": "file://@TESSERACT_UPDATES_XML@"
     }
   }
 }

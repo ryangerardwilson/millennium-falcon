@@ -19,7 +19,7 @@ type SlackConfig struct {
 }
 
 func defaultSlackConfig() SlackConfig {
-	return SlackConfig{Model: defaultGrokModel, Refresh: "30m", Browser: "/usr/bin/chromium"}
+	return SlackConfig{Model: defaultGrokModel, Refresh: "30m", Browser: "/usr/bin/google-chrome-stable"}
 }
 
 func slackConfigPath(home string) string {
