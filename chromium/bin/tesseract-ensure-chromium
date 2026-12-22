@@ -17,6 +17,7 @@ TEMPLATE_DIR="${TESSERACT_CHROMIUM_TEMPLATE_DIR:-$HOME_DIR/.tesseract/app/chromi
 POLICY_DIR="${TESSERACT_CHROMIUM_POLICY_DIR:-/etc/opt/chrome/policies/managed}"
 TESSERACT_EXT="${TESSERACT_CHROMIUM_EXT:-$HOME_DIR/.tesseract/app/chromium/extension}"
 CRX_DIR="${TESSERACT_CHROMIUM_CRX_DIR:-$HOME_DIR/.tesseract/app/chromium/crx}"
+USER_DATA_DIR="${TESSERACT_CHROMIUM_USER_DATA_DIR:-$HOME_DIR/.config/google-chrome-cdp}"
 
 die() {
   printf 'tesseract-ensure-chromium: %s\n' "$*" >&2
@@ -31,7 +32,7 @@ ensure_paths() {
 }
 
 write_flags() {
-  local tmp ozone1 ozone2 features password_store default_check first_run line
+  local tmp ozone1 ozone2 features password_store default_check first_run user_data_flag debug_port line
   mkdir -p "$(dirname "$FLAGS_FILE")"
   tmp="$(mktemp)"
 
@@ -41,15 +42,17 @@ write_flags() {
   password_store="--password-store=gnome-libsecret"
   default_check="--no-default-browser-check"
   first_run="--no-first-run"
+  user_data_flag="--user-data-dir=$USER_DATA_DIR"
+  debug_port="--remote-debugging-port=9222"
 
   {
-    printf '%s\n' "$ozone1" "$ozone2" "$features" "$password_store" "$default_check" "$first_run"
+    printf '%s\n' "$ozone1" "$ozone2" "$features" "$password_store" "$default_check" "$first_run" "$user_data_flag" "$debug_port"
 
     if [[ -f "$FLAGS_FILE" ]]; then
       while IFS= read -r line || [[ -n "$line" ]]; do
         [[ -z "$line" || "$line" =~ ^# ]] && continue
         case "$line" in
-          --ozone-platform=*|--ozone-platform-hint=*|--load-extension=*)
+          --ozone-platform=*|--ozone-platform-hint=*|--load-extension=*|--user-data-dir=*|--remote-debugging-port=*)
             continue
             ;;
           --password-store=gnome-libsecret|--no-default-browser-check|--no-first-run)

@@ -606,7 +606,8 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(flags), "--no-first-run\n") || strings.Contains(string(flags), "--load-extension") {
+	wantDataDir := "--user-data-dir=" + filepath.Join(homeDir, ".config", "google-chrome-cdp") + "\n"
+	if !strings.Contains(string(flags), "--no-first-run\n") || !strings.Contains(string(flags), wantDataDir) || !strings.Contains(string(flags), "--remote-debugging-port=9222\n") || strings.Contains(string(flags), "--load-extension") {
 		t.Fatalf("chrome-flags.conf:\n%s", flags)
 	}
 	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "app", "chromium", "crx", "tesseract-extension.crx")); err != nil {

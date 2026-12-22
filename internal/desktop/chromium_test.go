@@ -34,7 +34,7 @@ func expectedCRXExtID(t *testing.T, pemPath string) string {
 	return b.String()
 }
 
-func assertChromeFlags(t *testing.T, flags string) {
+func assertChromeFlags(t *testing.T, home, flags string) {
 	t.Helper()
 	for _, want := range []string{
 		"--ozone-platform=wayland",
@@ -43,6 +43,8 @@ func assertChromeFlags(t *testing.T, flags string) {
 		"--password-store=gnome-libsecret",
 		"--no-default-browser-check",
 		"--no-first-run",
+		"--user-data-dir=" + filepath.Join(home, ".config", "google-chrome-cdp"),
+		"--remote-debugging-port=9222",
 		"--custom-durable-flag=keep",
 	} {
 		if !strings.Contains(flags, want) {
@@ -159,7 +161,7 @@ func TestApplyDesktopRepairsChromeFlagsCRXAndPolicies(t *testing.T) {
 		t.Fatalf("ensure script missing or not executable: %v %v", info, err)
 	}
 
-	assertChromeFlags(t, env.read(flagsPath))
+	assertChromeFlags(t, env.home, env.read(flagsPath))
 	crxDir := filepath.Join(env.home, ".tesseract", "app", "chromium", "crx")
 	extID, updatesPath := assertChromeCRX(t, env, crxDir)
 	assertChromePolicies(t, env, policyDir, extID, updatesPath)
