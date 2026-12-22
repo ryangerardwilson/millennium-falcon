@@ -695,7 +695,8 @@ Item {
         id: picture
 
         anchors.fill: parent
-        visible: center.pictureShown
+        visible: center.pictureShown && !center.dialShown
+        animating: center.pictureShown && !center.dialShown
         refSide: center.refSide
         levels: center.frame !== null ? center.frame.levels : []
         peaks: center.frame !== null ? center.frame.peaks : []
