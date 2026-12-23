@@ -1,8 +1,11 @@
 package config
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -16,8 +19,8 @@ import (
 const (
 	// BackupBucket is the Nebula S3 bucket storing durable Millennium Falcon backups.
 	BackupBucket = "backups"
-	// BackupPrefix is the S3 key prefix for ~/.mf/config/.
-	BackupPrefix = "mf-config"
+	// BackupKey is the atomic tar.gz object storing ~/.mf/config/.
+	BackupKey = "mf-config.tar.gz"
 )
 
 // S3Client is the narrow Nebula S3 interface used by Backup and Restore.
@@ -66,16 +69,15 @@ func (n NebulaS3) List(uri string) ([]string, error) {
 		if len(fields) == 0 {
 			continue
 		}
-		key := fields[len(fields)-1]
-		if key != "" {
+		if key := fields[len(fields)-1]; key != "" {
 			keys = append(keys, key)
 		}
 	}
 	return keys, nil
 }
 
-// Backup validates ~/.mf/config/, ensures zero secrets exist inside it, and
-// uploads every config file to s3://backups/mf-config/<rel>.
+// Backup validates ~/.mf/config/, ensures zero secrets exist inside it, packs
+// it into one deterministic tar.gz archive, and uploads s3://backups/mf-config.tar.gz.
 func Backup(layout paths.Layout, s3 S3Client) ([]string, error) {
 	if err := ValidateAll(layout); err != nil {
 		return nil, err
@@ -84,6 +86,58 @@ func Backup(layout paths.Layout, s3 S3Client) ([]string, error) {
 	if _, err := os.Stat(cfgDir); errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("config directory %s does not exist", cfgDir)
 	}
+	rels, err := listConfigFiles(cfgDir)
+	if err != nil {
+		return nil, err
+	}
+	tmp, err := os.CreateTemp("", "mf-config-*.tar.gz")
+	if err != nil {
+		return nil, err
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if err := writeTarGz(tmp, cfgDir, rels); err != nil {
+		_ = tmp.Close()
+		return nil, err
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, err
+	}
+	uri := fmt.Sprintf("s3://%s/%s", BackupBucket, BackupKey)
+	if err := s3.Put(tmpPath, uri); err != nil {
+		return nil, err
+	}
+	return rels, nil
+}
+
+// Restore downloads s3://backups/mf-config.tar.gz, extracts it into
+// ~/.mf/config/, and validates the restored tree.
+func Restore(layout paths.Layout, s3 S3Client) ([]string, error) {
+	tmp, err := os.CreateTemp("", "mf-config-restore-*.tar.gz")
+	if err != nil {
+		return nil, err
+	}
+	tmpPath := tmp.Name()
+	_ = tmp.Close()
+	defer os.Remove(tmpPath)
+
+	uri := fmt.Sprintf("s3://%s/%s", BackupBucket, BackupKey)
+	if err := s3.Get(uri, tmpPath); err != nil {
+		return nil, err
+	}
+	restored, err := extractTarGz(tmpPath, layout.ConfigDir())
+	if err != nil {
+		return nil, err
+	}
+	if len(restored) > 0 {
+		if err := ValidateAll(layout); err != nil {
+			return nil, err
+		}
+	}
+	return restored, nil
+}
+
+func listConfigFiles(cfgDir string) ([]string, error) {
 	var rels []string
 	err := filepath.WalkDir(cfgDir, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() {
@@ -96,51 +150,75 @@ func Backup(layout paths.Layout, s3 S3Client) ([]string, error) {
 		rels = append(rels, filepath.ToSlash(rel))
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
 	sort.Strings(rels)
-	for _, rel := range rels {
-		uri := fmt.Sprintf("s3://%s/%s/%s", BackupBucket, BackupPrefix, rel)
-		if err := s3.Put(filepath.Join(cfgDir, filepath.FromSlash(rel)), uri); err != nil {
-			return nil, err
-		}
-	}
-	return rels, nil
+	return rels, err
 }
 
-// Restore downloads s3://backups/mf-config/* into ~/.mf/config/ and validates
-// the restored tree.
-func Restore(layout paths.Layout, s3 S3Client) ([]string, error) {
-	keys, err := s3.List(fmt.Sprintf("s3://%s", BackupBucket))
+func writeTarGz(w io.Writer, cfgDir string, rels []string) error {
+	gz := gzip.NewWriter(w)
+	tw := tar.NewWriter(gz)
+	for _, rel := range rels {
+		full := filepath.Join(cfgDir, filepath.FromSlash(rel))
+		data, err := os.ReadFile(full)
+		if err != nil {
+			return err
+		}
+		hdr := &tar.Header{
+			Name: rel,
+			Mode: 0o644,
+			Size: int64(len(data)),
+		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return err
+		}
+		if _, err := tw.Write(data); err != nil {
+			return err
+		}
+	}
+	if err := tw.Close(); err != nil {
+		return err
+	}
+	return gz.Close()
+}
+
+func extractTarGz(archivePath, dstDir string) ([]string, error) {
+	f, err := os.Open(archivePath)
 	if err != nil {
 		return nil, err
 	}
-	prefix := BackupPrefix + "/"
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
 	var restored []string
-	for _, key := range keys {
-		if !strings.HasPrefix(key, prefix) {
-			continue
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
 		}
-		rel := strings.TrimPrefix(key, prefix)
-		if rel == "" || strings.Contains(rel, "..") || strings.HasPrefix(rel, "/") {
-			continue
+		if err != nil {
+			return nil, err
 		}
-		dest := filepath.Join(layout.ConfigDir(), filepath.FromSlash(rel))
+		clean := filepath.Clean(hdr.Name)
+		if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
+			return nil, fmt.Errorf("refusing unsafe archive path %q", hdr.Name)
+		}
+		dest := filepath.Join(dstDir, filepath.FromSlash(clean))
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 			return nil, err
 		}
-		uri := fmt.Sprintf("s3://%s/%s", BackupBucket, key)
-		if err := s3.Get(uri, dest); err != nil {
+		data, err := io.ReadAll(tr)
+		if err != nil {
 			return nil, err
 		}
-		restored = append(restored, rel)
+		if err := os.WriteFile(dest, data, 0o644); err != nil {
+			return nil, err
+		}
+		restored = append(restored, filepath.ToSlash(clean))
 	}
 	sort.Strings(restored)
-	if len(restored) > 0 {
-		if err := ValidateAll(layout); err != nil {
-			return nil, err
-		}
-	}
 	return restored, nil
 }
