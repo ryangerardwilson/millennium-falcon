@@ -467,6 +467,15 @@ PY
         cp -a "$plugin_dir" "$HOME/.config/omarchy/plugins/$plugin_id"
       done
     fi
+    if [[ -d "$HOME/.tesseract/app/omarchy/bar/modules" ]]; then
+      local mod_file mod_name
+      mkdir -p "$HOME/.config/omarchy/bar/modules"
+      for mod_file in "$HOME/.tesseract/app/omarchy/bar/modules"/tesseract.*; do
+        [[ -f "$mod_file" ]] || continue
+        mod_name="$(basename "$mod_file")"
+        install -m 0644 "$mod_file" "$HOME/.config/omarchy/bar/modules/$mod_name"
+      done
+    fi
   fi
 }
 
