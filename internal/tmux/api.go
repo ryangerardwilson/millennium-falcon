@@ -295,31 +295,42 @@ func (api *API) PaneAgentProcessPID(pane Pane, processes map[int]ProcessInfo, ch
 	return 0
 }
 
-func (api *API) paneHasGrokProcess(pane Pane, processes map[int]ProcessInfo, children map[int][]int) bool {
-	for _, process := range api.paneProcesses(pane, processes, children) {
-		if isGrokProcess(process) {
-			return true
-		}
+func (api *API) paneAgentKind(pane Pane, processes map[int]ProcessInfo, children map[int][]int) string {
+	if pane.PanePID <= 0 {
+		return ""
 	}
-	return false
+	queue := []int{pane.PanePID}
+	seen := map[int]bool{}
+	for len(queue) > 0 {
+		pid := queue[0]
+		queue = queue[1:]
+		if seen[pid] {
+			continue
+		}
+		seen[pid] = true
+		if process, ok := processes[pid]; ok {
+			if kind := processAgentKind(process); kind != "" {
+				return kind
+			}
+		}
+		queue = append(queue, children[pid]...)
+	}
+	return ""
 }
 
-func (api *API) paneHasClaudeProcess(pane Pane, processes map[int]ProcessInfo, children map[int][]int) bool {
-	for _, process := range api.paneProcesses(pane, processes, children) {
-		if isClaudeProcess(process) {
-			return true
-		}
+func processAgentKind(process ProcessInfo) string {
+	switch {
+	case isGrokProcess(process):
+		return "grok"
+	case isAgyProcess(process):
+		return "agy"
+	case isClaudeProcess(process):
+		return "claude"
+	case isCodexProcess(process):
+		return "codex"
+	default:
+		return ""
 	}
-	return false
-}
-
-func (api *API) paneHasAgyProcess(pane Pane, processes map[int]ProcessInfo, children map[int][]int) bool {
-	for _, process := range api.paneProcesses(pane, processes, children) {
-		if isAgyProcess(process) {
-			return true
-		}
-	}
-	return false
 }
 
 func (api *API) PaneHasBrowserProcess(pane Pane, processes map[int]ProcessInfo, children map[int][]int) bool {
@@ -493,12 +504,12 @@ func (api *API) ListSessionAgentStatuses() (map[string]AgentStatus, error) {
 		current := statuses[pane.SessionName]
 		tail := api.CapturePaneTail(pane.PaneID, 120)
 		working := false
-		switch {
-		case api.paneHasGrokProcess(pane, processes, children):
+		switch api.paneAgentKind(pane, processes, children) {
+		case "grok":
 			working = grokPaneTextShowsWorking(tail) || grokTitleShowsWorking(pane.Title)
-		case api.paneHasAgyProcess(pane, processes, children):
+		case "agy":
 			working = agyPaneTextShowsWorking(tail)
-		case api.paneHasClaudeProcess(pane, processes, children):
+		case "claude":
 			var until time.Time
 			working, until = stabilizeClaudeActivity(claudeTailActivity(tail), now, claudeHoldTime(claudeHolds[pane.PaneID]))
 			if until.IsZero() {
@@ -560,12 +571,12 @@ func (api *API) PaneWorking(paneID string) bool {
 			return false
 		}
 		tail := api.CapturePaneTail(pane.PaneID, 120)
-		switch {
-		case api.paneHasGrokProcess(pane, processes, children):
+		switch api.paneAgentKind(pane, processes, children) {
+		case "grok":
 			return grokPaneTextShowsWorking(tail) || grokTitleShowsWorking(pane.Title)
-		case api.paneHasAgyProcess(pane, processes, children):
+		case "agy":
 			return agyPaneTextShowsWorking(tail)
-		case api.paneHasClaudeProcess(pane, processes, children):
+		case "claude":
 			working, _ := stabilizeClaudeActivity(claudeTailActivity(tail), time.Now(), time.Time{})
 			return working
 		}
@@ -1118,8 +1129,84 @@ func (api *API) envList() []string {
 	return env
 }
 
+func processCommandTargets(args string) []string {
+	fields := strings.Fields(args)
+	if len(fields) == 0 {
+		return nil
+	}
+	i := 0
+	if filepath.Base(fields[0]) == "env" {
+		for i = 1; i < len(fields); i++ {
+			f := fields[i]
+			if f == "-u" || f == "-C" || f == "-S" {
+				i++
+				continue
+			}
+			if strings.HasPrefix(f, "-") || strings.Contains(f, "=") {
+				continue
+			}
+			break
+		}
+		if i >= len(fields) {
+			return nil
+		}
+	}
+	execToken := fields[i]
+	targets := []string{execToken}
+	if script := interpreterScriptTarget(filepath.Base(execToken), fields[i+1:]); script != "" {
+		targets = append(targets, script)
+	}
+	return targets
+}
+
+func interpreterScriptTarget(base string, rest []string) string {
+	switch base {
+	case "sh", "bash", "zsh":
+		for i := 0; i < len(rest); i++ {
+			f := rest[i]
+			if f == "--" {
+				if i+1 < len(rest) {
+					return rest[i+1]
+				}
+				return ""
+			}
+			if strings.HasPrefix(f, "-") {
+				if strings.Contains(f, "c") {
+					return ""
+				}
+				continue
+			}
+			return f
+		}
+	case "node", "nodejs", "bun", "deno", "python", "python3":
+		for i := 0; i < len(rest); i++ {
+			f := rest[i]
+			if f == "-e" || f == "--eval" || f == "-p" || f == "--print" || f == "-c" {
+				return ""
+			}
+			if f == "--require" || f == "-r" || f == "--import" || f == "--loader" || f == "-m" {
+				i++
+				continue
+			}
+			if strings.HasPrefix(f, "-") {
+				continue
+			}
+			return f
+		}
+	}
+	return ""
+}
+
 func isCodexProcess(process ProcessInfo) bool {
-	return process.Comm == "codex" || strings.Contains(process.Args, "/bin/codex") || strings.Contains(process.Args, "@openai/codex")
+	if process.Comm == "codex" {
+		return true
+	}
+	for _, target := range processCommandTargets(process.Args) {
+		if filepath.Base(target) == "codex" || strings.Contains(target, "@openai/codex") {
+			return true
+		}
+	}
+	return false
 }
 
 func codexProfileFromArgs(args string) string {
@@ -1139,49 +1226,45 @@ func isClaudeProcess(process ProcessInfo) bool {
 	if process.Comm == "claude" {
 		return true
 	}
-	args := process.Args
-	return strings.Contains(args, "/bin/claude") ||
-		strings.Contains(args, "/claude ") ||
-		strings.HasSuffix(args, "/claude")
+	for _, target := range processCommandTargets(process.Args) {
+		if filepath.Base(target) == "claude" {
+			return true
+		}
+	}
+	return false
 }
 
 func isAgyProcess(process ProcessInfo) bool {
 	if process.Comm == "agy" {
 		return true
 	}
-	args := strings.TrimSpace(process.Args)
-	return args == "agy" ||
-		strings.HasPrefix(args, "agy ") ||
-		strings.Contains(args, "/bin/agy") ||
-		strings.Contains(args, "/agy ") ||
-		strings.HasSuffix(args, "/agy")
+	for _, target := range processCommandTargets(process.Args) {
+		if filepath.Base(target) == "agy" {
+			return true
+		}
+	}
+	return false
 }
 
 func isGrokProcess(process ProcessInfo) bool {
 	if process.Comm == "grok" || isAgentHostName(process.Comm) {
 		return true
 	}
-	args := strings.TrimSpace(process.Args)
-	if args == "" {
-		return false
+	// Grok Build 2 is the agent-host binary. Launched as grok, argv[0] is the
+	// symlink path; launched as agent, the path stays under ~/.grok/bin.
+	// Inspect only the executable and interpreter script target so prompts or
+	// inline shell commands mentioning "grok" never misclassify another agent.
+	for _, target := range processCommandTargets(process.Args) {
+		base := filepath.Base(target)
+		if base == "grok" ||
+			isAgentHostName(base) ||
+			strings.Contains(target, "grok-build") ||
+			strings.Contains(target, "/.grok/bin/") ||
+			strings.Contains(base, "grok-agent-host") {
+			return true
+		}
 	}
-	// Grok Build 2 is the agent-host binary. Launched as grok, argv is the
-	// symlink path and ps has no trailing space after it. Launched as agent,
-	// the path stays under ~/.grok/bin.
-	if strings.Contains(args, " grok ") ||
-		strings.Contains(args, "/grok ") ||
-		strings.HasSuffix(args, "/grok") ||
-		strings.Contains(args, "grok-build") ||
-		strings.Contains(args, "grok --resume") ||
-		strings.Contains(args, ".grok/sessions") ||
-		strings.Contains(args, "/.grok/bin/") {
-		return true
-	}
-	base := args
-	if i := strings.IndexAny(args, " \t"); i >= 0 {
-		base = args[:i]
-	}
-	return isAgentHostName(filepath.Base(base))
+	return false
 }
 
 // isAgentHostName matches the unified CLI executable. ps truncates comm to

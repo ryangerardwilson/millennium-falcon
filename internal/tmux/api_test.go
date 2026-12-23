@@ -373,11 +373,40 @@ func TestIsGrokProcess(t *testing.T) {
 		{Comm: "bash", Args: "bash"},
 		{Comm: "agent", Args: "/usr/bin/agent"},
 		{Comm: "codex", Args: "codex"},
+		{Comm: "agy", Args: "/usr/bin/agy --settings {} --prompt-interactive Continue this work originally started in grok (now continuing in agy)."},
+		{Comm: "claude", Args: "/usr/bin/claude --resume abc Continue from grok"},
+		{Comm: "bash", Args: "bash -c rg grok /home/ryan/OpenSource/tesseract"},
 	}
 	for _, process := range rejected {
 		if isGrokProcess(process) {
 			t.Fatalf("recognized by mistake: comm=%q args=%q", process.Comm, process.Args)
 		}
+	}
+}
+
+func TestPaneAgentKindIgnoresForkPromptAndPrefersOuterAgent(t *testing.T) {
+	api := NewAPI(map[string]string{})
+	pane := Pane{PanePID: 100}
+	procs := map[int]ProcessInfo{
+		100: {PID: 100, Comm: "bash", Args: "-bash"},
+		101: {PID: 101, PPID: 100, Comm: "k2so", Args: "k2so fork ade 1 agy"},
+		102: {PID: 102, PPID: 101, Comm: "agy", Args: "/usr/bin/agy --settings {} --prompt-interactive Continue this work originally started in grok (now continuing in agy)."},
+		103: {PID: 103, PPID: 102, Comm: "bash", Args: "bash -c echo grok --resume 123"},
+	}
+	children := map[int][]int{
+		100: {101},
+		101: {102},
+		102: {103},
+	}
+	if got := api.paneAgentKind(pane, procs, children); got != "agy" {
+		t.Fatalf("paneAgentKind() = %q, want agy", got)
+	}
+
+	// Even if an outer agy pane spawns a child grok CLI command, BFS keeps agy.
+	procs[104] = ProcessInfo{PID: 104, PPID: 103, Comm: "grok", Args: "/home/user/.grok/bin/grok"}
+	children[103] = []int{104}
+	if got := api.paneAgentKind(pane, procs, children); got != "agy" {
+		t.Fatalf("paneAgentKind() with nested grok = %q, want agy", got)
 	}
 }
 

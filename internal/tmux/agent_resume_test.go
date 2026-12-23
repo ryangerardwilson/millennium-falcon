@@ -101,6 +101,11 @@ func TestAgyPaneTextShowsWorking(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "running background command in tray with truncated path and no footer",
+			text: "  Dry-run ECS task 2daf068ea18b498e9d4e13846462da52 is running on ade-\n  rebuild. waiting for the dry-run report before running the live\n  import.\n\n" + rule + "\n>\n" + rule + "\n  ● [13:03:35] SCRATCH=/home/ryan/.local/state/k2so/harness/session... running\n",
+			want: true,
+		},
+		{
 			name: "idle agy prompt",
 			text: "Done.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
 			want: false,
