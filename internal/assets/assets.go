@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	root "github.com/ryangerardwilson/tesseract"
+	root "github.com/ryangerardwilson/millennium-falcon"
 )
 
 func DefaultAppDir(home string) string {

@@ -25,16 +25,16 @@ func TestApplyRigWritesTheKeymapAndTheClock(t *testing.T) {
 	if code, _, errOut := env.run("snapshot", "rig"); code != 0 {
 		t.Fatalf("snapshot rig: %s", errOut)
 	}
-	rigBind := env.read(filepath.Join(env.home, ".tesseract", "rig", "hypr", "bindings.lua"))
+	rigBind := env.read(filepath.Join(env.home, ".mf", "rig", "hypr", "bindings.lua"))
 	if !strings.Contains(rigBind, "@HOME@/.config/hypr/open-tui-popup.sh") {
 		t.Fatalf("rig bindings = %s", rigBind)
 	}
-	rigShell := env.read(filepath.Join(env.home, ".tesseract", "rig", "omarchy", "shell.json"))
+	rigShell := env.read(filepath.Join(env.home, ".mf", "rig", "omarchy", "shell.json"))
 	if strings.Contains(rigShell, `"click"`) {
 		t.Fatalf("rig shell.json kept clock click = %s", rigShell)
 	}
 	// Even if a stale rig shell.json still holds a click key, apply rig strips it.
-	env.write(filepath.Join(env.home, ".tesseract", "rig", "omarchy", "shell.json"), `{
+	env.write(filepath.Join(env.home, ".mf", "rig", "omarchy", "shell.json"), `{
   "bar": {"centerAnchor": "tesseract.clock", "layout": {"center": [{"id": "tesseract.clock", "format": "HH:mm", "click": "@HOME@/.config/hypr/open-tui-popup.sh crusade"}]}},
   "plugins": [{"id": "tesseract.notify"}, {"id": "genie-metrics"}]
 }`)
@@ -75,8 +75,8 @@ func TestApplyRigReloadsHyprlandWhenGuardedHyprFileChanges(t *testing.T) {
 	}
 	t.Setenv("TESSERACT_OMARCHY_DIR", widgets)
 	env.write(filepath.Join(env.home, ".config", "hypr", "hyprland.lua"), entryLua+guardLine+"\n")
-	env.write(filepath.Join(env.home, ".tesseract", "rig", "hypr", "hyprland.lua"), entryLua+"-- updated\n"+guardLine+"\n")
-	env.write(filepath.Join(env.home, ".tesseract", "rig", "omarchy", "shell.json"), `{"bar":{"layout":{"center":[{"id":"tesseract.clock","format":"HH:mm"}]}}}`)
+	env.write(filepath.Join(env.home, ".mf", "rig", "hypr", "hyprland.lua"), entryLua+"-- updated\n"+guardLine+"\n")
+	env.write(filepath.Join(env.home, ".mf", "rig", "omarchy", "shell.json"), `{"bar":{"layout":{"center":[{"id":"tesseract.clock","format":"HH:mm"}]}}}`)
 
 	env.mustRun("apply", "rig")
 

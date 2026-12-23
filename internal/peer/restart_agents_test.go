@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
 )
 
 func TestRestartSessionsResumesAgyPaneViaPresenceFD(t *testing.T) {

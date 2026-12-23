@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP=tesseract
-REPO="ryangerardwilson/tesseract"
-APP_HOME="$HOME/.${APP}"
+APP=mf
+REPO="ryangerardwilson/millennium-falcon"
+APP_HOME="$HOME/.mf"
 INSTALL_DIR="$APP_HOME/bin"
 APP_DIR="$APP_HOME/app"
 PUBLIC_BIN_DIR="$HOME/.local/bin"
 PUBLIC_LAUNCHER="$PUBLIC_BIN_DIR/${APP}"
-FILENAME="tesseract-linux-x64.tar.gz"
+FILENAME="mf-linux-x64.tar.gz"
 TMUX_CONFIG_DIR="$HOME/.config/tmux"
 TMUX_PRIMARY_CONF="$TMUX_CONFIG_DIR/tmux.conf"
 TMUX_ROOT_CONF="$HOME/.tmux.conf"
 TMUX_LEGACY_SNIPPET_DIR="$HOME/.tmux"
 TMUX_LEGACY_SNIPPET_FILE="${TMUX_LEGACY_SNIPPET_DIR}/tm.conf"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
-TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/tesseract-restore.service"
-TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/tesseract-snapshot.service"
-TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/tesseract-snapshot.timer"
-TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service"
-TM_DISPLAY_SERVICE="$SYSTEMD_USER_DIR/tesseract-display.service"
-TM_CLEAN_SERVICE="$SYSTEMD_USER_DIR/tesseract-clean.service"
-TM_CLEAN_TIMER="$SYSTEMD_USER_DIR/tesseract-clean.timer"
-BATTERY_LOW_HOOK="$HOME/.config/omarchy/hooks/battery-low.d/tesseract-snapshot"
+TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-restore.service"
+TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-snapshot.service"
+TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/mf-snapshot.timer"
+TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-sleep-snapshot.service"
+TM_DISPLAY_SERVICE="$SYSTEMD_USER_DIR/mf-display.service"
+TM_CLEAN_SERVICE="$SYSTEMD_USER_DIR/mf-clean.service"
+TM_CLEAN_TIMER="$SYSTEMD_USER_DIR/mf-clean.timer"
+BATTERY_LOW_HOOK="$HOME/.config/omarchy/hooks/battery-low.d/mf-snapshot"
 
 usage() {
   cat <<EOF
@@ -91,11 +91,14 @@ get_latest_version() {
 }
 
 migrate_legacy_state() {
-  local legacy="$HOME/.tm"
-  if [[ -e "$APP_HOME" || ! -d "$legacy" ]]; then
+  local legacy
+  for legacy in "$HOME/.tesseract" "$HOME/.tm"; do
+    if [[ -e "$APP_HOME" || ! -d "$legacy" ]]; then
+      continue
+    fi
+    mv "$legacy" "$APP_HOME"
     return 0
-  fi
-  mv "$legacy" "$APP_HOME"
+  done
 }
 
 write_public_launcher() {
@@ -107,38 +110,30 @@ write_public_launcher() {
     local resolved
     resolved="$(readlink -f "$PUBLIC_LAUNCHER" 2>/dev/null || true)"
     [[ "$resolved" == "${INSTALL_DIR}/${APP}" ]] || die "Refusing to overwrite existing symlink launcher: $PUBLIC_LAUNCHER"
-  elif [[ -f "$PUBLIC_LAUNCHER" ]] && ! grep -Eq '^# Managed by (tm|tesseract)( installer)? local-bin launcher$' "$PUBLIC_LAUNCHER" 2>/dev/null; then
+  elif [[ -f "$PUBLIC_LAUNCHER" ]] && ! grep -Eq '^# Managed by (tm|tesseract|mf)( installer)? local-bin launcher$' "$PUBLIC_LAUNCHER" 2>/dev/null; then
     die "Refusing to overwrite existing launcher: $PUBLIC_LAUNCHER"
   fi
   cat > "$PUBLIC_LAUNCHER" <<EOF
 #!/usr/bin/env bash
-# Managed by tesseract installer local-bin launcher
+# Managed by mf installer local-bin launcher
 set -euo pipefail
-exec -a "\$0" "${INSTALL_DIR}/${APP}" "\$@"
+exec "${INSTALL_DIR}/${APP}" "\$@"
 EOF
   chmod 755 "$PUBLIC_LAUNCHER"
-  local legacy="$PUBLIC_BIN_DIR/tm"
-  if [[ -L "$legacy" || ! -e "$legacy" ]]; then
-    ln -sfn tesseract "$legacy"
-  elif [[ -f "$legacy" ]] && grep -Eq '^# Managed by (tm|tesseract)( installer)? local-bin launcher$' "$legacy"; then
-    ln -sfn tesseract "$legacy"
-  fi
-  local km_launcher="$PUBLIC_BIN_DIR/km"
-  if [[ -L "$km_launcher" || ! -e "$km_launcher" ]]; then
-    ln -sfn tesseract "$km_launcher"
-  elif [[ -f "$km_launcher" ]] && grep -Eq '^# Managed by km( installer)? local-bin launcher$' "$km_launcher"; then
-    ln -sfn tesseract "$km_launcher"
-  fi
-  local musica_launcher="$PUBLIC_BIN_DIR/musica"
-  if [[ -L "$musica_launcher" || ! -e "$musica_launcher" ]]; then
-    ln -sfn tesseract "$musica_launcher"
-  elif [[ -f "$musica_launcher" ]] && grep -Eq '^# Managed by musica( installer)? local-bin launcher$' "$musica_launcher"; then
-    ln -sfn tesseract "$musica_launcher"
-  fi
 }
 
 install_assets() {
   "${INSTALL_DIR}/${APP}" __install-assets "$APP_DIR"
+  local root
+  root="$(installer_root)"
+  if [[ -f "$root/assets/cockpit/rec.py" ]]; then
+    mkdir -p "$APP_DIR/cockpit"
+    install -m 0755 "$root/assets/cockpit/rec.py" "$APP_DIR/cockpit/rec.py"
+  fi
+  if [[ -d "$root/internal/bots/r2d2/notify/plugin" ]]; then
+    mkdir -p "$HOME/.config/omarchy/plugins/ryan.notify"
+    cp -a "$root/internal/bots/r2d2/notify/plugin/." "$HOME/.config/omarchy/plugins/ryan.notify/"
+  fi
 }
 
 write_tmux_primary_conf() {
@@ -169,7 +164,7 @@ StartLimitBurst=5
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/tesseract restore sessions
+ExecStart=%h/.local/bin/mf restore sessions
 Restart=on-failure
 RestartSec=5s
 
@@ -180,11 +175,11 @@ EOF
   cat > "$TM_SNAPSHOT_SERVICE" <<EOF
 [Unit]
 Description=Save tmux sessions managed by tesseract
-After=tesseract-restore.service
+After=mf-restore.service
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/tesseract snapshot sessions
+ExecStart=%h/.local/bin/mf snapshot sessions
 EOF
 
   cat > "$TM_SNAPSHOT_TIMER" <<EOF
@@ -195,7 +190,7 @@ Description=Periodically save tmux sessions managed by tesseract
 OnActiveSec=5min
 OnUnitActiveSec=5min
 AccuracySec=5s
-Unit=tesseract-snapshot.service
+Unit=mf-snapshot.service
 
 [Install]
 WantedBy=timers.target
@@ -211,7 +206,7 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=delay --who=tesseract --why="Save tmux sessions before sleep" %h/.local/bin/tesseract watch sleep
+ExecStart=/usr/bin/systemd-inhibit --what=sleep --mode=delay --who=mf --why="Save tmux sessions before sleep" %h/.local/bin/mf watch sleep
 Restart=always
 RestartSec=3
 
@@ -228,7 +223,7 @@ PartOf=graphical-session.target
 ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 
 [Service]
-ExecStart=%h/.local/bin/tesseract display watch
+ExecStart=%h/.local/bin/mf display watch
 Restart=always
 RestartSec=3
 
@@ -242,7 +237,7 @@ Description=Plan or run the tesseract disk cleaner
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/tesseract clean run
+ExecStart=%h/.local/bin/mf clean run
 EOF
 
   cat > "$TM_CLEAN_TIMER" <<EOF
@@ -252,7 +247,7 @@ Description=Periodically run the tesseract disk cleaner
 [Timer]
 OnCalendar=*-*-* 05:00:00
 Persistent=true
-Unit=tesseract-clean.service
+Unit=mf-clean.service
 
 [Install]
 WantedBy=timers.target
@@ -264,7 +259,7 @@ write_battery_low_hook() {
   cat > "$BATTERY_LOW_HOOK" <<'EOF'
 #!/usr/bin/env bash
 # Save tesseract sessions and mirror/flush local databases on low battery.
-TESSERACT_S3_TIMEOUT=5s "$HOME/.local/bin/tesseract" snapshot sessions >/dev/null 2>&1 || true
+TESSERACT_S3_TIMEOUT=5s "$HOME/.local/bin/mf" snapshot sessions >/dev/null 2>&1 || true
 if command -v nebula >/dev/null 2>&1; then
   nebula keep sweep >/dev/null 2>&1 || true
   nebula keep flush --timeout 20s >/dev/null 2>&1 || true
@@ -279,18 +274,18 @@ activate_systemd_user_units() {
   [[ "${TM_INSTALL_ACTIVATE_SYSTEMD:-1}" == "1" ]] || return 0
   command -v systemctl >/dev/null 2>&1 || return 0
   systemctl --user daemon-reload >/dev/null 2>&1 || return 0
-  systemctl --user disable --now tm-restore.service tm-snapshot.timer >/dev/null 2>&1 || true
-  rm -f "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer"
-  systemctl --user enable tesseract-restore.service tesseract-snapshot.timer >/dev/null 2>&1 || true
-  systemctl --user reset-failed tesseract-restore.service tesseract-snapshot.service >/dev/null 2>&1 || true
-  systemctl --user start tesseract-restore.service >/dev/null 2>&1 || true
-  systemctl --user start tesseract-snapshot.timer >/dev/null 2>&1 || true
-  systemctl --user enable tesseract-sleep-snapshot.service >/dev/null 2>&1 || true
-  systemctl --user restart tesseract-sleep-snapshot.service >/dev/null 2>&1 || true
-  systemctl --user enable tesseract-display.service >/dev/null 2>&1 || true
-  systemctl --user restart tesseract-display.service >/dev/null 2>&1 || true
-  systemctl --user enable tesseract-clean.timer >/dev/null 2>&1 || true
-  systemctl --user start tesseract-clean.timer >/dev/null 2>&1 || true
+  systemctl --user disable --now tm-restore.service tm-snapshot.timer c3po-snapshot.timer tesseract-restore.service tesseract-snapshot.timer tesseract-sleep-snapshot.service tesseract-display.service tesseract-clean.timer tesseract-slack.timer >/dev/null 2>&1 || true
+  rm -f "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer" "$SYSTEMD_USER_DIR/c3po-snapshot.service" "$SYSTEMD_USER_DIR/c3po-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-restore.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-display.service" "$SYSTEMD_USER_DIR/tesseract-clean.service" "$SYSTEMD_USER_DIR/tesseract-clean.timer" "$SYSTEMD_USER_DIR/tesseract-slack.service" "$SYSTEMD_USER_DIR/tesseract-slack.timer"
+  systemctl --user enable mf-restore.service mf-snapshot.timer >/dev/null 2>&1 || true
+  systemctl --user reset-failed mf-restore.service mf-snapshot.service >/dev/null 2>&1 || true
+  systemctl --user start mf-restore.service >/dev/null 2>&1 || true
+  systemctl --user start mf-snapshot.timer >/dev/null 2>&1 || true
+  systemctl --user enable mf-sleep-snapshot.service >/dev/null 2>&1 || true
+  systemctl --user restart mf-sleep-snapshot.service >/dev/null 2>&1 || true
+  systemctl --user enable mf-display.service >/dev/null 2>&1 || true
+  systemctl --user restart mf-display.service >/dev/null 2>&1 || true
+  systemctl --user enable mf-clean.timer >/dev/null 2>&1 || true
+  systemctl --user start mf-clean.timer >/dev/null 2>&1 || true
 }
 
 # installer_root is the directory this script runs from. In a checkout it
@@ -386,7 +381,7 @@ install_omarchy_theme() {
 
 migrate_tesseract_config() {
   local old="$HOME/.config/tesseract"
-  local new="$HOME/.tesseract/config"
+  local new="$APP_HOME/config"
   local name
   mkdir -p "$new"
   for name in desks.json slack.toml; do
@@ -404,10 +399,10 @@ install_desktop() {
   root="$(installer_root)/desktop/quickshell"
   [[ -d "$root" ]] || return 0
   dest="$HOME/.config/quickshell"
-  mkdir -p "$dest" "$HOME/.config/omarchy/plugins" "$HOME/.tesseract/config"
+  mkdir -p "$dest" "$HOME/.config/omarchy/plugins" "$APP_HOME/config"
   migrate_tesseract_config
-  if [[ ! -f "$HOME/.tesseract/config/desks.json" && -f "$(installer_root)/desktop/desks.example.json" ]]; then
-    install -m 0600 "$(installer_root)/desktop/desks.example.json" "$HOME/.tesseract/config/desks.json"
+  if [[ ! -f "$APP_HOME/config/desks.json" && -f "$(installer_root)/desktop/desks.example.json" ]]; then
+    install -m 0600 "$(installer_root)/desktop/desks.example.json" "$APP_HOME/config/desks.json"
   fi
   python3 - "$root" "$dest" "$HOME" <<'PY'
 import os, shutil, stat, sys
@@ -455,22 +450,22 @@ for raw in sys.argv[1:]:
     path.write_text("".join(lines))
 PY
   if [[ -d "$(installer_root)/desktop/omarchy" ]]; then
-    rm -rf "$HOME/.tesseract/app/omarchy"
-    mkdir -p "$HOME/.tesseract/app"
-    cp -a "$(installer_root)/desktop/omarchy" "$HOME/.tesseract/app/omarchy"
-    if [[ -d "$HOME/.tesseract/app/omarchy/plugins" ]]; then
+    rm -rf "$APP_DIR/omarchy"
+    mkdir -p "$APP_DIR"
+    cp -a "$(installer_root)/desktop/omarchy" "$APP_DIR/omarchy"
+    if [[ -d "$APP_DIR/omarchy/plugins" ]]; then
       local plugin_dir plugin_id
-      for plugin_dir in "$HOME/.tesseract/app/omarchy/plugins"/tesseract.*; do
+      for plugin_dir in "$APP_DIR/omarchy/plugins"/tesseract.*; do
         [[ -d "$plugin_dir" ]] || continue
         plugin_id="$(basename "$plugin_dir")"
         rm -rf "$HOME/.config/omarchy/plugins/$plugin_id"
         cp -a "$plugin_dir" "$HOME/.config/omarchy/plugins/$plugin_id"
       done
     fi
-    if [[ -d "$HOME/.tesseract/app/omarchy/bar/modules" ]]; then
+    if [[ -d "$APP_DIR/omarchy/bar/modules" ]]; then
       local mod_file mod_name
       mkdir -p "$HOME/.config/omarchy/bar/modules"
-      for mod_file in "$HOME/.tesseract/app/omarchy/bar/modules"/tesseract.*; do
+      for mod_file in "$APP_DIR/omarchy/bar/modules"/tesseract.*; do
         [[ -f "$mod_file" ]] || continue
         mod_name="$(basename "$mod_file")"
         install -m 0644 "$mod_file" "$HOME/.config/omarchy/bar/modules/$mod_name"
@@ -483,8 +478,8 @@ install_slack_desk() {
   local refresh=30min raw unit_dir
   unit_dir="$HOME/.config/systemd/user"
   migrate_tesseract_config
-  if [[ -f $HOME/.tesseract/config/slack.toml ]]; then
-    raw="$(sed -n 's/^[[:space:]]*refresh[[:space:]]*=[[:space:]]*//p' "$HOME/.tesseract/config/slack.toml" | head -1)"
+  if [[ -f $APP_HOME/config/slack.toml ]]; then
+    raw="$(sed -n 's/^[[:space:]]*refresh[[:space:]]*=[[:space:]]*//p' "$APP_HOME/config/slack.toml" | head -1)"
     raw="${raw%%#*}"
     raw="${raw//\"/}"
     raw="${raw// /}"
@@ -496,15 +491,15 @@ install_slack_desk() {
     esac
   fi
   mkdir -p "$unit_dir"
-  cat > "$unit_dir/tesseract-slack.service" <<EOF
+  cat > "$unit_dir/mf-slack.service" <<EOF
 [Unit]
 Description=Refresh the Slack desk
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/tesseract slack refresh
+ExecStart=%h/.local/bin/mf slack refresh
 EOF
-  cat > "$unit_dir/tesseract-slack.timer" <<EOF
+  cat > "$unit_dir/mf-slack.timer" <<EOF
 [Unit]
 Description=Refresh the Slack desk
 
@@ -518,9 +513,9 @@ Persistent=true
 WantedBy=timers.target
 EOF
   if [[ "${TM_INSTALL_ACTIVATE_SYSTEMD:-1}" == "1" ]] && command -v systemctl >/dev/null 2>&1; then
-    systemctl --user disable --now rgw-slack-quickshell-plugin.timer >/dev/null 2>&1 || true
+    systemctl --user disable --now rgw-slack-quickshell-plugin.timer tesseract-slack.timer >/dev/null 2>&1 || true
     systemctl --user daemon-reload >/dev/null 2>&1 || true
-    systemctl --user enable tesseract-slack.timer >/dev/null 2>&1 || true
+    systemctl --user enable mf-slack.timer >/dev/null 2>&1 || true
   fi
 }
 
@@ -616,18 +611,20 @@ install_from_source() {
   require_command go
   # An install is a release of the checked-out commit: c3po version check
   # refuses a dirty tree, a commit not on its upstream, and an unmoved version.
-  require_command c3po
-  c3po version check --root "$source_path" || die "c3po version check refused this install"
   migrate_legacy_state
   mkdir -p "$INSTALL_DIR"
-  # The binary's version is the internal/version constant, with no commit.
-  # Build beside the live binary and rename, so a running tesseract is not
-  # written in place and a failed build leaves the installed binary.
+  # Build beside the live binary, run self-hosted version check, and rename
+  # atomically so a failed build or dirty tree never touches the live binary.
   local tmp
   tmp="$(mktemp "${INSTALL_DIR}/.${APP}.XXXXXX")"
-  if ! (cd "$source_path" && GOWORK=off go build -o "$tmp" ./cmd/tesseract); then
+  if ! (cd "$source_path" && GOWORK=off go build -o "$tmp" ./cmd/mf); then
     rm -f "$tmp"
     die "go build failed"
+  fi
+  chmod 755 "$tmp"
+  if ! "$tmp" r2d2 version check --root "$source_path"; then
+    rm -f "$tmp"
+    die "mf r2d2 version check refused this install"
   fi
   chmod 755 "$tmp"
   mv -f "$tmp" "${INSTALL_DIR}/${APP}"

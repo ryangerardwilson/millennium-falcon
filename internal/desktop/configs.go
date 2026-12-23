@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ryangerardwilson/tesseract/internal/assets"
+	"github.com/ryangerardwilson/millennium-falcon/internal/assets"
 )
 
 // applyAlacritty writes the embedded personal Alacritty configuration to

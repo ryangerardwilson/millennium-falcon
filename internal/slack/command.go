@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/ryangerardwilson/tesseract/internal/slack/app"
+	"github.com/ryangerardwilson/millennium-falcon/internal/slack/app"
 )
 
 // Command runs one slack desk command. Exit status is 0 or 1.

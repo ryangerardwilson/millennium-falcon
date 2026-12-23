@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // SuperSessionName is the permanent session that holds super agents.

@@ -3,7 +3,7 @@ package browser
 import (
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 type BrowserState struct {

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // firstPane is the id of the session's leftmost pane.

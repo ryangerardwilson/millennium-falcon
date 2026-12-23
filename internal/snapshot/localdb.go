@@ -1,6 +1,6 @@
 package snapshot
 
-import "github.com/ryangerardwilson/tesseract/internal/appdb"
+import "github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 
 // The application owns this sqlite file, kept by internal/appdb. Nebula sql
 // is the Postgres interface and is not called. Nebula s3 backs the file up.

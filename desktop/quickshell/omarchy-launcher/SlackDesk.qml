@@ -151,7 +151,7 @@ Item {
     function reload() {
         if (showProc.running)
             return;
-        showProc.command = ["@HOME@/.local/bin/tesseract", "slack", "show"];
+        showProc.command = ["@HOME@/.local/bin/mf", "slack", "show"];
         showProc.running = true;
     }
 
@@ -218,7 +218,7 @@ Item {
         desk.openExited = false;
         desk.openStreamDone = false;
         desk.errorText = "";
-        openProc.command = ["@HOME@/.local/bin/tesseract", "slack", "open", String(ws.preset), String(item.message_id)];
+        openProc.command = ["@HOME@/.local/bin/mf", "slack", "open", String(ws.preset), String(item.message_id)];
         openProc.running = true;
     }
 
@@ -234,7 +234,7 @@ Item {
         var ws = desk.currentWorkspace();
         if (!item || !ws || readProc.running)
             return;
-        readProc.command = ["@HOME@/.local/bin/tesseract", "slack", "read", String(ws.preset), String(item.message_id)];
+        readProc.command = ["@HOME@/.local/bin/mf", "slack", "read", String(ws.preset), String(item.message_id)];
         readProc.running = true;
     }
 

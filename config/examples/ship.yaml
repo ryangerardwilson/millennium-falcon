@@ -1,0 +1,10 @@
+version: 1
+desks: []
+plugins: []
+slack:
+  refresh: 30m
+  browser: /usr/bin/google-chrome-stable
+km:
+  enabled: true
+cockpit:
+  editor: vim

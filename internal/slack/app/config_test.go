@@ -15,7 +15,7 @@ func TestSlackConfigReadsTheDeskFile(t *testing.T) {
 	t.Setenv("SLK_GLM", "")
 	t.Setenv("SLK_CONFIG", "")
 	t.Setenv("SLK_BROWSER", "")
-	dir := filepath.Join(home, ".tesseract", "config")
+	dir := filepath.Join(home, ".mf", "config")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestSlackConfigReadsThePreviousDeskFile(t *testing.T) {
 func TestRefreshEveryIgnoresABadDuration(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	dir := filepath.Join(home, ".tesseract", "config")
+	dir := filepath.Join(home, ".mf", "config")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

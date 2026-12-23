@@ -11,7 +11,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/ryangerardwilson/tesseract/internal/gitgate"
+	"github.com/ryangerardwilson/millennium-falcon/internal/gitgate"
 )
 
 // themeName is the Omarchy theme tesseract ships.

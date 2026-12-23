@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ryangerardwilson/tesseract/internal/quickshell"
-	"github.com/ryangerardwilson/tesseract/internal/space"
-	"github.com/ryangerardwilson/tesseract/internal/spacenav"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/quickshell"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
+	"github.com/ryangerardwilson/millennium-falcon/internal/spacenav"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // isSpaceCommand reports whether argv is one of the Hyprland space forms.

@@ -25,22 +25,22 @@ func homeDir() string {
 }
 
 func rigRoot() string {
-	return filepath.Join(homeDir(), ".tesseract", "rig")
+	return filepath.Join(homeDir(), ".mf", "rig")
 }
 
 func pluginStore() string {
-	return filepath.Join(homeDir(), ".tesseract", "plugins")
+	return filepath.Join(homeDir(), ".mf", "plugins")
 }
 
 func pluginListPath() string {
-	return filepath.Join(homeDir(), ".tesseract", "config", "plugins.json")
+	return filepath.Join(homeDir(), ".mf", "config", "plugins.json")
 }
 
 func productOmarchyDir() string {
 	if dir := os.Getenv("TESSERACT_OMARCHY_DIR"); dir != "" {
 		return dir
 	}
-	return filepath.Join(homeDir(), ".tesseract", "app", "omarchy")
+	return filepath.Join(homeDir(), ".mf", "app", "omarchy")
 }
 
 func snapshotRig(out io.Writer) error {
@@ -70,7 +70,7 @@ func snapshotRig(out io.Writer) error {
 	if err := writeFile(pluginListPath(), append(list, '\n')); err != nil {
 		return err
 	}
-	fmt.Fprintln(out, "the desktop rig is saved in ~/.tesseract/rig")
+	fmt.Fprintln(out, "the desktop rig is saved in ~/.mf/rig")
 	return nil
 }
 
@@ -173,7 +173,7 @@ func hyprEntryHasGuard() bool {
 
 func applyRig(out io.Writer, errOut io.Writer) error {
 	if _, err := os.Stat(filepath.Join(rigRoot(), "omarchy", "shell.json")); err != nil {
-		return fmt.Errorf("no desktop rig in ~/.tesseract/rig; run tesseract snapshot rig")
+		return fmt.Errorf("no desktop rig in ~/.mf/rig; run tesseract snapshot rig")
 	}
 	home := homeDir()
 	hyprChanged, err := copyTreeChanged(filepath.Join(rigRoot(), "hypr"), filepath.Join(home, ".config", "hypr"), "@HOME@", false)

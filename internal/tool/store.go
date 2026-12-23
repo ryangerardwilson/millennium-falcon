@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 const databaseName = "tesseract-tools"

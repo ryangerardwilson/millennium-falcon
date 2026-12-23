@@ -1,0 +1,16 @@
+version: 1
+crypt: nebula
+nebula: nebula
+launcher:
+  path: .config/hypr/launch-chromium-devtools.sh
+ship:
+  run:
+    - list desktop
+  stage:
+    - set
+    - register
+    - unregister
+    - apply desktop
+    - apply theme
+    - snapshot desktop
+    - restore desktop

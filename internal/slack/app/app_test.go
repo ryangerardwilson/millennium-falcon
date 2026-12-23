@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 func TestApplyClassKeepsDMsTagsAndAware(t *testing.T) {

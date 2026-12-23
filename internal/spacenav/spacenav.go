@@ -9,8 +9,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/ryangerardwilson/tesseract/internal/browser"
-	"github.com/ryangerardwilson/tesseract/internal/space"
+	"github.com/ryangerardwilson/millennium-falcon/internal/browser"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 )
 
 type model struct {

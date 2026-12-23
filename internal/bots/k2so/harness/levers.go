@@ -1,0 +1,36 @@
+package harness
+
+// opLevers names the lever of every operation the broker serves: refused
+// when its guard says no, reversible for a content-bearing change it did
+// not judge, verified when it checked the outcome or only read. An
+// operation missing here fails TestEveryBrokerOperationNamesItsLever.
+var opLevers = map[string]string{
+	"patch":     "reversible: the broker writes the Session's worktree on its branch",
+	"create":    "reversible: the broker writes the Session's worktree on its branch",
+	"append":    "reversible: the broker writes the Session's worktree on its branch",
+	"delete":    "reversible: the broker writes the Session's worktree on its branch",
+	"move":      "reversible: the broker writes the Session's worktree on its branch",
+	"apply":     "reversible: the broker writes the Session's worktree on its branch",
+	"spawn":     "reversible: the child works on its own branch until merged",
+	"task":      "reversible: the task Session works on its own branch",
+	"merge":     "verified when the checks pass on the merged result, reversible when one fails and the merge is reversed",
+	"commit":    "reversible: the commit sits on the Session's branch",
+	"land":      "reversible: it fast-forwards a clean [[task]] checkout, or the branch the task was cut from, to a task branch, and pushes only a fast-forward; the reflog holds the commit it left",
+	"install":   "reversible: the broker runs a clean pushed [[task]] checkout's install.sh outside the sandbox and does not judge the installed files",
+	"taskapply": "reversible: the broker applies a diff from a task's scratch in that task's worktree, on its branch, and does not judge the content",
+	"fetch":     "verified: it only updates refs/remotes/<remote>/<branch>",
+	"rebase":    "reversible: it replays only the target Session's own branch in its worktree",
+	"push":      "reversible: it sends HEAD to the named branch without a force and refuses a non-fast-forward",
+	"lease":     "reversible: the lease is released when the Session closes",
+	"release":   "reversible: a released lease can be taken again",
+	"tesseract": "verified for list desktop, reversible for a stage",
+	"gh":        "verified for a read and a merge re-read as MERGED, reversible for pr create and a stage",
+	"crypt":     "verified: a nebula crypt read run outside the sandbox; a write is refused",
+	"aws":       "reversible: the operator's aws, run outside the sandbox as their terminal would; the broker does not judge the command",
+	"container": "reversible: the operator's docker, podman, or supabase, run outside the sandbox as their terminal would; the broker does not judge the command",
+	"agentread": "verified: an agent's help, version, or grok export, run with only the calling Session's scratch writable; it opens no Session",
+	"passmap":   "verified: a read of the credential map's names, orgs, and repos; no secret",
+	"clippy":    "reversible: writes text to the operator's clipboard through wl-copy outside the sandbox; never reads the clipboard or exposes Wayland",
+	"launcher":  "reversible: a stage, applied by the operator with a backup",
+	"whoami":    "verified: a read; a peerless Session first takes the peer tesseract names for its pane",
+}

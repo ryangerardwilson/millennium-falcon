@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 func isolateSQLX(t *testing.T, home string) {

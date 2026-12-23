@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 // databaseName is the fourth tesseract sqlite file, beside tesseract,

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/assets"
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/assets"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 const Usage = "valid shape: tesseract quickshell list | tesseract quickshell select <name>"

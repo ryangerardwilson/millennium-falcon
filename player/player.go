@@ -5,7 +5,7 @@ package player
 import (
 	"io"
 
-	"github.com/ryangerardwilson/tesseract/internal/musica/cli"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/cli"
 )
 
 // Run runs the musica player command with args. No arguments show the saved

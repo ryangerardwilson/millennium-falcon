@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // privateServer starts a tmux server on its own socket with no config and

@@ -21,7 +21,8 @@ umask 077
 load_token() {
   local variable="$1"
   local op_ref="$2"
-  local token_file="${OP_SERVICE_ACCOUNT_TOKEN_FILE:-$HOME/.config/c3po/pass/service-account-token}"
+  local token_file="${OP_SERVICE_ACCOUNT_TOKEN_FILE:-$HOME/.mf/secrets/r2d2/pass/service-account-token}"
+  [[ -r "$token_file" ]] || token_file="$HOME/.config/c3po/pass/service-account-token"
   local value
 
   [[ -n "${!variable:-}" ]] && return 0

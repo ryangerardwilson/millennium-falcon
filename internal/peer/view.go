@@ -6,19 +6,19 @@ import (
 	"io"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // View is one peer as tesseract list peers shows it: where it sits now from
 // tmux, and what k2so says about it. tesseract keeps none of k2so's state.
 type View struct {
-	Address     string `json:"address"`
-	Peer        string `json:"peer"`
-	Kind        string `json:"kind"`
-	Pane        string `json:"pane"`
-	Command     string `json:"command"`
-	Session     string `json:"session"`
-	Agent       string `json:"agent"`
+	Address string `json:"address"`
+	Peer    string `json:"peer"`
+	Kind    string `json:"kind"`
+	Pane    string `json:"pane"`
+	Command string `json:"command"`
+	Session string `json:"session"`
+	Agent   string `json:"agent"`
 	// Stale is true when the peer's Session started with another harness
 	// than the installed k2so; the operator restarts it by hand.
 	Stale bool `json:"stale"`

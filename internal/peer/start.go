@@ -11,8 +11,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // An agent start asks tesseract where its pane is, and tesseract makes the

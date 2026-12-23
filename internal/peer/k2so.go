@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // k2so runs one k2so command with the API's environment and returns its

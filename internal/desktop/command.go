@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 // errHyprInGit answers register and unregister of a bind or layer rule.

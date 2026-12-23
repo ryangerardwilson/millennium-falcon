@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/ryangerardwilson/tesseract"
+const modulePath = "github.com/ryangerardwilson/millennium-falcon"
 
 func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 	// allowedImports is the dependency rule for every package in this module:
@@ -18,48 +18,53 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 	// no adapter or UI package; UI and entry packages depend on them, not the
 	// reverse. A new package fails this test until it is given a row.
 	allowedImports := map[string][]string{
-		"":                           nil,
-		"cmd/tesseract":              {"internal/cli"},
-		"internal/appdb":             nil,
-		"internal/assets":            {""},
-		"internal/browser":           {"internal/quickshell", "internal/snapshot", "internal/space", "internal/tmux"},
-		"internal/clean":             nil,
-		"internal/cli":               {"internal/assets", "internal/browser", "internal/clean", "internal/desktop", "internal/display", "internal/gitgate", "internal/keyd", "internal/musica/cli", "internal/peer", "internal/quickshell", "internal/reboot", "internal/slack", "internal/sleepwatch", "internal/snapshot", "internal/space", "internal/spacenav", "internal/tmux", "internal/tool", "internal/version"},
-		"internal/slack":             {"internal/slack/app"},
-		"internal/slack/app":         {"internal/version"},
-		"internal/sleepwatch":        nil,
-		"internal/desktop":           {"internal/appdb", "internal/assets", "internal/gitgate", "internal/tool"},
-		"internal/display":           nil,
-		"internal/gitgate":           nil,
-		"internal/keyd":              nil,
-		"internal/musica/app":        {"internal/musica/config", "internal/musica/download", "internal/musica/library", "internal/musica/player", "internal/musica/session", "internal/musica/store", "internal/musica/visualizer"},
-		"internal/musica/cli":        {"internal/musica/app", "internal/musica/cloud", "internal/musica/config", "internal/musica/download", "internal/musica/session", "internal/musica/store", "internal/version"},
-		"internal/musica/cloud":      {"internal/musica/library"},
-		"internal/musica/config":     nil,
-		"internal/musica/download":   {"internal/musica/cloud", "internal/musica/library", "internal/musica/store"},
-		"internal/musica/library":    nil,
-		"internal/musica/player":     nil,
-		"internal/musica/session":    nil,
-		"internal/musica/store":      nil,
-		"internal/musica/visualizer": nil,
-		"internal/peer":              {"internal/appdb", "internal/snapshot", "internal/tmux"},
-		"internal/quickshell":        {"internal/assets", "internal/snapshot", "internal/tmux"},
-		"internal/reboot":            {"internal/appdb", "internal/snapshot", "internal/tmux"},
-		"internal/snapshot":          {"internal/appdb", "internal/tmux"},
-		"internal/space":             nil,
-		"internal/spacenav":          {"internal/browser", "internal/space"},
-		"internal/tmux":              nil,
-		"internal/tool":              {"internal/appdb"},
-		"internal/version":           nil,
-		"player":                     {"internal/musica/cli"},
+		"":                             nil,
+		"cmd/mf":                       {"internal/bots/c3po", "internal/bots/k2so", "internal/bots/r2d2", "internal/bots/r3x/cli", "internal/cli", "internal/cockpit", "internal/core/config"},
+		"cmd/tesseract":                {"internal/cli"},
+		"internal/appdb":               nil,
+		"internal/assets":              {""},
+		"internal/browser":             {"internal/quickshell", "internal/snapshot", "internal/space", "internal/tmux"},
+		"internal/clean":               nil,
+		"internal/core/brokerwire":     nil,
+		"internal/core/config":         {"internal/core/paths"},
+		"internal/core/paths":          nil,
+		"internal/cli":                 {"internal/assets", "internal/browser", "internal/clean", "internal/desktop", "internal/display", "internal/gitgate", "internal/keyd", "internal/bots/r3x/cli", "internal/peer", "internal/quickshell", "internal/reboot", "internal/slack", "internal/sleepwatch", "internal/snapshot", "internal/space", "internal/spacenav", "internal/tmux", "internal/tool", "internal/version"},
+		"internal/slack":               {"internal/slack/app"},
+		"internal/slack/app":           {"internal/version"},
+		"internal/sleepwatch":          nil,
+		"internal/desktop":             {"internal/appdb", "internal/assets", "internal/gitgate", "internal/tool"},
+		"internal/display":             nil,
+		"internal/gitgate":             nil,
+		"internal/keyd":                nil,
+		"internal/bots/r3x/app":        {"internal/bots/r3x/config", "internal/bots/r3x/download", "internal/bots/r3x/library", "internal/bots/r3x/player", "internal/bots/r3x/session", "internal/bots/r3x/store", "internal/bots/r3x/visualizer"},
+		"internal/bots/r3x/cli":        {"internal/bots/r3x/app", "internal/bots/r3x/cloud", "internal/bots/r3x/config", "internal/bots/r3x/download", "internal/bots/r3x/session", "internal/bots/r3x/store", "internal/version"},
+		"internal/bots/r3x/cloud":      {"internal/bots/r3x/library"},
+		"internal/bots/r3x/config":     {"internal/core/config", "internal/core/paths"},
+		"internal/bots/r3x/download":   {"internal/bots/r3x/cloud", "internal/bots/r3x/library", "internal/bots/r3x/store"},
+		"internal/bots/r3x/library":    nil,
+		"internal/bots/r3x/player":     nil,
+		"internal/bots/r3x/session":    nil,
+		"internal/bots/r3x/store":      nil,
+		"internal/bots/r3x/visualizer": nil,
+		"internal/peer":                {"internal/appdb", "internal/snapshot", "internal/tmux"},
+		"internal/quickshell":          {"internal/assets", "internal/snapshot", "internal/tmux"},
+		"internal/reboot":              {"internal/appdb", "internal/snapshot", "internal/tmux"},
+		"internal/snapshot":            {"internal/appdb", "internal/tmux"},
+		"internal/space":               nil,
+		"internal/spacenav":            {"internal/browser", "internal/space"},
+		"internal/tmux":                nil,
+		"internal/tool":                {"internal/appdb"},
+		"internal/version":             nil,
+		"player":                       {"internal/bots/r3x/cli"},
 	}
 
 	// The terminal browser and the musica player may use a UI framework.
 	thirdPartyImporters := map[string]bool{
-		"internal/browser":         true,
-		"internal/spacenav":        true,
-		"internal/musica/app":      true,
-		"internal/musica/download": true,
+		"internal/browser":           true,
+		"internal/spacenav":          true,
+		"internal/bots/r3x/app":      true,
+		"internal/bots/r3x/download": true,
+		"internal/core/config":       true,
 	}
 
 	imports := moduleImports(t)
@@ -69,6 +74,9 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		}
 	}
 	for pkg, deps := range imports {
+		if checkSubsystemBoundary(t, pkg, deps) {
+			continue
+		}
 		allowed, known := allowedImports[pkg]
 		if !known {
 			t.Errorf("package %q has no dependency rule in allowedImports", pkg)
@@ -77,7 +85,7 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		for _, dep := range deps {
 			if strings.HasPrefix(dep, "third-party:") {
 				if !thirdPartyImporters[pkg] {
-					t.Errorf("package %q imports %s; only the browser and the musica player may import a third-party module", pkg, strings.TrimPrefix(dep, "third-party:"))
+					t.Errorf("package %q imports %s; only declared adapters may import a third-party module", pkg, strings.TrimPrefix(dep, "third-party:"))
 				}
 				continue
 			}
@@ -97,7 +105,7 @@ func moduleImports(t *testing.T) map[string][]string {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && (strings.HasPrefix(entry.Name(), ".") && path != "." || entry.Name() == "node_modules") {
+		if entry.IsDir() && (strings.HasPrefix(entry.Name(), ".") && path != "." || entry.Name() == "node_modules" || filepath.ToSlash(path) == "bots/c3po/site") {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -141,6 +149,47 @@ func importedDependency(path string) (string, bool) {
 		return "third-party:" + path, true
 	}
 	return "", false
+}
+
+// checkSubsystemBoundary enforces Millennium Falcon bot and cockpit
+// dependency direction (BD-1..BD-5):
+// - internal/bots/r2d2/* depends only on itself and internal/core/*
+// - internal/bots/k2so/* depends only on itself, internal/bots/r2d2/*, and internal/core/*
+// - internal/bots/c3po/* depends only on itself, internal/core/*, and internal/version
+// - internal/cockpit/* depends only on itself, internal/bots/r2d2/*, player, internal/keyd, internal/core/*, and internal/version (never c3po or k2so)
+func checkSubsystemBoundary(t *testing.T, pkg string, deps []string) bool {
+	t.Helper()
+	var allowedPrefixes []string
+	switch {
+	case pkg == "internal/bots/r2d2" || strings.HasPrefix(pkg, "internal/bots/r2d2/"):
+		allowedPrefixes = []string{"internal/bots/r2d2", "internal/core/"}
+	case pkg == "internal/bots/k2so" || strings.HasPrefix(pkg, "internal/bots/k2so/"):
+		allowedPrefixes = []string{"internal/bots/k2so", "internal/bots/r2d2", "internal/core/"}
+	case pkg == "internal/bots/c3po" || strings.HasPrefix(pkg, "internal/bots/c3po/"):
+		allowedPrefixes = []string{"internal/bots/c3po", "internal/core/", "internal/version"}
+	case pkg == "internal/cockpit" || strings.HasPrefix(pkg, "internal/cockpit/"):
+		allowedPrefixes = []string{"internal/cockpit", "internal/bots/r2d2", "internal/core/", "internal/keyd", "internal/version", "player"}
+	default:
+		return false
+	}
+	for _, dep := range deps {
+		if strings.HasPrefix(dep, "third-party:") {
+			continue
+		}
+		if !matchesAnyPrefix(dep, allowedPrefixes) {
+			t.Errorf("package %q imports %q, violating Millennium Falcon boundary rules", pkg, dep)
+		}
+	}
+	return true
+}
+
+func matchesAnyPrefix(dep string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if dep == p || strings.HasPrefix(dep, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func contains(list []string, value string) bool {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/tesseract/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 const entryLua = "dofile(\"/usr/share/omarchy/default/hypr/bootstrap.lua\")\nrequire(\"hypr.bindings\")\n"

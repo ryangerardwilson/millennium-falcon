@@ -1,0 +1,6 @@
+# rgw is the host unit nebula-rgw. nebula run does not publish the apex,
+# so ryangerardwilson.com is attached on the host tunnel beside this name.
+name = "rgw"
+build = "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o site ."
+start = "./site"
+hostname = "rgw.ryangerardwilson.com"

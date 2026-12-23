@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 const (
@@ -80,7 +80,7 @@ func Path(home string) string {
 			home = "."
 		}
 	}
-	return filepath.Join(home, ".tesseract", "state", FileName)
+	return filepath.Join(home, ".mf", "state", FileName)
 }
 
 func LoadSavedSnapshot(home string) (*SavedSnapshot, error) {

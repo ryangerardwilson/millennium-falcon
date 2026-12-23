@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 // vimRoots are the editor config tesseract owns. View, undo, and swap files

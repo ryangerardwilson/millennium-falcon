@@ -9,7 +9,7 @@ import (
 	"testing/iotest"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/ryangerardwilson/tesseract/internal/space"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 )
 
 func testSpace() space.Space {

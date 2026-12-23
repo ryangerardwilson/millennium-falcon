@@ -82,7 +82,7 @@ func tryInstaller(t *testing.T, homeDir string, pathPrefix string, args ...strin
 
 func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
 	t.Helper()
-	restore, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-restore.service"))
+	restore, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-restore.service"))
 	if err != nil {
 		t.Fatalf("read restore service: %v", err)
 	}
@@ -91,16 +91,16 @@ func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
 			t.Fatalf("restore service missing %q:\n%s", want, restore)
 		}
 	}
-	sleepSvc, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-sleep-snapshot.service"))
+	sleepSvc, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-sleep-snapshot.service"))
 	if err != nil {
 		t.Fatalf("read sleep snapshot service: %v", err)
 	}
-	for _, want := range []string{"systemd-inhibit", "--what=sleep", "--mode=delay", "tesseract watch sleep"} {
+	for _, want := range []string{"systemd-inhibit", "--what=sleep", "--mode=delay", "mf watch sleep"} {
 		if !strings.Contains(string(sleepSvc), want) {
 			t.Fatalf("sleep snapshot service missing %q:\n%s", want, sleepSvc)
 		}
 	}
-	batteryHookPath := filepath.Join(homeDir, ".config", "omarchy", "hooks", "battery-low.d", "tesseract-snapshot")
+	batteryHookPath := filepath.Join(homeDir, ".config", "omarchy", "hooks", "battery-low.d", "mf-snapshot")
 	info, err := os.Stat(batteryHookPath)
 	if err != nil {
 		t.Fatalf("battery-low hook missing: %v", err)
@@ -127,7 +127,7 @@ func TestInstallerVersionPrintsLatestRelease(t *testing.T) {
 	if err := os.MkdirAll(homeDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writeExecutable(t, filepath.Join(binDir, "curl"), "#!/usr/bin/env bash\nif [[ \"$*\" == *\"releases/latest\"* ]]; then\n  printf 'https://github.com/ryangerardwilson/tesseract/releases/tag/v0.1.21\\n'\n  exit 0\nfi\necho unexpected curl call >&2\nexit 1\n")
+	writeExecutable(t, filepath.Join(binDir, "curl"), "#!/usr/bin/env bash\nif [[ \"$*\" == *\"releases/latest\"* ]]; then\n  printf 'https://github.com/ryangerardwilson/millennium-falcon/releases/tag/v0.1.21\\n'\n  exit 0\nfi\necho unexpected curl call >&2\nexit 1\n")
 
 	out := runInstaller(t, homeDir, binDir, "version")
 
@@ -178,39 +178,32 @@ esac
 
 	out := runInstaller(t, homeDir, "", "from", sourceBinary, "tmux", "key", "F8")
 
-	internalBinary := filepath.Join(homeDir, ".tesseract", "bin", "tesseract")
-	publicLauncher := filepath.Join(homeDir, ".local", "bin", "tesseract")
+	internalBinary := filepath.Join(homeDir, ".mf", "bin", "mf")
+	publicLauncher := filepath.Join(homeDir, ".local", "bin", "mf")
 	configPath := filepath.Join(homeDir, ".config", "tmux", "tmux.conf")
 	if _, err := os.Stat(internalBinary); err != nil {
 		t.Fatalf("internal binary missing: %v", err)
 	}
-	kept, err := os.ReadFile(filepath.Join(homeDir, ".tesseract", "state", "kept"))
+	kept, err := os.ReadFile(filepath.Join(homeDir, ".mf", "state", "kept"))
 	if err != nil || string(kept) != "row" {
 		t.Fatalf("legacy state was not moved: %v %q", err, kept)
 	}
 	if _, err := os.Stat(filepath.Join(homeDir, ".tm")); !os.IsNotExist(err) {
 		t.Fatalf("legacy home remains: %v", err)
 	}
-	link, err := os.Readlink(filepath.Join(homeDir, ".local", "bin", "tm"))
-	if err != nil || link != "tesseract" {
-		t.Fatalf("compat launcher: %v %q", err, link)
-	}
-	kmLink, err := os.Readlink(filepath.Join(homeDir, ".local", "bin", "km"))
-	if err != nil || kmLink != "tesseract" {
-		t.Fatalf("km launcher: %v %q", err, kmLink)
-	}
-	musicaLink, err := os.Readlink(filepath.Join(homeDir, ".local", "bin", "musica"))
-	if err != nil || musicaLink != "tesseract" {
-		t.Fatalf("musica launcher: %v %q", err, musicaLink)
+	for _, legacy := range []string{"tm", "km", "musica", "tesseract"} {
+		if _, err := os.Stat(filepath.Join(homeDir, ".local", "bin", legacy)); !os.IsNotExist(err) {
+			t.Fatalf("strictly mf subcommands: unexpected legacy launcher %q", legacy)
+		}
 	}
 	if _, err := os.Stat(publicLauncher); err != nil {
 		t.Fatalf("public launcher missing: %v", err)
 	}
 	launcherText, err := os.ReadFile(publicLauncher)
-	if err != nil || !strings.Contains(string(launcherText), `exec -a "$0"`) {
-		t.Fatalf("launcher does not keep its invocation name: %v\n%s", err, launcherText)
+	if err != nil || !strings.Contains(string(launcherText), ".mf/bin/mf") {
+		t.Fatalf("launcher does not exec ~/.mf/bin/mf: %v\n%s", err, launcherText)
 	}
-	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "app", "quickshell", "session-picker", "shell.qml")); err != nil {
+	if _, err := os.Stat(filepath.Join(homeDir, ".mf", "app", "quickshell", "session-picker", "shell.qml")); err != nil {
 		t.Fatalf("asset missing: %v", err)
 	}
 	config, err := os.ReadFile(configPath)
@@ -351,14 +344,14 @@ esac
 	commands := string(log)
 	for _, want := range []string{
 		"--user daemon-reload",
-		"--user enable tesseract-restore.service tesseract-snapshot.timer",
-		"--user reset-failed tesseract-restore.service tesseract-snapshot.service",
-		"--user start tesseract-restore.service",
-		"--user start tesseract-snapshot.timer",
-		"--user enable tesseract-sleep-snapshot.service",
-		"--user restart tesseract-sleep-snapshot.service",
-		"--user enable tesseract-display.service",
-		"--user restart tesseract-display.service",
+		"--user enable mf-restore.service mf-snapshot.timer",
+		"--user reset-failed mf-restore.service mf-snapshot.service",
+		"--user start mf-restore.service",
+		"--user start mf-snapshot.timer",
+		"--user enable mf-sleep-snapshot.service",
+		"--user restart mf-sleep-snapshot.service",
+		"--user enable mf-display.service",
+		"--user restart mf-display.service",
 	} {
 		if !strings.Contains(commands, want) {
 			t.Fatalf("missing systemctl command %q in:\n%s", want, commands)
@@ -367,21 +360,21 @@ esac
 	if !strings.Contains(commands, "disable --now tm-restore.service tm-snapshot.timer") {
 		t.Fatalf("installer left the previous units enabled:\n%s", commands)
 	}
-	if !strings.Contains(commands, "disable --now rgw-slack-quickshell-plugin.timer") || !strings.Contains(commands, "enable tesseract-slack.timer") {
+	if !strings.Contains(commands, "disable --now rgw-slack-quickshell-plugin.timer") || !strings.Contains(commands, "enable mf-slack.timer") {
 		t.Fatalf("slack timer was not switched:\n%s", commands)
 	}
-	if strings.Contains(commands, "start tesseract-slack") {
+	if strings.Contains(commands, "start mf-slack") {
 		t.Fatalf("installer started a slack refresh:\n%s", commands)
 	}
-	slackTimer, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-slack.timer"))
+	slackTimer, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-slack.timer"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(slackTimer), "OnUnitActiveSec=30min") {
 		t.Fatalf("slack timer:\n%s", slackTimer)
 	}
-	slackService, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-slack.service"))
-	if err != nil || !strings.Contains(string(slackService), "ExecStart=%h/.local/bin/tesseract slack refresh") {
+	slackService, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-slack.service"))
+	if err != nil || !strings.Contains(string(slackService), "ExecStart=%h/.local/bin/mf slack refresh") {
 		t.Fatalf("slack service: %v\n%s", err, slackService)
 	}
 	bins, err := os.ReadDir(filepath.Join(homeDir, ".local", "bin"))
@@ -394,7 +387,7 @@ esac
 		}
 	}
 
-	timer, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-snapshot.timer"))
+	timer, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-snapshot.timer"))
 	if err != nil {
 		t.Fatalf("read snapshot timer: %v", err)
 	}
@@ -404,20 +397,20 @@ esac
 		}
 	}
 	assertPowerLossInstallArtifacts(t, homeDir)
-	display, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-display.service"))
+	display, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-display.service"))
 	if err != nil {
 		t.Fatalf("read display service: %v", err)
 	}
-	for _, want := range []string{"ExecStart=%h/.local/bin/tesseract display watch", "Restart=always", "PartOf=graphical-session.target", "ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE", "WantedBy=graphical-session.target"} {
+	for _, want := range []string{"ExecStart=%h/.local/bin/mf display watch", "Restart=always", "PartOf=graphical-session.target", "ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE", "WantedBy=graphical-session.target"} {
 		if !strings.Contains(string(display), want) {
 			t.Fatalf("display service missing %q:\n%s", want, display)
 		}
 	}
-	service, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-slack.service"))
+	service, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-slack.service"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(service), "ExecStart=%h/.local/bin/tesseract slack refresh") {
+	if !strings.Contains(string(service), "ExecStart=%h/.local/bin/mf slack refresh") {
 		t.Fatalf("slack service:\n%s", service)
 	}
 }
@@ -439,7 +432,7 @@ func TestInstallerMapsSlackRefreshToSystemd(t *testing.T) {
 		sourceBinary := filepath.Join(homeDir, "source-tesseract")
 		writeExecutable(t, sourceBinary, "#!/usr/bin/env bash\nset -euo pipefail\ncase \"${1:-}\" in\n  version) printf '0.0.0\\n' ;;\n  __commit) printf '%s\\n' \"$TESSERACT_FAKE_COMMIT\" ;;\n  __install-assets) mkdir -p \"$2/tmux/tmux.conf.d\" \"$2/tmux/scripts\" \"$2/quickshell/session-picker\"; printf 'source-file ~/.config/tmux/tmux.conf.d/*.conf\\n' > \"$2/tmux/tmux.conf\" ;;\n  __render-tmux-config) mkdir -p \"$(dirname \"$2\")\"; : > \"$2\" ;;\n  *) exit 0 ;;\nesac\n")
 		_ = runInstaller(t, homeDir, "", "from", sourceBinary)
-		timer, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "tesseract-slack.timer"))
+		timer, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-slack.timer"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -473,7 +466,7 @@ func TestInstallerFromBinaryRefusesABinaryWithoutACommit(t *testing.T) {
 	if err == nil || !strings.Contains(out, "embeds no commit") {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
-	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "bin", "tesseract")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(homeDir, ".mf", "bin", "mf")); !os.IsNotExist(err) {
 		t.Fatalf("a binary with no commit was installed: %v", err)
 	}
 }
@@ -487,7 +480,7 @@ func TestInstallerFromBinaryRefusesACommitNotOnMain(t *testing.T) {
 	if err == nil || !strings.Contains(out, fakeCommit+" is not on origin/main") {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
-	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "bin", "tesseract")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(homeDir, ".mf", "bin", "mf")); !os.IsNotExist(err) {
 		t.Fatalf("a binary off main was installed: %v", err)
 	}
 }
@@ -600,7 +593,7 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 
 	_ = runInstaller(t, homeDir, "", "from", sourceBinary)
 
-	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "bin", "tesseract-ensure-chromium")); err != nil {
+	if _, err := os.Stat(filepath.Join(homeDir, ".mf", "bin", "tesseract-ensure-chromium")); err != nil {
 		t.Fatalf("missing tesseract-ensure-chromium: %v", err)
 	}
 	flags, err := os.ReadFile(filepath.Join(homeDir, ".config", "chrome-flags.conf"))
@@ -611,7 +604,7 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 	if !strings.Contains(string(flags), "--no-first-run\n") || !strings.Contains(string(flags), wantDataDir) || !strings.Contains(string(flags), "--remote-debugging-port=9222\n") || strings.Contains(string(flags), "--load-extension") {
 		t.Fatalf("chrome-flags.conf:\n%s", flags)
 	}
-	if _, err := os.Stat(filepath.Join(homeDir, ".tesseract", "app", "chromium", "crx", "tesseract-extension.crx")); err != nil {
+	if _, err := os.Stat(filepath.Join(homeDir, ".mf", "app", "chromium", "crx", "tesseract-extension.crx")); err != nil {
 		t.Fatalf("missing tesseract-extension.crx: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(policyDir, "tesseract-extension-settings.json")); err != nil {

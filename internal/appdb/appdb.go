@@ -61,7 +61,7 @@ func File(name string) string {
 }
 
 // MirrorFile is the persistent local fallback path for name under
-// ~/.tesseract/state/<name>.sqlite. It is empty when SQLX_ROOT is set.
+// ~/.mf/state/<name>.sqlite. It is empty when SQLX_ROOT is set.
 func MirrorFile(name string) string {
 	if os.Getenv("SQLX_ROOT") != "" {
 		return ""
@@ -73,7 +73,7 @@ func MirrorFile(name string) string {
 	if home == "" {
 		return ""
 	}
-	return filepath.Join(home, ".tesseract", "state", name+".sqlite")
+	return filepath.Join(home, ".mf", "state", name+".sqlite")
 }
 
 func pendingFile(mirrorPath string) string {
@@ -81,7 +81,7 @@ func pendingFile(mirrorPath string) string {
 }
 
 // MirrorObject atomically copies path to its persistent local mirror under
-// ~/.tesseract/state/ when missing or changed, and marks it pending until a
+// ~/.mf/state/ when missing or changed, and marks it pending until a
 // subsequent S3 put succeeds. It does nothing under SQLX_ROOT, when path does
 // not exist, or when the mirror is already byte-identical.
 func MirrorObject(path, name string) error {
@@ -123,7 +123,7 @@ func filesEqual(a, b string) bool {
 }
 
 // MirrorExisting mirrors each named database whose runtime file exists to
-// ~/.tesseract/state/ and returns the names it mirrored.
+// ~/.mf/state/ and returns the names it mirrored.
 func MirrorExisting(names ...string) []string {
 	if os.Getenv("SQLX_ROOT") != "" {
 		return nil
@@ -355,7 +355,7 @@ func restoreObjectWithTimeout(path, name string, timeout time.Duration) error {
 	return fmt.Errorf("s3 get s3://backups/%s.sqlite: %s", name, strings.TrimSpace(msg))
 }
 
-// PublishObject mirrors the file atomically to ~/.tesseract/state/ and copies
+// PublishObject mirrors the file atomically to ~/.mf/state/ and copies
 // it to s3://backups/<name>.sqlite. It does nothing under SQLX_ROOT. The error
 // names a failed put. Both the runtime file and local mirror are kept either way.
 func PublishObject(path, name string) error {

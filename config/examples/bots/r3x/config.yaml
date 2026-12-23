@@ -1,0 +1,4 @@
+version: 1
+music_dir: ~/Music
+fps: 20
+cloud_bucket: music

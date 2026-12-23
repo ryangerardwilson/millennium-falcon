@@ -10,9 +10,9 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/appdb"
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // FlushTimeout is how long nebula keep flush may take. Keep's own 20s default

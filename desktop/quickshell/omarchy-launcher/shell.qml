@@ -68,8 +68,8 @@ ShellRoot {
     // radial and before Musica. It is loaded from the installed tesseract app
     // by URL, because Quickshell cannot import QML from outside this folder,
     // and its space commands run the installed tesseract.
-    readonly property string spaceNavigatorUrl: "file://@HOME@/.tesseract/app/quickshell/space-navigator/SpaceNavigator.qml"
-    readonly property string spaceCommand: "@HOME@/.local/bin/tesseract"
+    readonly property string spaceNavigatorUrl: "file://@HOME@/.mf/app/quickshell/space-navigator/SpaceNavigator.qml"
+    readonly property string spaceCommand: "@HOME@/.local/bin/mf"
     property bool spaceShown: false
     // Where the space navigator was left in this menu: the workspace id and
     // the lit app's address, "" on a workspace with no apps; workspace 0 is
@@ -84,7 +84,7 @@ ShellRoot {
     // Musica is the tmux view's third center, drawn from what `musica serve`
     // streams over its control socket. musicaFrom is the center it came from
     // and goes back to when the player leaves or ends: "tmux" or "space".
-    readonly property string musicaCommand: "@HOME@/.local/bin/musica"
+    readonly property string musicaCommand: "@HOME@/.local/bin/mf"
     property bool musicaShown: false
     property bool slackShown: false
     property string musicaFrom: "tmux"

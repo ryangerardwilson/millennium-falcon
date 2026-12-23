@@ -21,7 +21,7 @@ import (
 
 	_ "embed"
 
-	"github.com/ryangerardwilson/tesseract/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 //go:embed schema.json

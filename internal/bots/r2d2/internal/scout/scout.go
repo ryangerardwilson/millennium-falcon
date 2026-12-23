@@ -1,0 +1,207 @@
+package scout
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/clippy"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/deport"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/dirt"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/gcal"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/gmail"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/idealake"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/tuisession"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/usage"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/xdg"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/looptab"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/mess"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/notify"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/pass"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/skills"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/slack"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/tunnel"
+)
+
+type runFunc func([]string, io.Writer, io.Writer) int
+
+// apps maps each app name to its entrypoint.
+var apps = map[string]runFunc{
+	"ast":      ast.Run,
+	"clippy":   clippy.Run,
+	"deport":   deport.Run,
+	"dirt":     dirt.Run,
+	"gcal":     gcal.Run,
+	"gmail":    gmail.Run,
+	"idealake": idealake.Run,
+	"looptab":  looptab.Command,
+	"mess":     mess.Run,
+	"notify":   notify.Run,
+	"pass":     pass.Run,
+	"skills":   skills.Run,
+	"slack":    slack.Run,
+	"tunnel":   tunnel.Run,
+}
+
+// Main runs c3po from process arguments.
+func Main(args []string) int {
+	if len(args) >= 2 {
+		switch args[1] {
+		case "__usage-backup":
+			usage.FlushBackup()
+			return 0
+		case "__usage-restore":
+			usage.RestoreRuntime()
+			return 0
+		case "__session":
+			return tuisession.Command(args[2:], os.Stdout, os.Stderr)
+		case "__snapshot":
+			if err := sqlxdb.MarkChanged(); err != nil {
+				fmt.Fprintf(os.Stderr, "c3po: snapshot: %s\n", err)
+				return 1
+			}
+			return 0
+		}
+	}
+	return Run(args, os.Stdout, os.Stderr)
+}
+
+// Run dispatches one app from the program name or the c3po arguments.
+// The usage note is recorded after the command returns. A failed note does
+// not change the exit code.
+func Run(args []string, stdout, stderr io.Writer) int {
+	code := dispatch(args, stdout, stderr)
+	usage.Note(code, args)
+	return code
+}
+
+func dispatch(args []string, stdout, stderr io.Writer) int {
+	if err := xdg.Migrate(); err != nil {
+		fmt.Fprintf(stderr, "c3po: config: %s\n", err)
+		return 1
+	}
+	if len(args) == 0 {
+		writeHelp(stdout)
+		return 0
+	}
+	switch toolOf(args[0]) {
+	case "ast":
+		return ast.Run(args[1:], stdout, stderr)
+	default:
+		return c3po(args[1:], stdout, stderr)
+	}
+}
+
+func toolOf(argv0 string) string {
+	if filepath.Base(argv0) == "rgw-ast" {
+		return "ast"
+	}
+	return ""
+}
+
+func c3po(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || (isHelp(args[0]) && len(args) == 1) {
+		writeHelp(stdout)
+		return 0
+	}
+	if args[0] == "help" {
+		return helpArgs(args[1:], stdout, stderr)
+	}
+	if args[0] == "version" && len(args) > 1 {
+		return versionCommand(args[1:], stdout, stderr)
+	}
+	if isVersion(args[0]) {
+		fmt.Fprintln(stdout, "c3po "+version.String())
+		return 0
+	}
+	if args[0] == "usage" {
+		return usageCommand(args[1:], stdout, stderr)
+	}
+	return runApp(args, stdout, stderr)
+}
+
+func runApp(args []string, stdout, stderr io.Writer) int {
+	run, ok := apps[args[0]]
+	if !ok {
+		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+		writeHelp(stderr)
+		return 2
+	}
+	return run(args[1:], stdout, stderr)
+}
+
+const versionUsage = "usage: c3po version [bump patch|minor|major [--root <dir>] | check [--root <dir>]]"
+
+// versionCommand is c3po version bump and c3po version check. Bump rewrites
+// both version literals in the checkout that holds the working directory.
+// Check exits 1 when the version did not move, the tree is dirty, or HEAD
+// is not on its upstream; install.sh runs it before it replaces the
+// installed binary.
+func versionCommand(args []string, stdout, stderr io.Writer) int {
+	switch args[0] {
+	case "bump":
+		root := "."
+		switch {
+		case len(args) == 2:
+		case len(args) == 4 && args[2] == "--root" && args[3] != "":
+			root = args[3]
+		default:
+			fmt.Fprintln(stderr, versionUsage)
+			return 2
+		}
+		next, err := version.Bump(root, args[1])
+		if err != nil {
+			fmt.Fprintf(stderr, "c3po: version bump: %s\n", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, next)
+		return 0
+	case "check":
+		root := "."
+		switch {
+		case len(args) == 1:
+		case len(args) == 3 && args[1] == "--root" && args[2] != "":
+			root = args[2]
+		default:
+			fmt.Fprintln(stderr, versionUsage)
+			return 2
+		}
+		if err := version.Check(root, false); err != nil {
+			fmt.Fprintf(stderr, "c3po: version check: %s\n", err)
+			return 1
+		}
+		return 0
+	}
+	fmt.Fprintln(stderr, versionUsage)
+	return 2
+}
+
+func usageCommand(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 1 {
+		fmt.Fprintln(stderr, "usage: c3po usage [prefix]")
+		return 2
+	}
+	prefix := ""
+	if len(args) == 1 {
+		prefix = args[0]
+	}
+	text, err := usage.Report(prefix)
+	if err != nil {
+		fmt.Fprintf(stderr, "c3po: usage: %s\n", err)
+		return 1
+	}
+	fmt.Fprint(stdout, text)
+	return 0
+}
+
+func isHelp(s string) bool {
+	return s == "help" || s == "-h" || s == "--help"
+}
+
+func isVersion(s string) bool {
+	return s == "version" || s == "--version" || s == "-version"
+}

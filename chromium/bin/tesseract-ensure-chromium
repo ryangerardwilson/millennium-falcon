@@ -13,10 +13,10 @@ HOME_DIR="${TESSERACT_CHROMIUM_HOME:-${HOME:-}}"
 [[ -n "$HOME_DIR" ]] || { printf 'tesseract-ensure-chromium: HOME is unset\n' >&2; exit 1; }
 
 FLAGS_FILE="${TESSERACT_CHROMIUM_FLAGS_FILE:-$HOME_DIR/.config/chrome-flags.conf}"
-TEMPLATE_DIR="${TESSERACT_CHROMIUM_TEMPLATE_DIR:-$HOME_DIR/.tesseract/app/chromium/policies/managed}"
+TEMPLATE_DIR="${TESSERACT_CHROMIUM_TEMPLATE_DIR:-$HOME_DIR/.mf/app/chromium/policies/managed}"
 POLICY_DIR="${TESSERACT_CHROMIUM_POLICY_DIR:-/etc/opt/chrome/policies/managed}"
-TESSERACT_EXT="${TESSERACT_CHROMIUM_EXT:-$HOME_DIR/.tesseract/app/chromium/extension}"
-CRX_DIR="${TESSERACT_CHROMIUM_CRX_DIR:-$HOME_DIR/.tesseract/app/chromium/crx}"
+TESSERACT_EXT="${TESSERACT_CHROMIUM_EXT:-$HOME_DIR/.mf/app/chromium/extension}"
+CRX_DIR="${TESSERACT_CHROMIUM_CRX_DIR:-$HOME_DIR/.mf/app/chromium/crx}"
 USER_DATA_DIR="${TESSERACT_CHROMIUM_USER_DATA_DIR:-$HOME_DIR/.config/google-chrome-cdp}"
 
 die() {

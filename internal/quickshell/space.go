@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/ryangerardwilson/tesseract/internal/assets"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/assets"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // OpenSpace runs the space navigator overlay and waits for it to close. The

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ryangerardwilson/tesseract/internal/display"
-	"github.com/ryangerardwilson/tesseract/internal/space"
+	"github.com/ryangerardwilson/millennium-falcon/internal/display"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 )
 
 // isDisplayCommand reports whether argv is one of the external screen forms.

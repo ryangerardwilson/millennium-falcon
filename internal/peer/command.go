@@ -5,7 +5,7 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // Usage is the valid shapes of the peer commands.

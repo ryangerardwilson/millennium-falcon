@@ -49,7 +49,7 @@ find_tmux_client() {
   fi
 }
 
-@HOME@/.local/bin/tesseract quickshell select "$session" >/dev/null 2>&1 || true
+@HOME@/.local/bin/mf quickshell select "$session" >/dev/null 2>&1 || true
 
 switch_workspace_one
 wait_for_workspace_one

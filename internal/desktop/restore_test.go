@@ -28,7 +28,7 @@ func newMachine(t *testing.T) *testEnv {
 	env.mustRun("set", "font", "Hack")
 	env.mustRun("set", "background", image)
 	env.mustRun("register", "plugin", "acme.weather", weatherURL)
-	for _, path := range []string{env.dbPath(), filepath.Join(env.home, ".tesseract", "state"), filepath.Join(env.stub, "font"), filepath.Join(env.stub, "omarchy.log"),
+	for _, path := range []string{env.dbPath(), filepath.Join(env.home, ".mf", "state"), filepath.Join(env.stub, "font"), filepath.Join(env.stub, "omarchy.log"),
 		filepath.Join(env.home, ".local"), filepath.Join(env.home, ".config", "omarchy")} {
 		if err := os.RemoveAll(path); err != nil {
 			t.Fatal(err)

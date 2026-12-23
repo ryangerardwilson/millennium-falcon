@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/assets"
+	"github.com/ryangerardwilson/millennium-falcon/internal/assets"
 )
 
 // applyChromium installs the embedded tesseract Chrome extension, managed
@@ -17,8 +17,8 @@ import (
 // policies (color.json, omarchy.json, omarchy-extensions.json).
 func applyChromium(_ Record, _ io.Writer) error {
 	home := homeDir()
-	appDir := filepath.Join(home, ".tesseract", "app")
-	binDir := filepath.Join(home, ".tesseract", "bin")
+	appDir := filepath.Join(home, ".mf", "app")
+	binDir := filepath.Join(home, ".mf", "bin")
 	if err := assets.WriteChromium(appDir, binDir); err != nil {
 		return fmt.Errorf("install chromium assets: %w", err)
 	}

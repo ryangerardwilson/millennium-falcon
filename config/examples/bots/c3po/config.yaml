@@ -1,0 +1,6 @@
+version: 1
+origin: https://ryangerardwilson.com
+site_dir: bots/c3po/site
+nebula_unit: rgw
+token_vault: Root
+token_item: RGW_API_KEY

@@ -3,7 +3,7 @@ package browser
 import (
 	"strings"
 
-	"github.com/ryangerardwilson/tesseract/internal/space"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 )
 
 type SpaceState struct {

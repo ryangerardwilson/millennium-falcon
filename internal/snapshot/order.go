@@ -3,7 +3,7 @@ package snapshot
 import (
 	"sort"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // SessionsInRecencyOrder puts the most recently used session first.

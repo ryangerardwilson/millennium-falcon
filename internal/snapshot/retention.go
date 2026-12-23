@@ -3,7 +3,7 @@ package snapshot
 import (
 	"time"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 // InactiveSessionDays is how long a detached session may go unaccessed

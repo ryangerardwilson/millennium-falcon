@@ -1,0 +1,18 @@
+version: 1
+ast:
+  version: 1
+  threshold_loc: 5000
+  max_map_entries: 200
+  max_cc: 30
+  enforcement:
+    mode: auto
+    deny_whole_file_read: true
+    require_hash_before_patch: true
+    max_read_lines: 200
+    max_search_hits: 50
+  generators:
+    - npm exec -- openspec
+    - openspec
+    - go generate
+pass:
+  default_vault: Root

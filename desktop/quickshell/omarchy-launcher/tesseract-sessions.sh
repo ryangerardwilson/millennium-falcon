@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-tm_bin="@HOME@/.local/bin/tesseract"
+tm_bin="@HOME@/.local/bin/mf"
 action="${1:-list}"
 
 case "$action" in

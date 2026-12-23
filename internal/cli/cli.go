@@ -8,21 +8,21 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/ryangerardwilson/tesseract/internal/assets"
-	"github.com/ryangerardwilson/tesseract/internal/browser"
-	"github.com/ryangerardwilson/tesseract/internal/clean"
-	"github.com/ryangerardwilson/tesseract/internal/desktop"
-	"github.com/ryangerardwilson/tesseract/internal/keyd"
-	musicacli "github.com/ryangerardwilson/tesseract/internal/musica/cli"
-	"github.com/ryangerardwilson/tesseract/internal/peer"
-	"github.com/ryangerardwilson/tesseract/internal/quickshell"
-	"github.com/ryangerardwilson/tesseract/internal/reboot"
-	"github.com/ryangerardwilson/tesseract/internal/slack"
-	"github.com/ryangerardwilson/tesseract/internal/sleepwatch"
-	"github.com/ryangerardwilson/tesseract/internal/snapshot"
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
-	"github.com/ryangerardwilson/tesseract/internal/tool"
-	"github.com/ryangerardwilson/tesseract/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/assets"
+	musicacli "github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/cli"
+	"github.com/ryangerardwilson/millennium-falcon/internal/browser"
+	"github.com/ryangerardwilson/millennium-falcon/internal/clean"
+	"github.com/ryangerardwilson/millennium-falcon/internal/desktop"
+	"github.com/ryangerardwilson/millennium-falcon/internal/keyd"
+	"github.com/ryangerardwilson/millennium-falcon/internal/peer"
+	"github.com/ryangerardwilson/millennium-falcon/internal/quickshell"
+	"github.com/ryangerardwilson/millennium-falcon/internal/reboot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/slack"
+	"github.com/ryangerardwilson/millennium-falcon/internal/sleepwatch"
+	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tool"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 const usage = "valid shape: tesseract open picker | tesseract open browser | tesseract open space | tesseract reload bindings | tesseract restore sessions | tesseract snapshot sessions | tesseract watch sleep | tesseract reboot | tesseract shutdown | tesseract attach session <name> | tesseract quickshell list | tesseract quickshell select <name> | tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id> | tesseract display watch | tesseract display status | tesseract display pin <workspace-id> | tesseract km config [<checkout>] | tesseract km apply [<checkout>] | tesseract km status | tesseract musica | tesseract slack | " + desktop.Usage + " | " + clean.Usage + " | " + tool.Usage + " | " + peer.Usage
@@ -314,7 +314,7 @@ func Run(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) int {
 // argv belongs to the session commands.
 func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (int, bool) {
 	switch {
-	case argv[0] == "musica":
+	case argv[0] == "r3x" || argv[0] == "musica":
 		return musicacli.Command(argv[1:], os.Stdin, out, errOut), true
 	case argv[0] == "km":
 		return runKM(argv[1:], api, out, errOut), true

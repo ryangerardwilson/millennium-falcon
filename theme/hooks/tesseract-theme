@@ -9,8 +9,8 @@ if [[ ${TESSERACT_SKIP_LOGIN_THEME:-0} != 1 ]] && sudo -n true 2>/dev/null; then
 fi
 
 # Keep tesseract Chromium extension flags, Local State, and managed policies intact.
-if [[ -x "$HOME/.tesseract/bin/tesseract-ensure-chromium" ]]; then
-  "$HOME/.tesseract/bin/tesseract-ensure-chromium" >/dev/null 2>&1 || true
+if [[ -x "$HOME/.mf/bin/tesseract-ensure-chromium" ]]; then
+  "$HOME/.mf/bin/tesseract-ensure-chromium" >/dev/null 2>&1 || true
 fi
 
 # Undo omarchy-theme-set-tmux opaque window-style and per-pane OSC 11 bg=#000000

@@ -6,7 +6,7 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/ryangerardwilson/tesseract/internal/space"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 )
 
 // RenderWorkspaceRow draws the X axis as one row. The selected workspace is

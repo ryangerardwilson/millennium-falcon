@@ -3,7 +3,7 @@ package snapshot
 import (
 	"testing"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
 func TestOrderSessionsByRecencyKeepsSavedOrderWhenTmuxForgotIt(t *testing.T) {

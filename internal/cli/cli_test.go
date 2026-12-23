@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/tesseract/internal/tmux"
-	"github.com/ryangerardwilson/tesseract/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 func TestRunHelpDoesNotNeedTmux(t *testing.T) {

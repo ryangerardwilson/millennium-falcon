@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"runtime/debug"
 
-	"github.com/ryangerardwilson/tesseract/internal/desktop"
-	"github.com/ryangerardwilson/tesseract/internal/gitgate"
-	"github.com/ryangerardwilson/tesseract/internal/keyd"
+	"github.com/ryangerardwilson/millennium-falcon/internal/desktop"
+	"github.com/ryangerardwilson/millennium-falcon/internal/gitgate"
+	"github.com/ryangerardwilson/millennium-falcon/internal/keyd"
 )
 
 // restoreDesktop rebuilds a new machine from the desktop record, then runs

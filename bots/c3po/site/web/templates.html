@@ -1,0 +1,516 @@
+{{define "top"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+try {
+  var theme = localStorage.getItem("theme");
+  if (theme === "dark" || theme === "light") document.documentElement.setAttribute("data-theme", theme);
+} catch (e) {}
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Title}}</title>
+<meta name="description" content="{{.Description}}">
+<link rel="canonical" href="{{.Origin}}{{.Path}}">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{.Origin}}{{.Path}}">
+{{if .Home.Portrait}}<meta property="og:image" content="{{.Origin}}{{media .Home.Portrait}}">{{end}}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{asset "site.css"}}">
+<link rel="icon" href="/favicon.svg">
+<link rel="alternate" type="application/rss+xml" title="Essays" href="/rss.xml">
+</head>
+<body>
+<div class="page">
+<header class="nav">
+<div class="nav-inner">
+<a class="brand" href="/">
+<span class="brand-avatar" aria-hidden="true">{{if .Home.Portrait}}<img src="{{media .Home.Portrait}}" alt="" width="72" height="72">{{else}}<span class="monogram">R</span>{{end}}</span>
+<span class="brand-full">{{.Home.BrandFull}}</span>
+<span class="brand-short">{{.Home.BrandShort}}</span>
+</a>
+<nav class="links">
+<a href="/about">About</a>
+<a href="/essays">Essays</a>
+<a href="/resources">Resources</a>
+<button type="button" class="nav-search" aria-label="Search essays" title="Search">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M16 16l4 4"></path></svg>
+</button>
+<button type="button" class="theme-toggle" aria-label="Toggle dark mode">
+<svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+<svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+</button>
+</nav>
+</div>
+</header>
+<main class="main">
+{{end}}
+
+{{define "bottom"}}
+</main>
+<footer class="foot">
+<div class="foot-top">
+<span class="foot-copy">© {{.Year}} {{.Home.FooterName}}</span>
+<nav class="foot-links">
+<a href="/about">About</a>
+<a href="/essays">Essays</a>
+<a href="/resources">Resources</a>
+<a href="/privacy">Privacy</a>
+<a href="/fulfillment">Fulfillment</a>
+</nav>
+</div>
+{{if .Home.Socials}}<nav class="foot-social" aria-label="Social">{{range .Home.Socials}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Label}}</a>{{end}}</nav>{{end}}
+</footer>
+</div>
+<div class="search-overlay" hidden>
+<form class="search-modal" action="/search" method="get" role="search">
+<div class="search-input-row">
+<input name="q" placeholder="Search essays" aria-label="Search essays" autocomplete="off">
+<button class="search-close" type="submit">Go</button>
+</div>
+<ul class="search-results"></ul>
+</form>
+</div>
+<script src="{{asset "site.js"}}"></script>
+</body>
+</html>
+{{end}}
+
+{{define "subscribe"}}
+{{if .Notice}}<p class="form-ok">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-bad">{{.Error}}</p>{{end}}
+<form class="sub-form" method="post" action="/subscribe">
+<input type="hidden" name="next" value="{{.Path}}">
+<input type="email" name="email" placeholder="Email address" required aria-label="Email address">
+<button type="submit">Subscribe</button>
+</form>
+{{end}}
+
+{{define "essay-item"}}
+<li>
+<a href="/essays/{{.Slug}}">
+<h3 class="essay-title">{{.Title}}{{if .New}}<span class="essay-new-badge">New<span class="sr-only"> essay</span></span>{{end}}</h3>
+<div class="essay-meta"><span>{{date .PublishedAt}}</span><span>{{.Minutes}} min read</span></div>
+</a>
+</li>
+{{end}}
+
+{{define "page-home"}}
+{{template "top" .}}
+<section class="hero">
+<h1>{{.Home.Hero}}</h1>
+<p class="lede lede--hero">{{.Home.Lede}}</p>
+{{template "subscribe" .}}
+</section>
+{{if .Home.Quotes}}
+<section class="testimonials">
+{{if .Home.Praise}}<p class="testimonials-eyebrow">{{em .Home.Praise}}</p>{{end}}
+<ul class="testimonial-list">
+{{range .Home.Quotes}}<li class="testimonial"><span class="testimonial-quote">“{{.Quote}}”</span> <span class="testimonial-attrib">— {{.Name}}{{if .Work}}, <em>{{.Work}}</em>{{end}}</span></li>{{end}}
+</ul>
+</section>
+{{end}}
+{{if .Home.Resource.Title}}
+<section class="home-magnet" aria-label="Free resource">
+<h2 class="section-heading">{{.Home.Resource.Heading}}</h2>
+<div class="home-magnet-inner">
+<div class="home-magnet-text">
+<h3 class="home-magnet-title">{{.Home.Resource.Title}}</h3>
+<p class="home-magnet-sub">{{.Home.Resource.Sub}}</p>
+<a class="home-magnet-cta" href="{{.Home.Resource.Href}}">{{.Home.Resource.CTA}}</a>
+</div>
+<a class="home-magnet-cover" href="{{.Home.Resource.Href}}" tabindex="-1" aria-hidden="true">
+{{if .Home.Cover}}<img src="{{media .Home.Cover}}" alt="">{{else}}<span class="cover-fallback">{{.Home.Resource.Title}}</span>{{end}}
+</a>
+</div>
+</section>
+{{end}}
+{{if .Popular}}
+<section class="home-essays">
+<h2 class="section-heading">Most popular essays</h2>
+<ul class="essay-list">{{range .Popular}}{{template "essay-item" .}}{{end}}</ul>
+</section>
+{{end}}
+{{if .Posts}}<section class="home-essays">
+<h2 class="section-heading">Recent essays</h2>
+<ul class="essay-list">{{range .Posts}}{{template "essay-item" .}}{{end}}</ul>
+<p class="see-all"><a href="/essays">View the full archive →</a></p>
+</section>{{end}}
+<section class="home-about">
+<h2 class="section-heading">{{.Home.AboutHeading}}</h2>
+<div class="home-about-card">
+<div class="home-about-photo" {{if .Home.Portrait}}style="background-image:url('{{media .Home.Portrait}}')"{{end}} aria-hidden="true">{{if not .Home.Portrait}}<span class="monogram">RW</span>{{end}}</div>
+<div>
+<p class="home-about-text">{{.Home.AboutText}}</p>
+<a class="home-about-more" href="/about">Read more →</a>
+</div>
+</div>
+</section>
+<section class="home-cta">
+<div class="home-cta-inner">
+<h3 class="home-cta-title">{{em .Home.CTATitle}}</h3>
+<p class="home-cta-lede">{{.Home.CTALede}}</p>
+{{template "subscribe" .}}
+<p class="home-cta-fine">{{.Home.CTAFine}}</p>
+</div>
+</section>
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-essays"}}
+{{template "top" .}}
+<h1 class="archive-title">{{.Heading}}</h1>
+{{if not .Posts}}<p class="lede">No essays yet.</p>{{end}}
+<ul class="essay-list">{{range .Posts}}{{template "essay-item" .}}{{end}}</ul>
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-essay"}}
+{{template "top" .}}
+<article class="prose">
+<p class="kicker">{{date .Post.PublishedAt}} · {{.Post.Minutes}} min read</p>
+<h1>{{.Post.Title}}</h1>
+{{md .Post.Body}}
+</article>
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-page"}}
+{{template "top" .}}
+<article class="prose">
+<h1>{{.Page.Title}}</h1>
+{{if and (eq .Page.Slug "about") .Home.Portrait}}<img class="about-portrait" src="{{media .Home.Portrait}}" alt="" width="1200" height="1600">{{end}}
+{{md .Page.Body}}
+</article>
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-resources"}}
+{{template "top" .}}
+<h1 class="archive-title">Resources</h1>
+{{if .Pages}}
+<p class="lede">Short guides that sit next to the essays.</p>
+<ul class="guide-list">
+{{range .Pages}}<li><a href="/guides/{{.Slug}}">{{.Title}}</a></li>{{end}}
+</ul>
+{{else}}
+<p class="lede">This shelf is empty for now. Guides will show up here when they exist.</p>
+{{end}}
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-search"}}
+{{template "top" .}}
+<h1 class="archive-title">Search</h1>
+<form class="sub-form" action="/search" method="get" role="search">
+<input name="q" value="{{.Query}}" placeholder="Search essays" aria-label="Search essays">
+<button type="submit">Search</button>
+</form>
+<ul class="guide-list">{{range .Posts}}<li><a href="/essays/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul>
+{{if and .Query (not .Posts)}}<p class="lede">No essays for that.</p>{{end}}
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-unsubscribe"}}
+{{template "top" .}}
+<article class="prose">
+<h1>Unsubscribe</h1>
+{{if .Notice}}<p class="form-ok">{{.Notice}}</p>{{end}}
+<form class="sub-form" method="post" action="/unsubscribe">
+<input type="email" name="email" placeholder="Email address" required aria-label="Email address" value="{{.Query}}">
+<button type="submit">Unsubscribe</button>
+</form>
+</article>
+{{template "bottom" .}}
+{{end}}
+
+{{define "page-login"}}
+{{template "top" .}}
+<div class="login-wrap">
+<h1>Admin</h1>
+<p>Sign in with Google. Only ryan@wilsonfamilyoffice.in can open this.</p>
+{{if .Error}}<p class="form-bad">{{.Error}}</p>{{end}}
+<a class="btn" href="/admin/login?go=1">Continue with Google</a>
+</div>
+{{template "bottom" .}}
+{{end}}
+
+{{define "admin-top"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Title}}</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{asset "site.css"}}">
+</head>
+<body>
+<div class="admin-shell">
+<aside class="admin-side">
+<a class="admin-brand" href="/admin">Admin</a>
+<nav class="admin-links" aria-label="Admin">
+<a href="/admin"{{if eq .Path "/admin"}} aria-current="page"{{end}}>Desk</a>
+<a href="/admin/landing"{{if under .Path "/admin/landing"}} aria-current="page"{{end}}>Landing</a>
+<a href="/admin/posts"{{if under .Path "/admin/posts"}} aria-current="page"{{end}}>Essays</a>
+<a href="/admin/pages"{{if under .Path "/admin/pages"}} aria-current="page"{{end}}>Pages</a>
+<a href="/admin/keys"{{if under .Path "/admin/keys"}} aria-current="page"{{end}}>API key</a>
+<a href="/">View site</a>
+</nav>
+<form class="admin-signout" method="post" action="/admin/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Sign out</button></form>
+</aside>
+<main class="admin-main">
+{{if .Saved}}<p class="form-ok">Saved.</p>{{end}}
+{{if .Notice}}<p class="form-bad">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="form-bad">{{.Error}}</p>{{end}}
+{{end}}
+
+{{define "admin-bottom"}}
+</main>
+</div>
+<script>
+(function () {
+  document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      if (!window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "n" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    window.location.href = "/admin/posts/new";
+  });
+})();
+</script>
+</body>
+</html>
+{{end}}
+
+{{define "page-admin-home"}}
+{{template "admin-top" .}}
+<h1 class="archive-title">Desk</h1>
+<p class="admin-lead">Signed in as {{.Email}}. {{.SubCount}} {{if eq .SubCount 1}}subscriber{{else}}subscribers{{end}}.</p>
+{{template "admin-bottom" .}}
+{{end}}
+
+{{define "page-admin-landing"}}
+{{template "admin-top" .}}
+<h1 class="archive-title">Landing</h1>
+<form method="post" action="/admin/landing" enctype="multipart/form-data">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<section class="photo-editor">
+<h2 class="section-heading">Photograph</h2>
+<p class="admin-lead">This picture is the round mark in the header, the photo on the about card, and the portrait on the About page. An iPhone photo is fine.</p>
+<div class="photo-preview">
+{{if .Home.Portrait}}<img class="photo-preview-round" src="{{media .Home.Portrait}}" alt=""><img class="photo-preview-card" src="{{media .Home.Portrait}}" alt="">{{else}}<span class="photo-preview-round monogram">R</span><span class="photo-preview-card monogram">RW</span>{{end}}
+</div>
+<label class="field file-pick"><span>Choose a photo</span><input type="file" name="portrait" accept="image/*,.heic,.heif"></label>
+</section>
+<label class="field"><span>Wordmark</span><input name="brand_full" value="{{.Home.BrandFull}}" required></label>
+<label class="field"><span>Short wordmark</span><input name="brand_short" value="{{.Home.BrandShort}}" required></label>
+<label class="field"><span>Browser title</span><input name="meta_title" value="{{.Home.MetaTitle}}" required></label>
+<label class="field"><span>Description</span><textarea name="meta_description">{{.Home.MetaDescription}}</textarea></label>
+<label class="field"><span>Hero</span><textarea name="hero">{{.Home.Hero}}</textarea></label>
+<label class="field"><span>Lede</span><textarea name="lede">{{.Home.Lede}}</textarea></label>
+<label class="field"><span>Praise line</span><input name="praise" value="{{.Home.Praise}}"></label>
+<p class="section-heading">Quotes</p>
+{{range $i, $q := .QuoteSlots}}
+<label class="field"><span>Quote {{$i}}</span><textarea name="quote_{{$i}}">{{$q.Quote}}</textarea></label>
+<label class="field"><span>Name</span><input name="name_{{$i}}" value="{{$q.Name}}"></label>
+<label class="field"><span>Work</span><input name="work_{{$i}}" value="{{$q.Work}}"></label>
+{{end}}
+<p class="section-heading">Free resource</p>
+<label class="field"><span>Heading</span><input name="resource_heading" value="{{.Home.Resource.Heading}}"></label>
+<label class="field"><span>Title</span><textarea name="resource_title">{{.Home.Resource.Title}}</textarea></label>
+<label class="field"><span>Subtitle</span><input name="resource_sub" value="{{.Home.Resource.Sub}}"></label>
+<label class="field"><span>Button</span><input name="resource_cta" value="{{.Home.Resource.CTA}}"></label>
+<label class="field"><span>Link</span><input name="resource_href" value="{{.Home.Resource.Href}}"></label>
+<label class="field file-pick"><span>Cover image</span><input type="file" name="cover" accept="image/*,.heic,.heif"></label>
+<p class="section-heading">About blurb</p>
+<label class="field"><span>Heading</span><input name="about_heading" value="{{.Home.AboutHeading}}"></label>
+<label class="field"><span>Text</span><textarea name="about_text">{{.Home.AboutText}}</textarea></label>
+<p class="section-heading">Newsletter</p>
+<label class="field"><span>Title</span><input name="cta_title" value="{{.Home.CTATitle}}"></label>
+<label class="field"><span>Lede</span><input name="cta_lede" value="{{.Home.CTALede}}"></label>
+<label class="field"><span>Fine print</span><input name="cta_fine" value="{{.Home.CTAFine}}"></label>
+<label class="field"><span>Footer name</span><input name="footer_name" value="{{.Home.FooterName}}"></label>
+<p class="section-heading">Social links</p>
+{{range $i, $s := .SocialSlots}}
+<label class="field"><span>Label {{$i}}</span><input name="social_label_{{$i}}" value="{{$s.Label}}"></label>
+<label class="field"><span>URL</span><input name="social_url_{{$i}}" value="{{$s.URL}}"></label>
+{{end}}
+<div class="save-bar"><button class="btn" type="submit">Save landing</button></div>
+</form>
+{{template "admin-bottom" .}}
+{{end}}
+
+{{define "page-admin-posts"}}
+{{template "admin-top" .}}
+<h1 class="archive-title">Essays</h1>
+<form class="schedule" method="post" action="/admin/posts/schedule">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label class="field"><span>Weekday</span><select name="publish_weekday">{{range .Schedule.Days}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="field"><span>Time</span><input type="time" name="publish_time" value="{{.Schedule.Time}}" required></label>
+<label class="field"><span>Timezone</span><input name="publish_zone" value="{{.Schedule.Zone}}" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<button class="btn" type="submit">Save</button>
+</form>
+<p class="admin-lead">{{.Schedule.Rule}}</p>
+<p class="queue-hint">Press n for a new essay.</p>
+<h2 class="section-heading">Queue</h2>
+{{if .Queue}}
+<ol class="queue">
+{{range .Queue}}<li class="queue-row">
+<a class="queue-title" href="/admin/posts/{{.Slug}}">{{.Title}}</a>
+<span class="queue-when">{{.When}}</span>
+<div class="queue-actions">
+{{if .Up}}<form method="post" action="/admin/posts/{{.Slug}}/up"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="queue-btn" type="submit">Up</button></form>{{end}}
+{{if .Down}}<form method="post" action="/admin/posts/{{.Slug}}/down"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="queue-btn" type="submit">Down</button></form>{{end}}
+<form method="post" action="/admin/posts/{{.Slug}}/delete" data-confirm="Delete this essay? The essays after it move up a slot."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="queue-btn queue-delete" type="submit">Delete</button></form>
+</div>
+</li>{{end}}
+</ol>
+{{else}}
+<p class="queue-empty">Nothing is queued. Press n to write.</p>
+{{end}}
+{{if .Out}}
+<h2 class="section-heading">Published</h2>
+<ol class="queue">
+{{range .Out}}<li class="queue-row">
+<a class="queue-title" href="/admin/posts/{{.Slug}}">{{.Title}}</a>
+<span class="queue-when">{{.When}}</span>
+<div class="queue-actions">
+<form method="post" action="/admin/posts/{{.Slug}}/delete" data-confirm="Delete this published essay? It leaves the site."><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="queue-btn queue-delete" type="submit">Delete</button></form>
+</div>
+</li>{{end}}
+</ol>
+{{end}}
+{{template "admin-bottom" .}}
+{{end}}
+
+{{define "page-admin-writer"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+try {
+  var theme = localStorage.getItem("theme");
+  if (theme === "dark" || theme === "light") document.documentElement.setAttribute("data-theme", theme);
+} catch (e) {}
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Title}}</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{asset "site.css"}}">
+</head>
+<body class="writer-page">
+<form class="writer" method="post" action="{{if .Creating}}/admin/posts{{else}}/admin/posts/{{.Post.Slug}}{{end}}">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<p class="writer-when">{{.When}}</p>
+{{if .Error}}<p class="writer-error" role="alert">{{.Error}}</p>{{end}}
+<textarea class="writer-sheet" name="sheet" placeholder="Title" aria-label="Essay, title on the first line" spellcheck="true" autofocus>
+{{.Sheet}}</textarea>
+<div class="writer-foot">
+<p class="writer-hint">Escape leaves without saving. Ctrl or Cmd Enter saves.</p>
+<a class="writer-back" href="/admin/posts">Back</a>
+<button class="writer-save" type="submit">Save</button>
+</div>
+</form>
+<script>
+(function () {
+  var form = document.querySelector(".writer");
+  var sheet = form.querySelector(".writer-sheet");
+  var sending = false;
+  form.addEventListener("submit", function (e) {
+    if (sending) e.preventDefault();
+    sending = true;
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      window.location.href = "/admin/posts";
+      return;
+    }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    }
+  });
+  sheet.focus();
+})();
+</script>
+</body>
+</html>
+{{end}}
+
+{{define "page-admin-pages"}}
+{{template "admin-top" .}}
+<h1 class="archive-title">Pages</h1>
+<table class="admin-table">
+{{range .Pages}}<tr><td><a href="/admin/pages/{{.Slug}}">{{.Title}}</a></td><td>{{.Slug}}</td></tr>{{end}}
+</table>
+<form method="post" action="/admin/pages">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label class="field"><span>New page slug</span><input name="slug" required placeholder="the-rule"></label>
+<label class="field"><span>Title</span><input name="title" required></label>
+<button class="btn" type="submit">Create page</button>
+</form>
+{{template "admin-bottom" .}}
+{{end}}
+
+{{define "page-admin-page"}}
+{{template "admin-top" .}}
+<h1 class="archive-title">{{.Page.Title}}</h1>
+<form method="post" action="/admin/pages/{{.Page.Slug}}">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label class="field"><span>Title</span><input name="title" value="{{.Page.Title}}" required></label>
+<label class="field"><span>Body</span><textarea class="tall" name="body">{{.Page.Body}}</textarea></label>
+<div class="save-bar"><button class="btn" type="submit">Save page</button></div>
+</form>
+{{if .CanDelete}}
+<form method="post" action="/admin/pages/{{.Page.Slug}}/delete" data-confirm="Delete this page?">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button class="btn-quiet" type="submit">Delete page</button>
+</form>
+{{end}}
+{{template "admin-bottom" .}}
+{{end}}
+
+{{define "page-admin-keys"}}
+{{template "admin-top" .}}
+<h1 class="archive-title">API key</h1>
+<p class="admin-lead">Send <code>Authorization: Bearer</code> to <code>/api/v1</code>. The full key is shown once.</p>
+{{if .NewKey}}<p class="key-once">{{.NewKey}}</p>{{end}}
+<form method="post" action="/admin/keys">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label class="field"><span>Name</span><input name="name" required placeholder="agent"></label>
+<button class="btn" type="submit">Create key</button>
+</form>
+<table class="admin-table">
+{{range .Keys}}<tr>
+<td>{{.Name}}</td>
+<td><code>{{.Prefix}}…</code></td>
+<td>{{date .Created}}</td>
+<td>
+<form method="post" action="/admin/keys/{{.ID}}/delete" data-confirm="Revoke this key?">
+<input type="hidden" name="csrf" value="{{$.CSRF}}">
+<button class="btn-quiet" type="submit">Revoke</button>
+</form>
+</td>
+</tr>{{end}}
+</table>
+{{template "admin-bottom" .}}
+{{end}}

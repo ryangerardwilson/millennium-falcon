@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/ryangerardwilson/tesseract/internal/cli"
+	"github.com/ryangerardwilson/millennium-falcon/internal/cli"
 )
 
 func main() {

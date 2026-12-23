@@ -15,7 +15,7 @@ Item {
 
     // The musica binary: `musica serve` when no session answers, and
     // `musica end` for a session that will not stream frames.
-    property string command: "musica"
+    property string command: "mf"
     // Optional reference short-side and radial dimensions from the host screen
     // so the 4D orrery and cassette/song radial match TMUX and APPS exactly.
     property real refSide: 0
@@ -392,7 +392,7 @@ Item {
         if (!center.started) {
             center.started = true;
             center.startedAt = Date.now();
-            Quickshell.execDetached(["setsid", "-f", "sh", "-c", "exec \"$0\" serve </dev/null >/dev/null 2>\"$1\"", center.command, center.runtimeDir + "/musica-serve.log"]);
+            Quickshell.execDetached(["setsid", "-f", "sh", "-c", "exec \"$0\" r3x serve </dev/null >/dev/null 2>\"$1\"", center.command, center.runtimeDir + "/musica-serve.log"]);
         }
         if (Date.now() - center.startedAt > 10000) {
             center.notice = "MUSICA DID NOT START";
@@ -672,7 +672,7 @@ Item {
     Process {
         id: ender
 
-        command: [center.command, "end"]
+        command: [center.command, "r3x", "end"]
         onExited: center.ended()
         onRunningChanged: {
             if (!ender.running)

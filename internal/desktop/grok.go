@@ -3,7 +3,7 @@ package desktop
 import (
 	"io"
 
-	"github.com/ryangerardwilson/tesseract/internal/tool"
+	"github.com/ryangerardwilson/millennium-falcon/internal/tool"
 )
 
 // applyGrok ensures bare `grok` runs the single tesseract-managed Grok Build
