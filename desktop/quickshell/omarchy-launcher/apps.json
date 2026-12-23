@@ -83,6 +83,12 @@
       "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh rawmakase",
       "color": "#ffffff",
       "tags": "rawmakase raw photo lightroom editor develop"
+    },
+    {
+      "name": "DOOM",
+      "exec": "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh doom",
+      "color": "#ef4444",
+      "tags": "doom doomretro retro game fps shooter classic"
     }
   ]
 }

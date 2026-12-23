@@ -663,6 +663,43 @@ func TestAppRadialIncludesOmarchyAudio(t *testing.T) {
 	t.Fatalf("apps.json missing Audio entry summoning omarchy.audio:\n%s", data)
 }
 
+func TestAppRadialIncludesDoom(t *testing.T) {
+	data, err := os.ReadFile("desktop/quickshell/omarchy-launcher/apps.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Apps []struct {
+			Name string `json:"name"`
+			Exec string `json:"exec"`
+		} `json:"apps"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("parse apps.json: %v", err)
+	}
+	wantExec := "@HOME@/.config/quickshell/omarchy-launcher/launch-or-focus.sh doom"
+	found := false
+	for _, app := range doc.Apps {
+		if app.Name == "DOOM" && app.Exec == wantExec {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("apps.json missing DOOM entry invoking %q:\n%s", wantExec, data)
+	}
+	launcher, err := os.ReadFile("desktop/quickshell/omarchy-launcher/launch-or-focus.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(launcher)
+	for _, needle := range []string{"doom)", "doomretro", "SDL_SOUNDFONTS=/usr/share/soundfonts/FluidR3_GM.sf2"} {
+		if !strings.Contains(text, needle) {
+			t.Fatalf("launch-or-focus.sh missing %q", needle)
+		}
+	}
+}
+
 func TestTesseractAudioPluginHidesBarButtonCentersAndSupportsPorts(t *testing.T) {
 	manifestRaw, err := os.ReadFile("desktop/omarchy/plugins/tesseract.audio/manifest.json")
 	if err != nil {

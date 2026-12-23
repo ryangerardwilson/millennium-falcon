@@ -7,7 +7,7 @@ bible_pdf="$HOME/Books/1611_king_james_the_holy_bible.pdf"
 antifragile_pdf="$HOME/Books/2012_taleb_antifragile.pdf"
 
 usage() {
-  printf 'Usage: %s tmux|terminal|browser|firefox|files|musica|1password|grok-bot|rawmakase|bible|antifragile [--check-open]\n' "$(basename "$0")" >&2
+  printf 'Usage: %s tmux|terminal|browser|firefox|files|musica|1password|grok-bot|rawmakase|doom|bible|antifragile [--check-open]\n' "$(basename "$0")" >&2
 }
 
 case "$mode" in
@@ -21,7 +21,7 @@ esac
 target_workspace() {
   case "$app" in
     tmux|bible|antifragile) printf '1\n' ;;
-    terminal|browser|firefox|files|musica|1password|grok-bot|rawmakase) active_workspace ;;
+    terminal|browser|firefox|files|musica|1password|grok-bot|rawmakase|doom) active_workspace ;;
     *) return 1 ;;
   esac
 }
@@ -130,6 +130,15 @@ client_matches() {
         || "$lc_title" == *"rawmakase"* \
         || "$cmdline" == *"/usr/bin/rawmakase"* \
         || "$cmdline" == *"/usr/lib/rawmakase/rawmakase"* ]]
+      ;;
+    doom)
+      [[ "$lc_class" == "doomretro" \
+        || "$lc_class" == "doom retro" \
+        || "$lc_initial" == "doomretro" \
+        || "$lc_initial" == "doom retro" \
+        || "$lc_title" == *"doom retro"* \
+        || "$cmdline" == *"/usr/bin/doomretro"* \
+        || "$cmdline" == *"@HOME@/.local/bin/doom"* ]]
       ;;
     bible)
       [[ ( "$lc_class" == *"zathura"* || "$lc_initial" == *"zathura"* || "$cmdline" == *"zathura"* ) \
@@ -280,6 +289,17 @@ launch_new() {
       ;;
     rawmakase)
       setsid -f uwsm-app -- /usr/bin/rawmakase >/dev/null 2>&1
+      if existing="$(wait_for_existing_client)"; then
+        IFS=$'\t' read -r address current_workspace <<<"$existing"
+        focus_existing "$address" "$current_workspace" "$target"
+      fi
+      ;;
+    doom)
+      if [[ -x "@HOME@/.local/bin/doom" ]]; then
+        setsid -f uwsm-app -- @HOME@/.local/bin/doom >/dev/null 2>&1
+      else
+        setsid -f uwsm-app -- env SDL_SOUNDFONTS=/usr/share/soundfonts/FluidR3_GM.sf2 /usr/bin/doomretro >/dev/null 2>&1
+      fi
       if existing="$(wait_for_existing_client)"; then
         IFS=$'\t' read -r address current_workspace <<<"$existing"
         focus_existing "$address" "$current_workspace" "$target"
