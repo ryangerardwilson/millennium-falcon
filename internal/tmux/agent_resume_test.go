@@ -106,6 +106,16 @@ func TestAgyPaneTextShowsWorking(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "working with queued follow-up message above composer and queued footer",
+			text: "● Ran 5 commands\n⢿  Running command...\n└ Tip: Press ctrl+g to open an external editor for long prompts.\n▸ if not, get this done (alt+m to send immediately)\n" + rule + "\n>\n" + rule + "\n  Press up to edit queued messages                 auto · Gemini Neon · high\n",
+			want: true,
+		},
+		{
+			name: "working with queued follow-up message above composer even if footer truncated",
+			text: "● Ran 5 commands\n⢿  Running command...\n└ Tip: Press ctrl+g to open an external editor for long prompts.\n▸ if not, get this done (alt+m to send immediately)\n" + rule + "\n>\n" + rule + "\nauto · Gemini Neon · high\n",
+			want: true,
+		},
+		{
 			name: "idle agy prompt",
 			text: "Done.\n" + rule + "\n>\n" + rule + "\n/? for shortcuts                 auto · Gemini Neon · high\n",
 			want: false,

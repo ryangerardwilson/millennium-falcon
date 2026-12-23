@@ -1616,9 +1616,9 @@ func agyPaneTextShowsWorking(text string) bool {
 	}
 	if topRule, ok := agyComposerTopRule(lines, rules); ok {
 		checked := 0
-		for i := topRule - 1; i >= 0 && checked < 3; i-- {
+		for i := topRule - 1; i >= 0 && checked < 6; i-- {
 			line := lines[i]
-			if strings.HasPrefix(line, "└") {
+			if agyPreComposerAccessoryLine(line) {
 				checked++
 				continue
 			}
@@ -1628,9 +1628,18 @@ func agyPaneTextShowsWorking(text string) bool {
 	return false
 }
 
+func agyPreComposerAccessoryLine(line string) bool {
+	if strings.HasPrefix(line, "└") {
+		return true
+	}
+	return strings.HasPrefix(line, "▸") && strings.Contains(strings.ToLower(line), "alt+m to send immediately")
+}
+
 func agyFooterLineShowsWorking(line string) bool {
 	lower := strings.ToLower(line)
-	return strings.Contains(lower, "esc to cancel") || agyActiveTasksRE.MatchString(line)
+	return strings.Contains(lower, "esc to cancel") ||
+		strings.Contains(lower, "press up to edit queued messages") ||
+		agyActiveTasksRE.MatchString(line)
 }
 
 func agyTrayShowsWorking(tray []string) bool {
