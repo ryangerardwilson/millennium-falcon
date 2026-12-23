@@ -14,8 +14,12 @@ func IsYouTubeURL(raw string) bool {
 	if err != nil {
 		return false
 	}
-	host := strings.ToLower(parsed.Hostname())
-	return host == "youtube.com" || host == "www.youtube.com" || host == "youtu.be"
+	switch strings.ToLower(parsed.Hostname()) {
+	case "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be":
+		return true
+	default:
+		return false
+	}
 }
 
 func DownloadYouTubeAudio(playlistDir, filename, rawURL string) error {

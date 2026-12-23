@@ -1324,7 +1324,7 @@ ShellRoot {
         const center = root.musicaCenter;
         // f and b stack on musica's own clock. A repeat would only
         // restart that hold.
-        if (event.isAutoRepeat && center && (center.keyName(event) === "f" || center.keyName(event) === "b"))
+        if (event.isAutoRepeat && center && center.prompt === null && (center.keyName(event) === "f" || center.keyName(event) === "b"))
             return;
 
         const step = root.centerTabStep(event);

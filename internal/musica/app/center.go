@@ -179,16 +179,25 @@ func sendKeys(program *tea.Program, keys <-chan string) {
 	}
 }
 
-// watchKey reads a watcher key. down and up are the press and release of f
-// or b. Any other line is the key the terminal would have read.
+// watchKey reads a watcher key. paste carries clipboard text for an open
+// prompt. down and up are the press and release of f or b. Any other line is
+// the key the terminal would have read.
 func watchKey(line string) (tea.Msg, bool) {
 	var in struct {
-		Key  string `json:"key"`
-		Up   bool   `json:"up"`
-		Down bool   `json:"down"`
+		Key   string `json:"key"`
+		Paste string `json:"paste"`
+		Up    bool   `json:"up"`
+		Down  bool   `json:"down"`
 	}
 	if err := json.Unmarshal([]byte(line), &in); err != nil {
 		return nil, false
+	}
+	if in.Paste != "" {
+		runes := pasteRunes(in.Paste)
+		if len(runes) == 0 {
+			return nil, false
+		}
+		return tea.KeyMsg{Type: tea.KeyRunes, Runes: runes, Paste: true}, true
 	}
 	if in.Up || in.Down {
 		if _, ok := seekDirOf(in.Key); !ok {
@@ -204,6 +213,21 @@ func watchKey(line string) (tea.Msg, bool) {
 		return nil, false
 	}
 	return msg, true
+}
+
+func pasteRunes(raw string) []rune {
+	const limit = 4096
+	out := make([]rune, 0, min(len(raw), limit))
+	for _, r := range raw {
+		if !unicode.IsPrint(r) {
+			continue
+		}
+		out = append(out, r)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
 }
 
 func eventLine(kind string) []byte {

@@ -36,7 +36,7 @@ func TestListPlaylistsAndTracks(t *testing.T) {
 }
 
 func TestYouTubeURLDetection(t *testing.T) {
-	for _, raw := range []string{"https://youtube.com/watch?v=x", "https://www.youtube.com/watch?v=x", "https://youtu.be/x"} {
+	for _, raw := range []string{"https://youtube.com/watch?v=x", "https://www.youtube.com/watch?v=x", "https://m.youtube.com/watch?v=x", "https://music.youtube.com/watch?v=x", "https://youtu.be/x"} {
 		if !IsYouTubeURL(raw) {
 			t.Fatalf("%q should be accepted", raw)
 		}

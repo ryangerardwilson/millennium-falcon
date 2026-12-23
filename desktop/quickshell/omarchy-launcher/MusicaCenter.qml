@@ -171,22 +171,30 @@ Item {
         return shift && !ctrl && event.key === Qt.Key_Insert;
     }
 
-    // pasteClipboard types the clipboard into the open prompt, one character
-    // at a time. The prompt is painted text, so a compositor paste never
-    // lands in it. A copied URL often ends in a newline, and that is dropped.
+    // pasteClipboard sends the clipboard to the open prompt in one message.
+    // The prompt is painted text, so a compositor paste never lands in it.
+    // A copied URL often ends in a newline, and that is dropped.
     function pasteClipboard() {
         if (center.prompt === null || !center.watched)
             return ;
 
         const chars = Array.from(String(Quickshell.clipboardText || ""));
         const limit = Math.min(chars.length, 4096);
+        let text = "";
         for (let i = 0; i < limit; i++) {
             const ch = chars[i];
             if (ch === "\n" || ch === "\r" || ch < " " || ch === "\u007f")
                 continue ;
 
-            center.press(ch);
+            text += ch;
         }
+        if (text.length === 0)
+            return ;
+
+        socket.write(JSON.stringify({
+            "paste": text
+        }) + "\n");
+        socket.flush();
     }
 
     function leave() {
@@ -241,7 +249,8 @@ Item {
 
         if (!center.watched)
             return ;
-        const message = name === "f" || name === "b" ? {
+        const seekKey = center.prompt === null && (name === "f" || name === "b");
+        const message = seekKey ? {
             "key": name,
             "down": true
         } : {
@@ -254,7 +263,7 @@ Item {
 
     // release ends a held f or b. musica plays the stacked seek.
     function release(name) {
-        if ((name !== "f" && name !== "b") || !center.watched)
+        if (center.prompt !== null || (name !== "f" && name !== "b") || !center.watched)
             return;
 
         socket.write(JSON.stringify({
@@ -1015,7 +1024,14 @@ Item {
             visible: text.length > 0
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: center.frame !== null && center.prompt === null ? String(center.frame.status || "") : ""
+            text: {
+                if (center.frame === null)
+                    return "";
+                const status = String(center.frame.status || "");
+                if (center.prompt !== null && status.toLowerCase() === String(center.prompt.label || "").toLowerCase())
+                    return "";
+                return status;
+            }
             textFormat: Text.PlainText
             color: "#ffffff"
             elide: Text.ElideRight

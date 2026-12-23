@@ -286,12 +286,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case resumeMsg:
 		return m, m.startResume(msg)
 	case seekDownMsg:
-		dir, ok := seekDirOf(msg.key)
-		if !ok {
+		return m.onSeekDown(msg.key)
+	case seekUpMsg:
+		if m.inputKind != "" {
 			return m, nil
 		}
-		return m, m.pressSeek(dir, true)
-	case seekUpMsg:
 		return m.releaseSeek(msg.key)
 	case seekStepMsg:
 		return m.onSeekStep(msg)
@@ -302,6 +301,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	default:
 		return m, nil
 	}
+}
+
+func (m model) onSeekDown(key string) (tea.Model, tea.Cmd) {
+	if m.inputKind != "" {
+		runes := []rune(key)
+		if len(runes) == 1 {
+			return m.updateInput(tea.KeyMsg{Type: tea.KeyRunes, Runes: runes})
+		}
+		return m, nil
+	}
+	dir, ok := seekDirOf(key)
+	if !ok {
+		return m, nil
+	}
+	return m, m.pressSeek(dir, true)
 }
 
 // tick advances the frame. It reads nothing: downloads arrive by their own

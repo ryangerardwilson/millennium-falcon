@@ -482,3 +482,42 @@ func TestEventLines(t *testing.T) {
 		t.Fatalf("%s %s", eventLine("leave"), eventLine("ended"))
 	}
 }
+
+func TestYouTubePromptAcceptsPasteAndFBKeys(t *testing.T) {
+	m, _ := heldModel(t, &recordingPlayer{})
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	m = next.(model)
+	if m.inputKind != inputYouTubeURL {
+		t.Fatalf("after y: inputKind = %q, want %q", m.inputKind, inputYouTubeURL)
+	}
+
+	rawURL := "https://www.youtube.com/watch?v=f00bAr12345"
+	pasteMsg, ok := watchKey(`{"paste":"` + rawURL + `\n"}`)
+	if !ok {
+		t.Fatal("watchKey rejected paste message")
+	}
+	next, _ = m.Update(pasteMsg)
+	m = next.(model)
+	if m.input != rawURL {
+		t.Fatalf("after paste: input = %q, want %q", m.input, rawURL)
+	}
+
+	// Typing f or b even if sent as seekDownMsg/seekUpMsg stays in the prompt.
+	next, _ = m.Update(seekDownMsg{key: "b"})
+	m = next.(model)
+	next, _ = m.Update(seekUpMsg{key: "b"})
+	m = next.(model)
+	next, _ = m.Update(seekDownMsg{key: "f"})
+	m = next.(model)
+	next, _ = m.Update(seekUpMsg{key: "f"})
+	m = next.(model)
+	if m.input != rawURL+"bf" || m.seekDir != 0 {
+		t.Fatalf("after b/f in prompt: input = %q seekDir = %d", m.input, m.seekDir)
+	}
+
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = next.(model)
+	if m.inputKind != inputYouTubeName || m.youtubeURL != rawURL+"bf" {
+		t.Fatalf("after enter: inputKind = %q youtubeURL = %q status = %q", m.inputKind, m.youtubeURL, m.status)
+	}
+}
