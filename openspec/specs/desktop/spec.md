@@ -641,7 +641,7 @@ Tesseract SHALL ship `desktop/omarchy/plugins/tesseract.audio/` cloned from `oma
 - **AND** `hypr/tesseract.lua` MUST unbind `SUPER + A`
 
 ### Requirement: Musica cassette and song menu aligns with the launcher radial set
-`desktop/quickshell/omarchy-launcher/MusicaCenter.qml` SHALL render its open cassette and song menu (`dialShown`) using `RingField` and `OrbitTile` arranged on the same radial orbit geometry (`stageSize`, `orbitRadius`, `tileSize`) and centered title/divider/subtitle stack as the `TMUX` session and `APPS` radials, relying on the background `musica-underlay` for the thumping tesseract and orbits.
+`desktop/quickshell/omarchy-launcher/MusicaCenter.qml` SHALL remain in radial mode (`dialShown` whenever a frame is present and downloads are not shown) using `RingField` and `OrbitTile` arranged on the same radial orbit geometry (`stageSize`, `orbitRadius`, `tileSize`) and centered title/divider/subtitle stack as the `TMUX` session and `APPS` radials, relying on the background `musica-underlay` for the thumping tesseract and orbits. `musica serve` SHALL emit track `duration` and `progress` (`0..1`), SHALL keep the radial menu open across play/pause/resume/`m`, and SHALL restrict pause/resume to the Musica menu. `MusicaCenter.qml` SHALL display track progress via a circular inner-ring progress sweep with a diamond playhead and a center progress readout (`elapsed / duration`) that toggles pause/resume on click or `Space`.
 
 #### Scenario: Musica menu uses RingField and OrbitTile on matching radial geometry
 - **GIVEN** `desktop/quickshell/omarchy-launcher/MusicaCenter.qml` is installed

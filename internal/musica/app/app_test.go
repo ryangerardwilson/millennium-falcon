@@ -470,15 +470,28 @@ func TestPauseOpensMenuAndResumeLeavesIt(t *testing.T) {
 	}
 }
 
-func TestServeResumeClosesTheMenu(t *testing.T) {
+func TestServePauseOnlyViaMenuAndKeepsMenuOpen(t *testing.T) {
 	player := &fakeAudioPlayer{path: "/music/live.mp3", playing: true}
+	// Outside the menu in served mode, space must not pause.
+	closed := model{
+		player:     player,
+		visualizer: visualizer.New(4),
+		leave:      func() {},
+		showMenu:   false,
+	}
+	next, _ := closed.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
+	if player.IsPaused() || next.(model).showMenu {
+		t.Fatalf("pause outside served menu: paused %v menu %v", player.IsPaused(), next.(model).showMenu)
+	}
+
+	// Inside the Musica menu, space pauses and resumes while staying in radial mode.
 	m := model{
 		player:     player,
 		visualizer: visualizer.New(4),
 		leave:      func() {},
+		showMenu:   true,
 	}
-
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
+	next, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})
 	paused := next.(model)
 	if !player.IsPaused() || !paused.showMenu {
 		t.Fatalf("pause: paused %v menu %v", player.IsPaused(), paused.showMenu)
@@ -489,8 +502,8 @@ func TestServeResumeClosesTheMenu(t *testing.T) {
 	if player.IsPaused() {
 		t.Fatal("second space did not resume")
 	}
-	if resumed.showMenu {
-		t.Fatal("resume left the menu over the picture")
+	if !resumed.showMenu {
+		t.Fatal("resume closed the radial menu")
 	}
 	if state, _, _ := resumed.nowPlaying(); state != "playing" {
 		t.Fatalf("state = %q, want playing", state)

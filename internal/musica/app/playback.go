@@ -1,6 +1,10 @@
 package app
 
 import (
+	"context"
+	"os/exec"
+	"strconv"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -13,26 +17,31 @@ import (
 // newest request waits and replaces an older waiting one: only the last
 // request decides what plays.
 type audioOp struct {
-	path    string // the track to start; "" stops playback
-	offset  time.Duration
-	pause   bool   // start the track and pause it, keeping the menu
-	seek    bool   // a seek keeps the menu and the visualizer ease as they are
-	pending string // the status painted while the op runs; "" paints nothing
-	done    string // the status once it lands; "" leaves the status alone
-	from    string // the track playing when the op was asked for
-	levels  []float64
-	peaks   []float64
+	path     string // the track to start; "" stops playback
+	offset   time.Duration
+	duration time.Duration // cached track duration when already probed
+	pause    bool          // start the track and pause it, keeping the menu
+	seek     bool          // a seek keeps the menu and the visualizer ease as they are
+	pending  string        // the status painted while the op runs; "" paints nothing
+	done     string        // the status once it lands; "" leaves the status alone
+	from     string        // the track playing when the op was asked for
+	levels   []float64
+	peaks    []float64
 }
 
 type audioDoneMsg struct {
-	op  audioOp
-	err error
+	op       audioOp
+	duration time.Duration
+	err      error
 }
 
 // queueAudio paints op's pending status and runs it, or keeps it as the next
 // op while another runs. A play or a stop replaces a held track.
 func (m *model) queueAudio(op audioOp) tea.Cmd {
 	m.held = ""
+	if op.path != "" && op.duration == 0 && m.durations != nil {
+		op.duration = m.durations[op.path]
+	}
 	m.audioPending = op.pending
 	if op.pending != "" {
 		m.status = op.pending
@@ -44,6 +53,23 @@ func (m *model) queueAudio(op audioOp) tea.Cmd {
 	}
 	m.audioBusy = true
 	return runAudio(m.player, m.visualizer, op)
+}
+
+func probeDuration(path string) time.Duration {
+	if path == "" {
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", path).Output()
+	if err != nil {
+		return 0
+	}
+	secs, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
+	if err != nil || secs <= 0 {
+		return 0
+	}
+	return time.Duration(secs * float64(time.Second))
 }
 
 func runAudio(p audioPlayer, v *visualizer.Analyzer, op audioOp) tea.Cmd {
@@ -64,7 +90,11 @@ func runAudio(p audioPlayer, v *visualizer.Analyzer, op audioOp) tea.Cmd {
 				v.SetPaused(true)
 			}
 		}
-		return audioDoneMsg{op: op}
+		dur := op.duration
+		if dur <= 0 {
+			dur = probeDuration(op.path)
+		}
+		return audioDoneMsg{op: op, duration: dur}
 	}
 }
 
@@ -104,16 +134,28 @@ func (m *model) applyAudio(msg audioDoneMsg) {
 	}
 	m.currentPath = op.path
 	if op.path == "" {
+		m.currentDuration = 0
 		m.clearVisualizerTransition()
-	} else if op.pause {
-		m.showMenu = true
-	} else if !op.seek {
-		m.showMenu = false
-		m.visualizerStartFrame = m.visualizerFrame
-		if op.from != "" && !samePath(op.from, op.path) {
-			m.beginVisualizerTransition(op.levels, op.peaks)
-		} else {
-			m.clearVisualizerTransition()
+	} else {
+		if msg.duration > 0 {
+			m.currentDuration = msg.duration
+			if m.durations == nil {
+				m.durations = make(map[string]time.Duration)
+			}
+			m.durations[op.path] = msg.duration
+		} else if !samePath(op.from, op.path) {
+			m.currentDuration = 0
+		}
+		if op.pause {
+			m.showMenu = true
+		} else if !op.seek {
+			m.showMenu = m.leave != nil
+			m.visualizerStartFrame = m.visualizerFrame
+			if op.from != "" && !samePath(op.from, op.path) {
+				m.beginVisualizerTransition(op.levels, op.peaks)
+			} else {
+				m.clearVisualizerTransition()
+			}
 		}
 	}
 	if op.done != "" {

@@ -1904,7 +1904,7 @@ ShellRoot {
         Rectangle {
             id: radialBackdrop
             anchors.fill: parent
-            visible: (root.view === "apps" || root.view === "tmux") && !(root.musicaShown && (!root.musicaCenter || (!root.musicaCenter.dialShown && !root.musicaCenter.overlayShown && !root.musicaCenter.keysShown)))
+            visible: root.view === "apps" || root.view === "tmux"
             color: Qt.rgba(0, 0, 0, 0.5)
         }
 

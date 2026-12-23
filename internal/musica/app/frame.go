@@ -21,6 +21,8 @@ type frame struct {
 	Type      string         `json:"type"`
 	State     string         `json:"state"`
 	Elapsed   string         `json:"elapsed"`
+	Duration  string         `json:"duration,omitempty"`
+	Progress  float64        `json:"progress"`
 	Title     string         `json:"title"`
 	Status    string         `json:"status"`
 	View      string         `json:"view"`
@@ -86,15 +88,18 @@ func (m model) frameLine() []byte {
 
 func (m model) frame() frame {
 	state, elapsed, title := m.nowPlaying()
+	duration, progress := m.trackProgress()
 	levels, peaks := m.visualizerLevels()
 	f := frame{
 		Type:      "frame",
 		State:     state,
 		Elapsed:   elapsed,
+		Duration:  duration,
+		Progress:  progress,
 		Title:     title,
 		Status:    m.frameStatus(),
 		View:      "cassettes",
-		Menu:      m.showMenu,
+		Menu:      m.showMenu || m.leave != nil,
 		Help:      m.showHelp,
 		Selected:  m.selected,
 		Count:     m.itemCount(),
@@ -144,6 +149,28 @@ func (m model) nowPlaying() (string, string, string) {
 		at = preview
 	}
 	return state, library.FormatDuration(at), library.DisplayName(path)
+}
+
+// trackProgress returns the formatted total duration and clamped 0..1 progress
+// ratio for the loaded track (including live seek preview when seeking).
+func (m model) trackProgress() (string, float64) {
+	if m.currentDuration <= 0 || m.player == nil {
+		return "", 0
+	}
+	path, at := m.player.State()
+	if path == "" {
+		return "", 0
+	}
+	if preview, ok := m.seekPreview(); ok {
+		at = preview
+	}
+	ratio := at.Seconds() / m.currentDuration.Seconds()
+	if ratio < 0 {
+		ratio = 0
+	} else if ratio > 1 {
+		ratio = 1
+	}
+	return library.FormatDuration(m.currentDuration), math.Round(ratio*10000) / 10000
 }
 
 // frameStatus is the status line as the TUI shows it: a quiet status gives

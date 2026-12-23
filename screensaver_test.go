@@ -284,7 +284,7 @@ func TestACGatedAnimationsTabbedAppsAndMusicaRadial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: radialStage", "RingField {", "OrbitTile {", "effectiveOrbitRadius", "effectiveTileSize"} {
+	for _, want := range []string{"id: radialStage", "RingField {", "OrbitTile {", "effectiveOrbitRadius", "effectiveTileSize", "id: progressArc", "displayProgress", "id: playbackReadout", "readonly property bool dialShown: !center.downloadsShown && center.frame !== null"} {
 		if !strings.Contains(string(musicaCenter), want) {
 			t.Fatalf("MusicaCenter.qml missing %q", want)
 		}

@@ -75,25 +75,25 @@ func run(cmd tea.Cmd) {
 	}
 }
 
-func TestServedMTogglesTheMenuAndStays(t *testing.T) {
+func TestServedMKeepsRadialMenuOpenAndStays(t *testing.T) {
 	player := &fakeAudioPlayer{path: "/music/track.mp3", playing: true}
 	left, leave := leaveCounter()
-	m := model{player: player, showMenu: false, leave: leave, currentPath: "/music/track.mp3"}
+	m := model{player: player, showMenu: true, leave: leave, currentPath: "/music/track.mp3"}
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
 	run(cmd)
 	if *left != 0 {
 		t.Fatalf("m left %d times, want 0", *left)
 	}
 	if !next.(model).showMenu {
-		t.Fatal("m did not open the menu")
+		t.Fatal("m closed the served radial menu")
 	}
 	if !player.IsPlaying() {
 		t.Fatal("m stopped playback")
 	}
 	again, cmd := next.(model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'m'}})
 	run(cmd)
-	if again.(model).showMenu || *left != 0 {
-		t.Fatal("the second m did not close the menu")
+	if !again.(model).showMenu || *left != 0 {
+		t.Fatal("the second m closed the served radial menu")
 	}
 }
 
@@ -204,12 +204,17 @@ func TestServedHAndLStillMoveOnTheCassetteList(t *testing.T) {
 		}
 	}
 
-	// Over the picture, h opens nothing.
-	playing := openCassette(leave)
-	playing.showMenu = false
-	next, _ := playing.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
-	if got := next.(model); got.showMenu || got.view != tracksView {
-		t.Fatalf("h over the picture: menu %v view %v", got.showMenu, got.view)
+	// Frame reports track duration and progress ratio when currentDuration is known.
+	progressModel := model{
+		player:          &fakeAudioPlayer{path: "/music/track.mp3", elapsed: 90 * time.Second, playing: true},
+		currentPath:     "/music/track.mp3",
+		currentDuration: 180 * time.Second,
+		showMenu:        true,
+		leave:           leave,
+	}
+	f := progressModel.frame()
+	if f.Duration != "03:00" || f.Progress != 0.5 || !f.Menu {
+		t.Fatalf("frame progress = duration %q progress %v menu %v, want 03:00 0.5 true", f.Duration, f.Progress, f.Menu)
 	}
 }
 

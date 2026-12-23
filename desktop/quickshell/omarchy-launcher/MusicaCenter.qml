@@ -51,7 +51,17 @@ Item {
     // visualizer: one line, the selected row on the left and the playing
     // field on the right. It shows while the menu is open and the download
     // list is not.
-    readonly property bool dialShown: !center.downloadsShown && center.frame !== null && center.frame.menu
+    // Musica is always in radial mode (except while downloads overlay is open).
+    readonly property bool dialShown: !center.downloadsShown && center.frame !== null
+    readonly property bool hasTrack: center.frame !== null && (center.frame.state === "playing" || center.frame.state === "paused" || String(center.frame.elapsed || "") !== "")
+    readonly property real rawProgress: center.frame !== null ? Math.max(0, Math.min(1, Number(center.frame.progress) || 0)) : 0
+    property real displayProgress: center.rawProgress
+    Behavior on displayProgress {
+        NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
+        }
+    }
     readonly property var radialRows: center.frame !== null && Array.isArray(center.frame.rows) ? center.frame.rows : []
     readonly property int selectedRowIndex: {
         if (center.frame === null || center.radialRows.length === 0)
@@ -84,7 +94,7 @@ Item {
     // renamePending keeps that hold until the rename prompt's frame arrives,
     // so the first letters of the new name are not a reload.
     property bool renamePending: false
-    readonly property var keyLines: ["J K          MOVE THROUGH THE CASSETTES OR TRACKS", "H L          MOVE ON THE CASSETTE LIST TOO", "H            BACK FROM TRACKS OR DOWNLOADS", "ENTER        OPEN A CASSETTE OR PLAY A TRACK", "SPACE        PAUSE AND OPEN THE MENU; AGAIN RESUMES AND CLOSES IT", "M            TOGGLE THE MENU", "F B          HOLD 10S STEPS; RELEASE PLAYS", "X            STOP", "S            SHUFFLE", "/ N          SEARCH, NEXT MATCH", "U            DOWNLOADS", "Y            YOUTUBE INTO THE OPEN CASSETTE", "CTRL+V       PASTE INTO A PROMPT", "/EXIT ENTER  CLOSE THE YOUTUBE URL PROMPT", ",RN          RENAME", "DD           DELETE", "ESC  CTRL+[  CLOSE THE MENU AND KEEP PLAYING", "TAB CTRL+I/L NEXT TAB", "S-TAB C-S-I/H PREVIOUS TAB", "R            RELOAD FROM THE LATEST BINARY", "CTRL+C       END MUSICA", "?            CLOSE THESE KEYS"]
+    readonly property var keyLines: ["J K          MOVE THROUGH THE CASSETTES OR TRACKS", "H L          MOVE ON THE CASSETTE LIST TOO", "H            BACK FROM TRACKS OR DOWNLOADS", "ENTER        OPEN A CASSETTE OR PLAY A TRACK", "SPACE        PAUSE / RESUME (ONLY IN THIS MENU)", "F B          HOLD 10S STEPS; RELEASE PLAYS", "X            STOP", "S            SHUFFLE", "/ N          SEARCH, NEXT MATCH", "U            DOWNLOADS", "Y            YOUTUBE INTO THE OPEN CASSETTE", "CTRL+V       PASTE INTO A PROMPT", "/EXIT ENTER  CLOSE THE YOUTUBE URL PROMPT", ",RN          RENAME", "DD           DELETE", "ESC  CTRL+[  CLOSE THE MENU AND KEEP PLAYING", "TAB CTRL+I/L NEXT TAB", "S-TAB C-S-I/H PREVIOUS TAB", "R            RELOAD FROM THE LATEST BINARY", "CTRL+C       END MUSICA", "?            CLOSE THESE KEYS"]
     // How many cells of the dial's font fit across the overlay box, as the
     // terminal's modal width less its border and padding.
     readonly property int dialColumns: Math.max(8, Math.floor((overlay.width - 24) / Math.max(1, dialMetrics.averageCharacterWidth)))
@@ -226,7 +236,7 @@ Item {
     // musica answers waits. Leaving never sends end, so a session the center
     // has not taken over yet keeps going.
     function press(name) {
-        if (name === "" || (name === "q" && center.prompt === null))
+        if (name === "" || ((name === "q" || name === "m") && center.prompt === null))
             return ;
 
         if (!center.watched)
@@ -431,12 +441,23 @@ Item {
             center.press(key);
     }
 
+    function clockSummary() {
+        if (center.frame === null)
+            return "";
+        const elapsed = String(center.frame.elapsed || "");
+        const duration = String(center.frame.duration || "");
+        if (elapsed && duration)
+            return elapsed + " / " + duration;
+        return elapsed;
+    }
+
     function stateLine() {
         if (center.frame === null)
             return center.notice;
 
         const state = String(center.frame.state || "idle").toUpperCase();
-        return center.frame.elapsed ? state + "   " + center.frame.elapsed : state;
+        const clock = center.clockSummary();
+        return clock ? state + "   " + clock : state;
     }
 
     // truncateMiddle, truncateEnd, and padRight cut and pad by characters,
@@ -673,13 +694,83 @@ Item {
             focusAngle: center.angleFor(center.selectedRowIndex)
         }
 
+        // Monochrome circular progress sweep riding the inner orbital ring.
+        Canvas {
+            id: progressArc
+
+            anchors.fill: parent
+            visible: center.hasTrack
+            antialiasing: true
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.reset();
+                if (!center.hasTrack)
+                    return;
+                const cx = width / 2;
+                const cy = height / 2;
+                const radius = Math.max(48, center.effectiveOrbitRadius - 118);
+                const start = -Math.PI / 2;
+                const progress = Math.max(0, Math.min(1, center.displayProgress));
+
+                // Subtle reference track over the inner ring.
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.14);
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                if (progress <= 0.0005)
+                    return;
+
+                const end = start + Math.PI * 2 * progress;
+                const alpha = center.playing ? 0.94 : 0.48;
+
+                // Soft luminous halo.
+                ctx.lineCap = "round";
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = Qt.rgba(1, 1, 1, center.playing ? 0.16 : 0.07);
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, start, end);
+                ctx.stroke();
+
+                // Crisp core sweep.
+                ctx.lineWidth = 2.2;
+                ctx.strokeStyle = Qt.rgba(1, 1, 1, alpha);
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, start, end);
+                ctx.stroke();
+
+                // Diamond playhead at the leading edge of the progress sweep.
+                const px = cx + Math.cos(end) * radius;
+                const py = cy + Math.sin(end) * radius;
+                const d = 3.8;
+                ctx.fillStyle = Qt.rgba(1, 1, 1, alpha);
+                ctx.beginPath();
+                ctx.moveTo(px, py - d);
+                ctx.lineTo(px + d, py);
+                ctx.lineTo(px, py + d);
+                ctx.lineTo(px - d, py);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            Connections {
+                target: center
+
+                function onDisplayProgressChanged() { progressArc.requestPaint(); }
+                function onPlayingChanged() { progressArc.requestPaint(); }
+                function onHasTrackChanged() { progressArc.requestPaint(); }
+                function onEffectiveOrbitRadiusChanged() { progressArc.requestPaint(); }
+            }
+        }
+
         Column {
             id: radialCenterStack
 
             visible: center.prompt === null
             anchors.centerIn: parent
             width: Math.min(420, parent.width * 0.58)
-            spacing: 12
+            spacing: 10
 
             Text {
                 width: parent.width
@@ -710,6 +801,91 @@ Item {
                 elide: Text.ElideMiddle
                 font.family: "JetBrainsMono Nerd Font"
                 font.pixelSize: 10
+            }
+
+            Item {
+                id: playbackReadout
+
+                visible: center.hasTrack
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width, 220)
+                height: playbackColumn.implicitHeight + 8
+
+                Column {
+                    id: playbackColumn
+
+                    anchors.centerIn: parent
+                    width: parent.width
+                    spacing: 6
+
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: center.frame !== null && String(center.frame.title || "") !== ""
+                        text: center.frame !== null ? String(center.frame.title || "").toUpperCase() : ""
+                        textFormat: Text.PlainText
+                        color: "#cfd8dc"
+                        elide: Text.ElideMiddle
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 9
+                        font.letterSpacing: 1.0
+                    }
+
+                    Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 156
+                        height: 6
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 2
+                            radius: 1
+                            color: Qt.rgba(1, 1, 1, 0.16)
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.round(parent.width * center.displayProgress)
+                            height: 2
+                            radius: 1
+                            color: "#ffffff"
+                            opacity: center.playing ? 0.94 : 0.48
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Math.max(0, Math.min(parent.width - width, Math.round(parent.width * center.displayProgress) - width / 2))
+                            width: 5
+                            height: 5
+                            rotation: 45
+                            color: "#ffffff"
+                            opacity: center.playing ? 1.0 : 0.55
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: {
+                            const state = center.frame !== null ? String(center.frame.state || "idle").toUpperCase() : "";
+                            const clock = center.clockSummary();
+                            return clock ? state + "  " + clock : state;
+                        }
+                        textFormat: Text.PlainText
+                        color: center.playing ? "#ffffff" : "#9e9e9e"
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 10
+                        font.weight: Font.Bold
+                        font.letterSpacing: 1.2
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: center.press(" ")
+                }
             }
         }
 

@@ -90,9 +90,11 @@ type model struct {
 	currentPlaylist      string
 	currentPlaylistName  string
 
-	queue        []library.Track
-	currentIndex int
-	currentPath  string
+	queue           []library.Track
+	currentIndex    int
+	currentPath     string
+	currentDuration time.Duration
+	durations       map[string]time.Duration
 
 	showHelp   bool
 	showMenu   bool
@@ -359,6 +361,9 @@ func (m *model) togglePause() {
 	if m.audioBusy {
 		return // the track is starting or stopping
 	}
+	if m.leave != nil && !m.showMenu {
+		return // in served mode pausing happens only via the Musica menu
+	}
 	if m.player == nil {
 		m.status = "nothing is playing"
 		return
@@ -374,10 +379,8 @@ func (m *model) togglePause() {
 	m.visualizer.SetPaused(paused)
 	if !paused {
 		m.status = "playing"
-		// The center draws the animation only while the menu is closed.
-		// Resume puts that picture back. The terminal player leaves the menu.
 		if m.leave != nil {
-			m.showMenu = false
+			m.showMenu = true
 		}
 		return
 	}
@@ -476,6 +479,10 @@ func (m model) updateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m model) toggleMenu() (tea.Model, tea.Cmd) {
 	m.showDownloads = false
 	m.showHelp = false
+	if m.leave != nil {
+		m.showMenu = true
+		return m, nil
+	}
 	m.showMenu = !m.showMenu
 	return m, nil
 }
@@ -767,7 +774,7 @@ func (m *model) armResume(note session.Resume) {
 		return
 	}
 	m.openTrackContext(note.Path)
-	m.showMenu = note.Menu
+	m.showMenu = note.Menu || m.leave != nil
 	m.showHelp = false
 	m.showDownloads = false
 	m.resumeArmed = true
