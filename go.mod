@@ -9,7 +9,6 @@ require (
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/charmbracelet/x/ansi v0.10.1
 	github.com/muesli/termenv v0.16.0
-	github.com/ryangerardwilson/l337 v0.1.1
 	github.com/ryangerardwilson/nebula v0.0.0-20261123015757-e4f5e918fb18
 	golang.org/x/sys v0.46.0
 	golang.org/x/term v0.44.0

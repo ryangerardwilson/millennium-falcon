@@ -41,6 +41,9 @@ func Migrate(layout paths.Layout, force bool) (MigrateReport, error) {
 	if err := migrateR3X(layout, force, &rep); err != nil {
 		return rep, err
 	}
+	if err := migrateL337(layout, force, &rep); err != nil {
+		return rep, err
+	}
 	if err := migrateSecrets(layout, force, &rep); err != nil {
 		return rep, err
 	}
@@ -313,6 +316,64 @@ func migrateK2SO(layout paths.Layout, force bool, rep *MigrateReport) error {
 
 func migrateC3PO(layout paths.Layout, force bool, rep *MigrateReport) error {
 	return writeYAMLIfNeeded(layout.BotConfig(paths.BotC3PO), DefaultC3POConfig(), force, rep)
+}
+
+func migrateL337(layout paths.Layout, force bool, rep *MigrateReport) error {
+	cfg := DefaultL337Config()
+	legacyPath := filepath.Join(layout.Home, ".config", "l337", "config.toml")
+	if raw, err := os.ReadFile(legacyPath); err == nil {
+		var legacy struct {
+			DataDir            string `toml:"data_dir"`
+			DBPath             string `toml:"db_path"`
+			Bucket             string `toml:"bucket"`
+			LocalOnly          bool   `toml:"local_only"`
+			WorkerCmd          string `toml:"worker_cmd"`
+			WorkerEffort       string `toml:"worker_effort"`
+			WorkerTimeout      int    `toml:"worker_timeout_seconds"`
+			IndexMaxBytes      int    `toml:"index_max_bytes"`
+			DreamMinObs        int    `toml:"dream_min_observations"`
+			DreamMinHours      int    `toml:"dream_min_hours"`
+			HarvestMaxAgeHours int    `toml:"harvest_max_age_hours"`
+			HarvestMaxSessions int    `toml:"harvest_max_sessions"`
+		}
+		if _, err := toml.Decode(string(raw), &legacy); err == nil {
+			if legacy.DataDir != "" {
+				cfg.DataDir = legacy.DataDir
+			}
+			if legacy.DBPath != "" {
+				cfg.DBPath = legacy.DBPath
+			}
+			if legacy.Bucket != "" {
+				cfg.Bucket = legacy.Bucket
+			}
+			cfg.LocalOnly = legacy.LocalOnly
+			if legacy.WorkerCmd != "" {
+				cfg.WorkerCmd = legacy.WorkerCmd
+			}
+			if legacy.WorkerEffort != "" {
+				cfg.WorkerEffort = legacy.WorkerEffort
+			}
+			if legacy.WorkerTimeout > 0 {
+				cfg.WorkerTimeout = legacy.WorkerTimeout
+			}
+			if legacy.IndexMaxBytes > 0 {
+				cfg.IndexMaxBytes = legacy.IndexMaxBytes
+			}
+			if legacy.DreamMinObs > 0 {
+				cfg.DreamMinObs = legacy.DreamMinObs
+			}
+			if legacy.DreamMinHours > 0 {
+				cfg.DreamMinHours = legacy.DreamMinHours
+			}
+			if legacy.HarvestMaxAgeHours > 0 {
+				cfg.HarvestMaxAgeHours = legacy.HarvestMaxAgeHours
+			}
+			if legacy.HarvestMaxSessions > 0 {
+				cfg.HarvestMaxSessions = legacy.HarvestMaxSessions
+			}
+		}
+	}
+	return writeYAMLIfNeeded(layout.BotConfig(paths.BotL337), cfg, force, rep)
 }
 
 func migrateR3X(layout paths.Layout, force bool, rep *MigrateReport) error {

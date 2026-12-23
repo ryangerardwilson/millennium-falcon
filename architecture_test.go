@@ -19,7 +19,7 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 	// reverse. A new package fails this test until it is given a row.
 	allowedImports := map[string][]string{
 		"":                             nil,
-		"cmd/mf":                       {"internal/bots/c3po", "internal/bots/k2so", "internal/bots/r2d2", "internal/bots/r3x/cli", "internal/cli", "internal/cockpit", "internal/core/config"},
+		"cmd/mf":                       {"internal/bots/c3po", "internal/bots/k2so", "internal/bots/l337", "internal/bots/r2d2", "internal/bots/r3x/cli", "internal/cli", "internal/cockpit", "internal/core/config"},
 		"cmd/tesseract":                {"internal/cli"},
 		"internal/appdb":               nil,
 		"internal/assets":              {""},
@@ -167,8 +167,10 @@ func checkSubsystemBoundary(t *testing.T, pkg string, deps []string) bool {
 		allowedPrefixes = []string{"internal/bots/k2so", "internal/bots/r2d2", "internal/core/"}
 	case pkg == "internal/bots/c3po" || strings.HasPrefix(pkg, "internal/bots/c3po/"):
 		allowedPrefixes = []string{"internal/bots/c3po", "internal/core/", "internal/version"}
+	case pkg == "internal/bots/l337" || strings.HasPrefix(pkg, "internal/bots/l337/"):
+		allowedPrefixes = []string{"internal/bots/l337", "internal/core/", "internal/version"}
 	case pkg == "internal/cockpit" || strings.HasPrefix(pkg, "internal/cockpit/"):
-		allowedPrefixes = []string{"internal/cockpit", "internal/bots/r2d2", "internal/core/", "internal/keyd", "internal/version", "player"}
+		allowedPrefixes = []string{"internal/cockpit", "internal/bots/r2d2", "internal/bots/l337", "internal/core/", "internal/keyd", "internal/version", "player"}
 	default:
 		return false
 	}

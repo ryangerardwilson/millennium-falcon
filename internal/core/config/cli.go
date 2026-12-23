@@ -13,7 +13,7 @@ manage Millennium Falcon YAML configuration under ~/.mf/config/
 
   mf config status
     show ~/.mf root, config paths, and validation state
-  mf config path [ship|r2d2|k2so|c3po|r3x]
+  mf config path [ship|r2d2|k2so|c3po|r3x|l337]
     print the path to one config.yaml
   mf config validate
     strictly parse ship.yaml and all bot config.yaml files and scan for secrets
@@ -94,7 +94,7 @@ func runPath(layout paths.Layout, args []string, stdout, stderr io.Writer) int {
 	}
 	bot, ok := paths.ParseBot(args[0])
 	if !ok {
-		_, _ = fmt.Fprintf(stderr, "unknown target %q (want ship, r2d2, k2so, c3po, or r3x)\n", args[0])
+		_, _ = fmt.Fprintf(stderr, "unknown target %q (want ship, r2d2, k2so, c3po, r3x, or l337)\n", args[0])
 		return 2
 	}
 	_, _ = fmt.Fprintln(stdout, layout.BotConfig(bot))

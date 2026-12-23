@@ -202,6 +202,23 @@ type R3XConfig struct {
 	CloudBucket string `yaml:"cloud_bucket,omitempty"`
 }
 
+// L337Config is ~/.mf/config/bots/l337/config.yaml.
+type L337Config struct {
+	Version            int    `yaml:"version,omitempty"`
+	DataDir            string `yaml:"data_dir,omitempty"`
+	DBPath             string `yaml:"db_path,omitempty"`
+	Bucket             string `yaml:"bucket,omitempty"`
+	LocalOnly          bool   `yaml:"local_only,omitempty"`
+	WorkerCmd          string `yaml:"worker_cmd,omitempty"`
+	WorkerEffort       string `yaml:"worker_effort,omitempty"`
+	WorkerTimeout      int    `yaml:"worker_timeout_seconds,omitempty"`
+	IndexMaxBytes      int    `yaml:"index_max_bytes,omitempty"`
+	DreamMinObs        int    `yaml:"dream_min_observations,omitempty"`
+	DreamMinHours      int    `yaml:"dream_min_hours,omitempty"`
+	HarvestMaxAgeHours int    `yaml:"harvest_max_age_hours,omitempty"`
+	HarvestMaxSessions int    `yaml:"harvest_max_sessions,omitempty"`
+}
+
 // DefaultShipConfig returns safe defaults for ship.yaml.
 func DefaultShipConfig() ShipConfig {
 	return ShipConfig{
@@ -238,5 +255,21 @@ func DefaultR3XConfig() R3XConfig {
 		MusicDir:    "~/Music",
 		FPS:         20,
 		CloudBucket: "music",
+	}
+}
+
+// DefaultL337Config returns safe defaults for l337/config.yaml.
+func DefaultL337Config() L337Config {
+	return L337Config{
+		Version:            1,
+		Bucket:             "l337",
+		WorkerCmd:          "agy",
+		WorkerEffort:       "low",
+		WorkerTimeout:      120,
+		IndexMaxBytes:      6000,
+		DreamMinObs:        5,
+		DreamMinHours:      12,
+		HarvestMaxAgeHours: 120,
+		HarvestMaxSessions: 10,
 	}
 }

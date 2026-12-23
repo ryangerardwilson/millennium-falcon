@@ -1,0 +1,11 @@
+version: 1
+bucket: l337
+local_only: false
+worker_cmd: agy
+worker_effort: low
+worker_timeout_seconds: 120
+index_max_bytes: 6000
+dream_min_observations: 5
+dream_min_hours: 12
+harvest_max_age_hours: 120
+harvest_max_sessions: 10

@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseBotAcceptsOnlyTheFourShipboardBots(t *testing.T) {
-	for _, want := range []Bot{BotR2D2, BotK2SO, BotC3PO, BotR3X} {
+	for _, want := range []Bot{BotR2D2, BotK2SO, BotC3PO, BotR3X, BotL337} {
 		got, ok := ParseBot(string(want))
 		if !ok || got != want {
 			t.Fatalf("ParseBot(%q) = (%q, %v), want (%q, true)", want, got, ok, want)

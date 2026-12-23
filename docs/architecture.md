@@ -17,6 +17,7 @@ How `millennium-falcon` (`mf`) is structured, what each layer owns, and which bo
   - `bots/k2so/config.yaml`: `crypt`, `nebula`, `checks`, `spawn`, `agents`, `tasks`, `launcher`, `ship`, `aws`.
   - `bots/c3po/config.yaml`: `origin`, `site_dir`, `nebula_unit`, `token_vault`, `token_item`.
   - `bots/r3x/config.yaml`: `music_dir`, `fps`, `cloud_bucket`.
+  - `bots/l337/config.yaml`: `bucket`, `local_only`, `worker_cmd`, `worker_effort`, `worker_timeout_seconds`, `index_max_bytes`, dream & harvest gates.
 - **SQLite databases (`nebula keep`):** `tesseract.sqlite`, `tesseract-desktop.sqlite`, `tesseract-tools.sqlite`, `tesseract-slack.sqlite`, `c3po.sqlite`, `musica.sqlite`, `crusade.sqlite`, `nlp.sqlite`.
 - **C-3PO Website (`bots/c3po/site/`):** PostgreSQL via GORM (`posts`, `pages`, `landing`, `keys`, `schedule`), exposed through the HTTP API in `openapi/openapi.yaml`.
 
@@ -38,5 +39,6 @@ Enforced automatically by `architecture_test.go`:
 - `internal/bots/k2so/*`: security harness; depends only on itself, `internal/bots/r2d2/*`, and `internal/core/*`.
 - `internal/bots/c3po/*`: personal website droid; depends only on itself, `internal/core/*`, and `internal/version`. `bots/c3po/site/` is a nested Go module (`ryangerardwilson.com/site`) so GORM/Postgres/HEIC stay out of the `mf` CLI binary.
 - `internal/bots/r3x/*`: DJ music droid; depends only on itself, `internal/core/*`, and `internal/version`.
-- `internal/cockpit/*`: operator TUI (absorbing `crusade` and `km` config); calls `internal/bots/r2d2/*`, `player`, and `internal/keyd` in process, and never imports `internal/bots/c3po/*` or `internal/bots/k2so/*`.
+- `internal/bots/l337/*`: shared cross-agent memory and MCP droid; depends only on itself, `internal/core/*`, and `internal/version`.
+- `internal/cockpit/*`: operator TUI (absorbing `crusade` and `km` config); calls `internal/bots/r2d2/*`, `internal/bots/l337/memory`, `player`, and `internal/keyd` in process, and never imports `internal/bots/c3po/*` or `internal/bots/k2so/*`.
 - `cmd/mf`: thin top-level router; the sole caller of `internal/cockpit` and all four bots.

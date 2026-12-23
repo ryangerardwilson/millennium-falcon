@@ -17,11 +17,12 @@ const (
 	BotK2SO Bot = "k2so"
 	BotC3PO Bot = "c3po"
 	BotR3X  Bot = "r3x"
+	BotL337 Bot = "l337"
 )
 
 // AllBots returns every valid shipboard bot in canonical order.
 func AllBots() []Bot {
-	return []Bot{BotR2D2, BotK2SO, BotC3PO, BotR3X}
+	return []Bot{BotR2D2, BotK2SO, BotC3PO, BotR3X, BotL337}
 }
 
 // ParseBot validates a bot identifier.
@@ -35,6 +36,8 @@ func ParseBot(raw string) (Bot, bool) {
 		return BotC3PO, true
 	case BotR3X:
 		return BotR3X, true
+	case BotL337:
+		return BotL337, true
 	default:
 		return "", false
 	}

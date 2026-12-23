@@ -112,6 +112,15 @@ func LoadR3X(layout paths.Layout) (R3XConfig, error) {
 	return cfg, nil
 }
 
+// LoadL337 loads ~/.mf/config/bots/l337/config.yaml with defaults applied.
+func LoadL337(layout paths.Layout) (L337Config, error) {
+	cfg := DefaultL337Config()
+	if err := LoadYAMLFile(layout.BotConfig(paths.BotL337), &cfg); err != nil {
+		return L337Config{}, err
+	}
+	return cfg, nil
+}
+
 // ValidateAll validates ship.yaml, every bot config.yaml, and ensures no
 // secrets exist under ~/.mf/config/.
 func ValidateAll(layout paths.Layout) error {
@@ -128,6 +137,9 @@ func ValidateAll(layout paths.Layout) error {
 		return err
 	}
 	if _, err := LoadR3X(layout); err != nil {
+		return err
+	}
+	if _, err := LoadL337(layout); err != nil {
 		return err
 	}
 	findings, err := ScanDirForSecrets(layout.ConfigDir())

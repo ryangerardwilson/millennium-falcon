@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/ryangerardwilson/l337/memory"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/memory"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
 )
 

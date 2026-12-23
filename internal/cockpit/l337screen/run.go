@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	c3poscreen "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/screen"
-	"github.com/ryangerardwilson/l337/memory"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/memory"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
 	"golang.org/x/term"
 )

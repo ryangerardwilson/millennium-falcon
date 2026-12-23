@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/l337/memory"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/memory"
 )
 
 func TestRunHelpWithoutTerminal(t *testing.T) {

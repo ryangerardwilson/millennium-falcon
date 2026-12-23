@@ -5,6 +5,7 @@ import (
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/c3po"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2"
 	r3xcli "github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/cli"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cli"
@@ -31,6 +32,8 @@ func run(args []string) int {
 			return c3po.Run(args[1:], os.Stdout, os.Stderr)
 		case "r3x":
 			return r3xcli.Command(args[1:], os.Stdin, os.Stdout, os.Stderr)
+		case "l337":
+			return l337.Run(args[1:])
 		case "cockpit":
 			return cockpit.Run(args[1:], os.Stdout, os.Stderr)
 		}
