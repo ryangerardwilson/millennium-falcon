@@ -102,6 +102,7 @@ func restartCommand(api *tmux.API, pane tmux.Pane, processes map[int]tmux.Proces
 		if resume.ID == "" {
 			return "", "", false
 		}
+		_ = tmux.TrustAgyWorkspace(api.DefaultStartDirectory(), pane.CurrentPath)
 		return shellFallback("agy --conversation " + tmux.ShellQuote(resume.ID)), pane.CurrentPath, true
 	case "claude":
 		if resume.ID == "" {

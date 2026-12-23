@@ -382,6 +382,7 @@ func restoreSession(api *tmux.API, session SessionSnapshot) error {
 	windowBase := api.WindowBaseIndex()
 	firstWindow := session.Windows[0]
 	firstPane := firstWindow.Panes[0]
+	trustRestoredPane(api, firstPane)
 	if rc := newSessionWithShellFallback(api, session.Name, true, coalesce(firstPane.CWD, api.DefaultStartDirectory()), firstWindow.Name, restoreCommand(firstPane)); rc != 0 {
 		return fmt.Errorf("Unable to restore session: %s", session.Name)
 	}
@@ -390,6 +391,7 @@ func restoreSession(api *tmux.API, session SessionSnapshot) error {
 	}
 	for windowPosition, window := range session.Windows[1:] {
 		firstWindowPane := window.Panes[0]
+		trustRestoredPane(api, firstWindowPane)
 		if rc := newWindowWithShellFallback(api, session.Name, window.Name, coalesce(firstWindowPane.CWD, api.DefaultStartDirectory()), restoreCommand(firstWindowPane)); rc != 0 {
 			return fmt.Errorf("Unable to restore session: %s", session.Name)
 		}
@@ -404,6 +406,7 @@ func restoreWindowLayout(api *tmux.API, sessionName string, windowIndex int, win
 	paneBase := api.PaneBaseIndex()
 	target := fmt.Sprintf("%s:%d", sessionName, windowIndex)
 	for _, pane := range window.Panes[1:] {
+		trustRestoredPane(api, pane)
 		if rc := splitWindowWithShellFallback(api, target, coalesce(pane.CWD, api.DefaultStartDirectory()), restoreCommand(pane)); rc != 0 {
 			return fmt.Errorf("Unable to restore session: %s", sessionName)
 		}
@@ -462,6 +465,12 @@ func splitWindowWithShellFallback(api *tmux.API, target, startDirectory, command
 		return rc
 	}
 	return api.SplitWindow(target, startDirectory, "")
+}
+
+func trustRestoredPane(api *tmux.API, pane PaneSnapshot) {
+	if pane.Kind == "agy" {
+		_ = tmux.TrustAgyWorkspace(api.DefaultStartDirectory(), coalesce(pane.CWD, api.DefaultStartDirectory()))
+	}
 }
 
 func restoreCommand(pane PaneSnapshot) string {
