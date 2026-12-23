@@ -155,7 +155,7 @@ func TestServedEscapeLeavesFromAnywhereAndBacksOutOfNothing(t *testing.T) {
 	}
 }
 
-func TestServedHGoesBackToTheCassetteList(t *testing.T) {
+func TestServedCGoesBackToTheCassetteList(t *testing.T) {
 	left, leave := leaveCounter()
 	helped := openCassette(leave)
 	helped.showHelp = true
@@ -171,21 +171,38 @@ func TestServedHGoesBackToTheCassetteList(t *testing.T) {
 		"help over the picture":        {showHelp: true, leave: leave, playlists: openCassette(leave).playlists},
 		"downloads over the picture":   {showDownloads: true, leave: leave, playlists: openCassette(leave).playlists},
 	} {
-		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}})
 		run(cmd)
 		got := next.(model)
 		if *left != 0 {
-			t.Fatalf("h from %s left the center", name)
+			t.Fatalf("c from %s left the center", name)
 		}
 		if got.view != rootView || !got.showMenu || got.showHelp || got.showDownloads || got.deleteArmed {
-			t.Fatalf("h from %s: view %v menu %v help %v downloads %v armed %v", name, got.view, got.showMenu, got.showHelp, got.showDownloads, got.deleteArmed)
+			t.Fatalf("c from %s: view %v menu %v help %v downloads %v armed %v", name, got.view, got.showMenu, got.showHelp, got.showDownloads, got.deleteArmed)
 		}
 		if f := got.frame(); f.View != "cassettes" || !f.Menu || f.Help || f.Downloads.Shown {
-			t.Fatalf("h from %s: frame %+v", name, f)
+			t.Fatalf("c from %s: frame %+v", name, f)
 		}
 		if m.view == tracksView && got.playlists[got.selected].Name != "b" {
-			t.Fatalf("h from %s selected %d, want the cassette that was open", name, got.selected)
+			t.Fatalf("c from %s selected %d, want the cassette that was open", name, got.selected)
 		}
+	}
+}
+
+func TestServedHAndLMoveOnBothCassettesAndTracks(t *testing.T) {
+	left, leave := leaveCounter()
+	tracks := openCassette(leave)
+	nextTrack, cmd := tracks.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	run(cmd)
+	gotTrack := nextTrack.(model)
+	if gotTrack.view != tracksView || gotTrack.selected != 0 || *left != 0 {
+		t.Fatalf("h on tracks radial: view %v selected %d left %d, want tracksView 0 0", gotTrack.view, gotTrack.selected, *left)
+	}
+	nextTrack, cmd = gotTrack.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
+	run(cmd)
+	gotTrack = nextTrack.(model)
+	if gotTrack.view != tracksView || gotTrack.selected != 1 || *left != 0 {
+		t.Fatalf("l on tracks radial: view %v selected %d left %d, want tracksView 1 0", gotTrack.view, gotTrack.selected, *left)
 	}
 }
 
@@ -436,16 +453,16 @@ func TestStopPutsAHeldTrackDown(t *testing.T) {
 	}
 }
 
-func TestHFromAHeldCassetteSelectsItOnTheList(t *testing.T) {
+func TestCFromAHeldCassetteSelectsItOnTheList(t *testing.T) {
 	m, _ := heldModel(t, &recordingPlayer{})
 
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'c'}})
 	back := next.(model)
 	if back.view != rootView || back.playlists[back.selected].Name != "focus" {
-		t.Fatalf("h: view %v selected %d", back.view, back.selected)
+		t.Fatalf("c: view %v selected %d", back.view, back.selected)
 	}
 	if f := back.frame(); f.State != "paused" || f.Title != "Flow" {
-		t.Fatalf("h put the held track down: %+v", f)
+		t.Fatalf("c put the held track down: %+v", f)
 	}
 }
 

@@ -94,7 +94,7 @@ Item {
     // renamePending keeps that hold until the rename prompt's frame arrives,
     // so the first letters of the new name are not a reload.
     property bool renamePending: false
-    readonly property var keyLines: ["J K          MOVE THROUGH THE CASSETTES OR TRACKS", "H L          MOVE ON THE CASSETTE LIST TOO", "H            BACK FROM TRACKS OR DOWNLOADS", "ENTER        OPEN A CASSETTE OR PLAY A TRACK", "SPACE        PAUSE / RESUME (ONLY IN THIS MENU)", "F B          HOLD 10S STEPS; RELEASE PLAYS", "X            STOP", "S            SHUFFLE", "/ N          SEARCH, NEXT MATCH", "U            DOWNLOADS", "Y            YOUTUBE INTO THE OPEN CASSETTE", "CTRL+V       PASTE INTO A PROMPT", "/EXIT ENTER  CLOSE THE YOUTUBE URL PROMPT", ",RN          RENAME", "DD           DELETE", "ESC  CTRL+[  CLOSE THE MENU AND KEEP PLAYING", "TAB CTRL+I/L NEXT TAB", "S-TAB C-S-I/H PREVIOUS TAB", "R            RELOAD FROM THE LATEST BINARY", "CTRL+C       END MUSICA", "?            CLOSE THESE KEYS"]
+    readonly property var keyLines: ["H K  J L     MOVE BACKWARD / FORWARD ON THE RADIAL", "C            BACK TO CASSETTES (OR CLOSE DOWNLOADS)", "ENTER        OPEN A CASSETTE OR PLAY A TRACK", "SPACE        PAUSE / RESUME (ONLY IN THIS MENU)", "F B          HOLD 10S STEPS; RELEASE PLAYS", "X            STOP", "S            SHUFFLE", "/ N          SEARCH, NEXT MATCH", "U            DOWNLOADS", "Y            YOUTUBE INTO THE OPEN CASSETTE", "CTRL+V       PASTE INTO A PROMPT", "/EXIT ENTER  CLOSE THE YOUTUBE URL PROMPT", ",RN          RENAME", "DD           DELETE", "ESC  CTRL+[  CLOSE THE MENU AND KEEP PLAYING", "TAB CTRL+I/L NEXT TAB", "S-TAB C-S-I/H PREVIOUS TAB", "R            RELOAD FROM THE LATEST BINARY", "CTRL+C       END MUSICA", "?            CLOSE THESE KEYS"]
     // How many cells of the dial's font fit across the overlay box, as the
     // terminal's modal width less its border and padding.
     readonly property int dialColumns: Math.max(8, Math.floor((overlay.width - 24) / Math.max(1, dialMetrics.averageCharacterWidth)))
@@ -416,7 +416,7 @@ Item {
         if (center.frame === null)
             return "";
         if (center.frame.count === 0)
-            return center.frame.view === "tracks" ? "H BACK TO CASSETTES" : "Y YOUTUBE OR N NEW CASSETTE";
+            return center.frame.view === "tracks" ? "C BACK TO CASSETTES" : "Y YOUTUBE OR N NEW CASSETTE";
         const row = center.selectedRow;
         if (!row)
             return "";

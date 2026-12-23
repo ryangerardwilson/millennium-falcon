@@ -727,12 +727,12 @@ func (m *model) goBack() {
 	}
 }
 
-// servedBack is h in musica serve from a cassette's tracks, help, or the
-// download view: it shows the cassette list with the open cassette selected.
-// Anywhere else, on the cassette list or over the picture, it reports false
-// and h moves the selection as it does in the TUI.
+// servedBack is c in musica serve from a cassette's tracks, help, or the
+// download view: it returns to the cassette radial with the open cassette
+// selected. h always moves backward around the active radial (cassettes or
+// tracks).
 func (m *model) servedBack(key string) bool {
-	if key != "h" || m.leave == nil || m.leader {
+	if key != "c" || m.leave == nil || m.leader {
 		return false
 	}
 	if !m.showHelp && !m.showDownloads && (!m.showMenu || m.view != tracksView) {
