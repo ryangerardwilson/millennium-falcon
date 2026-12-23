@@ -22,6 +22,7 @@ TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-sleep-snapshot.service"
 TM_DISPLAY_SERVICE="$SYSTEMD_USER_DIR/mf-display.service"
 TM_CLEAN_SERVICE="$SYSTEMD_USER_DIR/mf-clean.service"
 TM_CLEAN_TIMER="$SYSTEMD_USER_DIR/mf-clean.timer"
+MF_LOOPTAB_SERVICE="$SYSTEMD_USER_DIR/mf-looptab.service"
 BATTERY_LOW_HOOK="$HOME/.config/omarchy/hooks/battery-low.d/mf-snapshot"
 
 usage() {
@@ -252,6 +253,23 @@ Unit=mf-clean.service
 [Install]
 WantedBy=timers.target
 EOF
+
+  cat > "$MF_LOOPTAB_SERVICE" <<EOF
+[Unit]
+Description=Millennium Falcon Cockpit Looptab scheduler
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mf cockpit looptab run
+Restart=on-failure
+RestartSec=10
+WorkingDirectory=%h
+Environment="PATH=%h/.local/bin:%h/go/bin:%h/.go/bin:/usr/local/bin:/usr/bin:/bin"
+
+[Install]
+WantedBy=default.target
+EOF
 }
 
 write_battery_low_hook() {
@@ -274,8 +292,8 @@ activate_systemd_user_units() {
   [[ "${TM_INSTALL_ACTIVATE_SYSTEMD:-1}" == "1" ]] || return 0
   command -v systemctl >/dev/null 2>&1 || return 0
   systemctl --user daemon-reload >/dev/null 2>&1 || return 0
-  systemctl --user disable --now tm-restore.service tm-snapshot.timer c3po-snapshot.timer tesseract-restore.service tesseract-snapshot.timer tesseract-sleep-snapshot.service tesseract-display.service tesseract-clean.timer tesseract-slack.timer >/dev/null 2>&1 || true
-  rm -f "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer" "$SYSTEMD_USER_DIR/c3po-snapshot.service" "$SYSTEMD_USER_DIR/c3po-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-restore.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-display.service" "$SYSTEMD_USER_DIR/tesseract-clean.service" "$SYSTEMD_USER_DIR/tesseract-clean.timer" "$SYSTEMD_USER_DIR/tesseract-slack.service" "$SYSTEMD_USER_DIR/tesseract-slack.timer"
+  systemctl --user disable --now tm-restore.service tm-snapshot.timer c3po-snapshot.timer tesseract-restore.service tesseract-snapshot.timer tesseract-sleep-snapshot.service tesseract-display.service tesseract-clean.timer tesseract-slack.timer looptab.service genesys.timer genesys-home-snapshot.timer >/dev/null 2>&1 || true
+  rm -rf "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer" "$SYSTEMD_USER_DIR/c3po-snapshot.service" "$SYSTEMD_USER_DIR/c3po-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-restore.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-display.service" "$SYSTEMD_USER_DIR/tesseract-clean.service" "$SYSTEMD_USER_DIR/tesseract-clean.timer" "$SYSTEMD_USER_DIR/tesseract-slack.service" "$SYSTEMD_USER_DIR/tesseract-slack.timer" "$SYSTEMD_USER_DIR/looptab.service" "$SYSTEMD_USER_DIR/genesys.service" "$SYSTEMD_USER_DIR/genesys.timer" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service" "$SYSTEMD_USER_DIR/genesys-home-snapshot.timer" "$SYSTEMD_USER_DIR/genesys-alert@.service" "$SYSTEMD_USER_DIR/genesys.service.d" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service.d"
   systemctl --user enable mf-restore.service mf-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user reset-failed mf-restore.service mf-snapshot.service >/dev/null 2>&1 || true
   systemctl --user start mf-restore.service >/dev/null 2>&1 || true
@@ -286,6 +304,8 @@ activate_systemd_user_units() {
   systemctl --user restart mf-display.service >/dev/null 2>&1 || true
   systemctl --user enable mf-clean.timer >/dev/null 2>&1 || true
   systemctl --user start mf-clean.timer >/dev/null 2>&1 || true
+  systemctl --user enable mf-looptab.service >/dev/null 2>&1 || true
+  systemctl --user restart mf-looptab.service >/dev/null 2>&1 || true
 }
 
 # installer_root is the directory this script runs from. In a checkout it
@@ -584,6 +604,9 @@ finalize_install() {
   remove_legacy_tmux_files
   write_systemd_user_units
   write_battery_low_hook
+  if [[ "${MF_INSTALL_BOOTSTRAP:-1}" == "1" ]]; then
+    "${INSTALL_DIR}/${APP}" bootstrap --quiet || true
+  fi
   activate_systemd_user_units
 }
 

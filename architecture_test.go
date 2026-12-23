@@ -19,10 +19,11 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 	// reverse. A new package fails this test until it is given a row.
 	allowedImports := map[string][]string{
 		"":                             nil,
-		"cmd/mf":                       {"internal/bots/c3po", "internal/bots/k2so", "internal/bots/l337", "internal/bots/r2d2", "internal/bots/r3x/cli", "internal/cli", "internal/cockpit", "internal/core/config"},
+		"cmd/mf":                       {"internal/bootstrap", "internal/bots/c3po", "internal/bots/k2so", "internal/bots/l337", "internal/bots/r2d2", "internal/bots/r3x/cli", "internal/cli", "internal/cockpit", "internal/core/config"},
 		"cmd/tesseract":                {"internal/cli"},
 		"internal/appdb":               nil,
 		"internal/assets":              {""},
+		"internal/bootstrap":           {"internal/cockpit/looptab/catalog", "internal/cockpit/skills/store", "internal/core/config", "internal/core/paths"},
 		"internal/browser":             {"internal/quickshell", "internal/snapshot", "internal/space", "internal/tmux"},
 		"internal/clean":               nil,
 		"internal/core/brokerwire":     nil,

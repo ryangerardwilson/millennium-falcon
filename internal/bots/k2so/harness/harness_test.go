@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/landlock"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/pass"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/skills"
+	skills "github.com/ryangerardwilson/millennium-falcon/internal/cockpit/skills/store"
 )
 
 // TestMain lets the test binary stand in for c3po inside a sandbox:

@@ -209,27 +209,27 @@ func TestKeepFailureIsDown(t *testing.T) {
 
 func TestUnits(t *testing.T) {
 	f := healthy()
-	f.units["looptab.service"] = Unit{Load: "loaded", Active: "inactive", Sub: "dead", Result: "success"}
+	f.units["mf-looptab.service"] = Unit{Load: "loaded", Active: "inactive", Sub: "dead", Result: "success"}
 	f.units["nebula-keep.timer"] = Unit{Load: "loaded", Active: "active", Sub: "waiting", Result: "success", Scheduled: true}
-	f.units["genesys.service"] = Unit{Load: "loaded", Active: "failed", Sub: "failed", Result: "exit-code", Status: "1"}
-	f.units["tesseract-restore.service"] = Unit{Load: "loaded", Active: "failed", Sub: "failed", Result: "exit-code", Status: "2"}
+	f.units["mf-slack.service"] = Unit{Load: "loaded", Active: "failed", Sub: "failed", Result: "exit-code", Status: "1"}
+	f.units["mf-restore.service"] = Unit{Load: "loaded", Active: "failed", Sub: "failed", Result: "exit-code", Status: "2"}
 	delete(f.units, "antibloat-observer.service")
 	rows := Check(context.Background(), f, now)
 	want := map[string]State{
 		"tunnel.service":             OK,
-		"looptab.service":            Down,
+		"mf-looptab.service":         Down,
 		"antibloat-observer.service": Down,
 		"gmail.timer":                OK,
 		"nebula-keep.timer":          Waiting,
-		"genesys.timer":              Down,
-		"tesseract-restore.service":  Down,
+		"mf-slack.timer":             Down,
+		"mf-restore.service":         Down,
 	}
 	for name, state := range want {
 		if got := rowNamed(t, rows, name); got.State != state {
 			t.Fatalf("%s: %+v, want %s", name, got, state)
 		}
 	}
-	if got := rowNamed(t, rows, "genesys.timer"); got.Reason != "last run failed (exit-code, status 1)" {
+	if got := rowNamed(t, rows, "mf-slack.timer"); got.Reason != "last run failed (exit-code, status 1)" {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -311,13 +311,13 @@ func TestParseUnitReadsUnixStamps(t *testing.T) {
 
 func TestPipePrintsRowsAndExits0(t *testing.T) {
 	f := healthy()
-	f.units["genesys.service"] = Unit{Load: "loaded", Active: "failed", Result: "exit-code", Status: "1"}
+	f.units["mf-slack.service"] = Unit{Load: "loaded", Active: "failed", Result: "exit-code", Status: "1"}
 	var out, errb bytes.Buffer
 	if code := run(nil, &out, &errb, f, func() time.Time { return now }, false); code != 0 {
 		t.Fatalf("code %d %s", code, errb.String())
 	}
 	text := out.String()
-	for _, want := range []string{"health  1 down", "tunnel.service", "genesys.timer", "down", "s3://backups/crusade.sqlite", "run site"} {
+	for _, want := range []string{"health  1 down", "tunnel.service", "mf-slack.timer", "down", "s3://backups/crusade.sqlite", "run site"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q\n%s", want, text)
 		}
@@ -478,7 +478,7 @@ func TestTheScreenPaintsBeforeTheCheckReturns(t *testing.T) {
 	m := newModel(func() []Row {
 		checks.Add(1)
 		<-release
-		return []Row{{"tunnel.service", OK, "running"}, {"looptab.service", Down, "inactive/dead"}}
+		return []Row{{"tunnel.service", OK, "running"}, {"mf-looptab.service", Down, "inactive/dead"}}
 	})
 	in, keys := io.Pipe()
 	defer keys.Close()

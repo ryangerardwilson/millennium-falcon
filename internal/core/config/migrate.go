@@ -120,9 +120,9 @@ func migrateR2D2(layout paths.Layout, force bool, rep *MigrateReport) error {
 	); err != nil {
 		return err
 	}
-	if err := copyOptionalFile(
-		filepath.Join(legacyBase, "looptab", "looptab"),
-		filepath.Join(layout.BotConfigDir(paths.BotR2D2), "looptab", "looptab"),
+	if err := copyOptionalDir(
+		filepath.Join(legacyBase, "looptab"),
+		filepath.Join(layout.CockpitConfigDir(), "looptab"),
 		0o644,
 		force,
 		&rep.Written,

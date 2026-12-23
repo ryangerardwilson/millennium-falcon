@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	c3poskills "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/skills"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
+	c3poskills "github.com/ryangerardwilson/millennium-falcon/internal/cockpit/skills/store"
 )
 
 const (

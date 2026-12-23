@@ -74,21 +74,24 @@ if [[ -n "$battery_dir" ]]; then
 fi
 
 clean_json='{"running":false,"started_at":""}'
-clean_status="${HOME:-}/.tesseract/state/clean/status.json"
+clean_status="${HOME:-}/.mf/state/clean/status.json"
+if [[ ! -f "$clean_status" ]]; then
+  clean_status="${HOME:-}/.tesseract/state/clean/status.json"
+fi
 if [[ -f "$clean_status" ]] && jq -e . >/dev/null 2>&1 <<<"$(cat "$clean_status")"; then
   clean_json="$(jq -c . "$clean_status")"
 fi
 
 looptab_json='{"running":false,"count":0,"jobs":[]}'
-if command -v looptab >/dev/null 2>&1; then
-  looptab_raw="$(looptab status json 2>/dev/null || true)"
+if command -v mf >/dev/null 2>&1; then
+  looptab_raw="$(mf cockpit looptab status json 2>/dev/null || true)"
   if jq -e . >/dev/null 2>&1 <<<"$looptab_raw"; then
     looptab_json="$(jq -c . <<<"$looptab_raw")"
   fi
 fi
 
 agents_json='{"total":0,"working":0,"idle":0,"sessions":[]}'
-tm_bin="${TM_BIN:-${HOME:-@HOME@}/.local/bin/tesseract}"
+tm_bin="${TM_BIN:-${HOME:-@HOME@}/.local/bin/mf}"
 if [[ -x "$tm_bin" ]]; then
   tm_raw="$("$tm_bin" quickshell list 2>/dev/null || true)"
   if jq -e '.sessions | type == "array"' >/dev/null 2>&1 <<<"$tm_raw"; then

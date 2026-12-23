@@ -10,9 +10,9 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 )
 
-var portedScouts = []string{"clippy", "deport", "dirt", "gcal", "gmail", "idealake", "looptab", "mess", "notify", "pass", "slack", "tunnel"}
+var portedScouts = []string{"clippy", "deport", "dirt", "gcal", "gmail", "idealake", "mess", "notify", "pass", "slack", "tunnel"}
 
-var retiredScouts = []string{"complexity", "hide", "visualize", "vibetree", "iha", "cx", "sluser", "gates", "gdrive", "harness", "claude", "codex", "grok", "fork"}
+var retiredScouts = []string{"complexity", "hide", "visualize", "vibetree", "iha", "cx", "sluser", "gates", "gdrive", "harness", "claude", "codex", "grok", "fork", "looptab", "skills"}
 
 func TestScoutListsTools(t *testing.T) {
 	out, code := call("c3po")
@@ -290,13 +290,6 @@ func TestXLIsNotACommand(t *testing.T) {
 	out, code = call("xl", "version")
 	if code != 0 || string(out) == "0.1.0\n" || !bytes.Contains(out, []byte("c3po "+version.Version)) {
 		t.Fatalf("xl version %d\n%s", code, out)
-	}
-}
-
-func TestLooptabCommandNamesTheScreen(t *testing.T) {
-	out, code := call("c3po", "looptab", "help")
-	if code != 0 || bytes.Contains(out, []byte("vim")) || !bytes.Contains(out, []byte("edited with r2d2 looptab")) {
-		t.Fatalf("command %d\n%s", code, out)
 	}
 }
 

@@ -17,11 +17,9 @@ Usage:
   c3po gcal [args...]
   c3po gmail [args...]
   c3po idealake [args...]
-  c3po looptab [args...]
   c3po mess [tidy [add <path> [-b <branch>]]]
   c3po notify [-u <urgency>] heading "<title>" body "<message>"
   c3po pass <vault> <item> [args...]
-  c3po skills save|remove|rename|promote [args...]
   c3po slack [args...]
   c3po tunnel add|remove|list|start|stop|status|logs|run
   c3po version [bump patch|minor|major | check [--root <dir>]]
@@ -42,11 +40,9 @@ const appText = `apps:
   gcal      Google Calendar across presets
   gmail     Gmail send, list, spam clean, and the hourly timer
   idealake  ideas by topic, ranked by meaning
-  looptab   registered jobs files, installed onto looptab
   mess      linked worktrees to tidy, and what is blocked until then
   notify    send an omarchy-shell toast
   pass      1Password vaults and items
-  skills    save, remove, rename, and promote a skill
   slack     Slack messages across presets
   tunnel    Cloudflare Tunnel routes for ryangerardwilson.com
 `

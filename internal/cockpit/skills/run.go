@@ -16,6 +16,7 @@ import (
 
 	c3poscreen "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/screen"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
+	skillstore "github.com/ryangerardwilson/millennium-falcon/internal/cockpit/skills/store"
 	"golang.org/x/term"
 )
 
@@ -125,9 +126,14 @@ func run(args []string, stdout, stderr io.Writer, tty bool) int {
 		fmt.Fprint(stdout, Help)
 		return 0
 	}
-	if len(rest) != 0 {
-		fmt.Fprint(stderr, Help)
-		return 2
+	if len(rest) > 0 {
+		switch rest[0] {
+		case "save", "remove", "rename", "list", "get", "promote", "sync":
+			return skillstore.Run(rest, stdout, stderr)
+		default:
+			fmt.Fprint(stderr, Help)
+			return 2
+		}
 	}
 	if !tty {
 		fmt.Fprint(stdout, Help)

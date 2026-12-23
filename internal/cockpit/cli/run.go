@@ -23,7 +23,7 @@ import (
 var Help = helpUsage + "screens:\n" + screenLines() + "\n" + helpTail
 
 const helpUsage = `mf cockpit is the Millennium Falcon operator terminal.
-Bots are invoked directly via mf r2d2, mf k2so, mf c3po (website), and mf r3x (music).
+Bots are invoked directly via mf r2d2, mf k2so, mf c3po (website), mf r3x (music), and mf l337 (memory).
 
   mf cockpit
     open the Cockpit screen menu
@@ -40,11 +40,11 @@ Bots are invoked directly via mf r2d2, mf k2so, mf c3po (website), and mf r3x (m
   mf cockpit pass
   mf cockpit deport
   mf cockpit xl [file]
-  mf cockpit looptab
+  mf cockpit looptab [run|now|check|status|inspect|stream|kill|service|list|register|remove|show]
   mf cockpit slack
   mf cockpit health
   mf cockpit rec [start|pause|resume|stop|focus|quit|status|toggle]
-  mf cockpit skills
+  mf cockpit skills [save|remove|rename|list|get|promote|sync]
   mf cockpit l337
   mf cockpit version
   mf cockpit help

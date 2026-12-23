@@ -111,5 +111,6 @@ func (l Layout) BotSecretsDir(b Bot) string {
 }
 func (l Layout) StateDir() string        { return filepath.Join(l.Root, "state") }
 func (l Layout) BotStateDir(b Bot) string { return filepath.Join(l.StateDir(), string(b)) }
-func (l Layout) CockpitStateDir() string { return filepath.Join(l.StateDir(), "cockpit") }
+func (l Layout) CockpitConfigDir() string { return filepath.Join(l.ConfigDir(), "cockpit") }
+func (l Layout) CockpitStateDir() string  { return filepath.Join(l.StateDir(), "cockpit") }
 func (l Layout) RuntimeDir() string      { return l.Runtime }

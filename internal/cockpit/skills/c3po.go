@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	c3poskills "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/skills"
+	c3poskills "github.com/ryangerardwilson/millennium-falcon/internal/cockpit/skills/store"
 )
 
 // tier is where a skill is stored. A public skill is a directory in the

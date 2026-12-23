@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 
+	"github.com/ryangerardwilson/millennium-falcon/internal/bootstrap"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/c3po"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337"
@@ -22,6 +23,8 @@ func main() {
 func run(args []string) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "bootstrap":
+			return bootstrap.Run(args[1:], os.Stdout, os.Stderr)
 		case "config":
 			return coreconfig.Run(args[1:], os.Stdout, os.Stderr)
 		case "r2d2":

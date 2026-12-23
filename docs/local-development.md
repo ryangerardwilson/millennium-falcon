@@ -30,7 +30,7 @@ Committed secret-free YAML examples live under `config/examples/`:
 - `config/examples/bots/r3x/config.yaml`
 - `config/examples/bots/l337/config.yaml`
 
-Point `MF_ROOT` at a temporary directory to run `mf config validate`, `mf config status`, or `mf config migrate` without touching `~/.mf`.
+Point `MF_ROOT` at a temporary directory to run `mf config validate`, `mf config status`, `mf config migrate`, or `mf bootstrap --skip-restore --skip-skills` without touching `~/.mf`.
 
 ## Running the C-3PO Site Locally
 

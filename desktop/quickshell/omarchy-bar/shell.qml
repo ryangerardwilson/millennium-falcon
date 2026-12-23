@@ -210,7 +210,7 @@ ShellRoot {
     Process {
         id: looptabStatusProc
         running: true
-        command: ["looptab", "status", "watch"]
+        command: ["mf", "cockpit", "looptab", "status", "watch"]
 
         onExited: {
             looptabStatusRestart.restart();
@@ -682,7 +682,7 @@ ShellRoot {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.runDetached("omarchy-launch-floating-terminal-with-presentation looptab inspect")
+                    onClicked: root.runDetached("omarchy-launch-floating-terminal-with-presentation mf cockpit looptab inspect")
                 }
             }
 
@@ -702,7 +702,7 @@ ShellRoot {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.runDetached("tm open picker")
+                    onClicked: root.runDetached("mf open picker")
                 }
             }
         }
@@ -718,9 +718,9 @@ ShellRoot {
             cursorShape: Qt.PointingHandCursor
             onClicked: {
                 if (codexTrace.looptabActive)
-                    root.runDetached("omarchy-launch-floating-terminal-with-presentation looptab inspect");
+                    root.runDetached("omarchy-launch-floating-terminal-with-presentation mf cockpit looptab inspect");
                 else
-                    root.runDetached("tm open picker");
+                    root.runDetached("mf open picker");
             }
         }
     }

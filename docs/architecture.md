@@ -13,7 +13,8 @@ How `millennium-falcon` (`mf`) is structured, what each layer owns, and which bo
 
 - **Configuration (`~/.mf/config/`):** Strictly validated YAML (`yaml.v3` with `KnownFields(true)`) split by owner:
   - `ship.yaml`: desks, plugins, Slack bar refresh, `km` sticky-keys toggle/override, Cockpit editor.
-  - `bots/r2d2/config.yaml`: `ast`, `gmail`, `gcal`, `slack`, `looptab`, `o`, `pass`.
+  - `bots/r2d2/config.yaml`: `ast`, `gmail`, `gcal`, `slack`, `o`, `pass`.
+  - `cockpit/looptab/`: Looptab schedule (`looptab`), timezone (`config.json`), registered jobs catalog (`files.json`), and jobs files.
   - `bots/k2so/config.yaml`: `crypt`, `nebula`, `checks`, `spawn`, `agents`, `tasks`, `launcher`, `ship`, `aws`.
   - `bots/c3po/config.yaml`: `origin`, `site_dir`, `nebula_unit`, `token_vault`, `token_item`.
   - `bots/r3x/config.yaml`: `music_dir`, `fps`, `cloud_bucket`.
@@ -40,5 +41,6 @@ Enforced automatically by `architecture_test.go`:
 - `internal/bots/c3po/*`: personal website droid; depends only on itself, `internal/core/*`, and `internal/version`. `bots/c3po/site/` is a nested Go module (`ryangerardwilson.com/site`) so GORM/Postgres/HEIC stay out of the `mf` CLI binary.
 - `internal/bots/r3x/*`: DJ music droid; depends only on itself, `internal/core/*`, and `internal/version`.
 - `internal/bots/l337/*`: shared cross-agent memory and MCP droid; depends only on itself, `internal/core/*`, and `internal/version`.
-- `internal/cockpit/*`: operator TUI (absorbing `crusade` and `km` config); calls `internal/bots/r2d2/*`, `internal/bots/l337/memory`, `player`, and `internal/keyd` in process, and never imports `internal/bots/c3po/*` or `internal/bots/k2so/*`.
-- `cmd/mf`: thin top-level router; the sole caller of `internal/cockpit` and all four bots.
+- `internal/cockpit/*`: operator TUI and Cockpit subsystems (absorbing `crusade`, `km` config, `looptab` scheduler + catalog, and `skills` store + sync); calls `internal/bots/r2d2/*`, `internal/bots/l337/memory`, `player`, and `internal/keyd` in process, and never imports `internal/bots/c3po/*` or `internal/bots/k2so/*`.
+- `internal/bootstrap`: idempotent fresh-machine bootstrap (`mf bootstrap`) coordinating Nebula S3 config restore, Cockpit Looptab link/render, Cockpit skills sync, and agent harness MCP/hook wiring.
+- `cmd/mf`: thin top-level router; the sole caller of `internal/bootstrap`, `internal/cockpit`, and all five bots.

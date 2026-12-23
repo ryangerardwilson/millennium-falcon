@@ -18,11 +18,9 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/usage"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/xdg"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/looptab"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/mess"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/notify"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/pass"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/skills"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/slack"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/tunnel"
 )
@@ -38,11 +36,9 @@ var apps = map[string]runFunc{
 	"gcal":     gcal.Run,
 	"gmail":    gmail.Run,
 	"idealake": idealake.Run,
-	"looptab":  looptab.Command,
 	"mess":     mess.Run,
 	"notify":   notify.Run,
 	"pass":     pass.Run,
-	"skills":   skills.Run,
 	"slack":    slack.Run,
 	"tunnel":   tunnel.Run,
 }

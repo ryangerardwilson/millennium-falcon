@@ -1,7 +1,5 @@
-// Package looptab is r2d2 looptab, the screen over c3po looptab. It lists the
-// jobs looptab now prints, runs one, and edits the jobs file in vim. c3po
-// names the jobs file and installs it; this screen does not write the
-// scheduler file.
+// Package looptab is mf cockpit looptab: the absorbed Looptab scheduler engine,
+// registered jobs-file catalog, and operator TUI screen.
 package looptab
 
 import (
@@ -12,54 +10,79 @@ import (
 	"os"
 	"os/exec"
 
-	c3polooptab "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/looptab"
 	c3poscreen "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/screen"
+	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/looptab/catalog"
+	engineapp "github.com/ryangerardwilson/millennium-falcon/internal/cockpit/looptab/engine/app"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
 	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
-var (
-	errNotOnPath = errors.New("looptab is not on PATH")
-	errNoVim     = errors.New("vim is not on PATH")
-)
+var errNoVim = errors.New("vim is not on PATH")
 
-// Help is the help for r2d2 looptab.
-const Help = `r2d2 looptab
-run a Looptab job now, or edit the jobs file in vim
+// Help is the help for mf cockpit looptab.
+const Help = `mf cockpit looptab
+run, inspect, schedule, and edit Looptab jobs
 
-  r2d2 looptab
-    list the jobs from looptab now
-  r2d2 looptab help
+  mf cockpit looptab
+    open the interactive Looptab jobs screen
+  mf cockpit looptab run [now|job <id>]
+    run the scheduler daemon (or one job / now-jobs)
+  mf cockpit looptab now [index-or-job-id]
+    list registered jobs or run one immediately
+  mf cockpit looptab check
+    validate ~/.mf/config/cockpit/looptab/looptab
+  mf cockpit looptab status [json|watch]
+    show active Looptab loops
+  mf cockpit looptab inspect [job-or-run-id]
+    inspect live or completed job output
+  mf cockpit looptab stream [index]
+    stream live job output
+  mf cockpit looptab kill <index>
+    kill an active loop by status index
+  mf cockpit looptab service <install|start|stop|restart|status|remove>
+    manage mf-looptab.service
+  mf cockpit looptab list|register <path>|remove <name>|show <name>
+    manage registered jobs files under ~/.mf/config/cockpit/looptab/
+  mf cockpit looptab help
     show this help
 
-enter runs the selected job now, through looptab now and that row's index.
-l does the same. h goes back. q quits r2d2.
-e edits the jobs file in vim. When vim exits, c3po installs the registered
-jobs files onto looptab and the list reloads. With no registered file, c3po
-creates ~/.config/c3po/looptab/jobs from a template and registers it.
-? lists the shortcuts.
+In the interactive screen: enter runs the selected job now, l does the same,
+h goes back, q quits Cockpit, e edits the jobs file in vim and reinstalls
+every registered jobs file onto ~/.mf/config/cockpit/looptab/looptab, and ?
+lists the shortcuts.
 `
 
-// Run serves r2d2 looptab. args are the arguments after the screen name.
+// Run serves mf cockpit looptab. args are the arguments after the screen name.
 func Run(args []string, stdout, stderr io.Writer) int {
 	id, rest, err := c3poscreen.TakeResume(args)
 	if err != nil {
 		fmt.Fprint(stderr, Help)
 		return 2
 	}
+	if len(rest) == 0 {
+		return openScreen(id, stderr)
+	}
 	if len(rest) == 1 && isHelp(rest[0]) {
 		fmt.Fprint(stdout, Help)
 		return 0
 	}
 	if len(rest) == 1 && isVersion(rest[0]) {
-		fmt.Fprintln(stdout, "r2d2 "+version.Version)
+		fmt.Fprintln(stdout, "mf cockpit looptab "+version.Version)
 		return 0
 	}
-	if len(rest) != 0 {
+	switch rest[0] {
+	case "list", "register", "remove", "show":
+		return catalog.Command(rest, stdout, stderr)
+	case "run", "now", "check", "status", "inspect", "stream", "kill", "service":
+		if err := engineapp.Run(rest, version.Version); err != nil {
+			fmt.Fprintf(stderr, "looptab: %s\n", err.Error())
+			return 1
+		}
+		return 0
+	default:
 		fmt.Fprint(stderr, Help)
 		return 2
 	}
-	return openScreen(id, stderr)
 }
 
 func openScreen(id string, stderr io.Writer) int {
@@ -71,9 +94,6 @@ func openScreen(id string, stderr io.Writer) int {
 	return quitcode.Process(code)
 }
 
-// show runs the job list until the operator quits. The terminal is restored
-// before an error is printed. Once the list runs, its place writer is the
-// only caller of the session and closes it after the last write.
 func show(id string) (int, error) {
 	term, err := openTerminal()
 	if err != nil {
@@ -84,22 +104,36 @@ func show(id string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	bin, lookErr := exec.LookPath("looptab")
 	m := &model{
 		load: func(ctx context.Context) ([]job, error) {
-			if lookErr != nil {
-				return nil, errNotOnPath
+			if err := ctx.Err(); err != nil {
+				return nil, err
 			}
-			return loadJobs(ctx, bin)
+			rows, err := engineapp.ListJobs()
+			if err != nil {
+				return nil, err
+			}
+			jobs := make([]job, 0, len(rows))
+			for _, r := range rows {
+				jobs = append(jobs, job{
+					Index:    r.Index,
+					ID:       r.ID,
+					Schedule: r.Schedule,
+					Kind:     r.Kind,
+					CWD:      r.CWD,
+					Action:   r.Action,
+				})
+			}
+			return jobs, nil
 		},
 		session: sess,
 		run: func(j job) error {
-			return term.away(func() error { return runNow(bin, j.Index) })
+			return term.away(func() error { return engineapp.RunJobIndex(j.Index) })
 		},
 		edit: editor{
 			lookVim:  func() (string, error) { return exec.LookPath("vim") },
-			jobsFile: c3polooptab.JobsFile,
-			install:  c3polooptab.Install,
+			jobsFile: catalog.JobsFile,
+			install:  catalog.Install,
 			open: func(vim, path string) error {
 				return term.away(func() error { return runVim(vim, path) })
 			},
@@ -114,8 +148,6 @@ func show(id string) (int, error) {
 	return m.exit, nil
 }
 
-// editor opens the jobs file c3po names in vim and then asks c3po to install
-// every registered jobs file.
 type editor struct {
 	lookVim  func() (string, error)
 	jobsFile func() (string, error)

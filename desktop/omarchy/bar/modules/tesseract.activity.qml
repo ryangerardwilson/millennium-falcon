@@ -320,7 +320,7 @@ Item {
       MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: if (bar) bar.run("omarchy-launch-floating-terminal-with-presentation looptab inspect")
+        onClicked: if (bar) bar.run("omarchy-launch-floating-terminal-with-presentation mf cockpit looptab inspect")
       }
     }
 
@@ -410,9 +410,9 @@ Item {
       if (!bar)
         return
       if (root.looptabActive)
-        bar.run("omarchy-launch-floating-terminal-with-presentation looptab inspect")
+        bar.run("omarchy-launch-floating-terminal-with-presentation mf cockpit looptab inspect")
       else
-        bar.run("tm open picker")
+        bar.run("mf open picker")
     }
   }
 
@@ -422,6 +422,6 @@ Item {
     height: parent.height
     visible: agentCircles.visible
     cursorShape: Qt.PointingHandCursor
-    onClicked: if (bar) bar.run("tm open picker")
+    onClicked: if (bar) bar.run("mf open picker")
   }
 }
