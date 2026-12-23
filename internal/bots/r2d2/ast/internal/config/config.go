@@ -188,7 +188,9 @@ func (c Config) CacheDir() (string, error) {
 // when present (and XDG_CONFIG_HOME is not overriding for isolated tests),
 // otherwise falling back to the legacy config.toml path.
 func Load() (Config, string, error) {
-	if os.Getenv("XDG_CONFIG_HOME") == "" {
+	home, _ := os.UserHomeDir()
+	xdgCfg := os.Getenv("XDG_CONFIG_HOME")
+	if xdgCfg == "" || (home != "" && filepath.Clean(xdgCfg) == filepath.Join(home, ".config")) {
 		layout := paths.Resolve("")
 		mfPath := layout.BotConfig(paths.BotR2D2)
 		if _, err := os.Stat(mfPath); err == nil {

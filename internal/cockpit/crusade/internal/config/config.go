@@ -17,10 +17,11 @@ const ConfigBootstrapText = "{}\n"
 type Config struct{}
 
 func configBase() string {
-	if base := os.Getenv("XDG_CONFIG_HOME"); base != "" {
+	home := homeDir()
+	if base := os.Getenv("XDG_CONFIG_HOME"); base != "" && filepath.Clean(base) != filepath.Join(home, ".config") {
 		return base
 	}
-	return paths.Resolve(homeDir()).CockpitStateDir()
+	return paths.Resolve(home).CockpitStateDir()
 }
 
 func Path() string {

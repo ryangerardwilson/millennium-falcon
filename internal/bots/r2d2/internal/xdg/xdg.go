@@ -79,7 +79,8 @@ func PassToken() (string, error) {
 	if path := os.Getenv("OP_SERVICE_ACCOUNT_TOKEN_FILE"); path != "" {
 		return path, nil
 	}
-	if os.Getenv("XDG_CONFIG_HOME") == "" {
+	xdgCfg := os.Getenv("XDG_CONFIG_HOME")
+	if xdgCfg == "" || (home != "" && filepath.Clean(xdgCfg) == filepath.Join(home, ".config")) {
 		mfSec := filepath.Join(paths.Resolve(home).BotSecretsDir(paths.BotR2D2), "pass", "service-account-token")
 		if ok, _ := present(mfSec); ok {
 			return mfSec, nil
