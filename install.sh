@@ -540,14 +540,14 @@ install_chromium() {
 
 install_grok_launcher() {
   local grok_bin="$HOME/.grok/bin/grok"
-  [[ -e "$grok_bin" && ! -d "$grok_bin" ]] || return 0
-  mkdir -p "$PUBLIC_BIN_DIR"
-  ln -sfn "$grok_bin" "$PUBLIC_BIN_DIR/grok"
-  local dispatch_dir="$HOME/.local/state/omarchy/agent-accounts/bin"
-  mkdir -p "$dispatch_dir"
-  local tmp
-  tmp="$(mktemp "$dispatch_dir/.grok.tesseract-XXXXXX")"
-  cat > "$tmp" <<'EOF'
+  if [[ -e "$grok_bin" && ! -d "$grok_bin" ]]; then
+    mkdir -p "$PUBLIC_BIN_DIR"
+    ln -sfn "$grok_bin" "$PUBLIC_BIN_DIR/grok"
+    local dispatch_dir="$HOME/.local/state/omarchy/agent-accounts/bin"
+    mkdir -p "$dispatch_dir"
+    local tmp
+    tmp="$(mktemp "$dispatch_dir/.grok.tesseract-XXXXXX")"
+    cat > "$tmp" <<'EOF'
 #!/bin/bash
 # Managed by tesseract: select the Omarchy Grok account, then exec the Grok Build CLI.
 if [[ -z ${GROK_HOME:-} ]] && command -v omarchy-agent-account-home >/dev/null 2>&1; then
@@ -559,8 +559,12 @@ if [[ -z ${GROK_HOME:-} ]] && command -v omarchy-agent-account-home >/dev/null 2
 fi
 exec "$HOME/.grok/bin/grok" "$@"
 EOF
-  chmod 0755 "$tmp"
-  mv -f "$tmp" "$dispatch_dir/grok"
+    chmod 0755 "$tmp"
+    mv -f "$tmp" "$dispatch_dir/grok"
+  fi
+  if [[ -x "$INSTALL_DIR/$APP" && -f "$HOME/.grok/config.toml" ]]; then
+    "$INSTALL_DIR/$APP" __ensure-grok-sidebar
+  fi
 }
 
 finalize_install() {

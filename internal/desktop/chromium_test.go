@@ -248,3 +248,20 @@ func TestApplyDesktopUnifiesGrokLauncher(t *testing.T) {
 		t.Fatalf("unexpected grok dispatcher:\n%s", body)
 	}
 }
+
+func TestApplyDesktopTurnsOffAMissingGrokSidebar(t *testing.T) {
+	env := newEnv(t)
+	env.write(filepath.Join(env.config, "hypr", "hyprland.lua"), "-- hyprland\n")
+	env.liveLook("tesseract", "JetBrainsMono Nerd Font", filepath.Join(env.home, "bg.png"))
+	env.mustRun("snapshot", "desktop")
+
+	config := filepath.Join(env.home, ".grok", "config.toml")
+	env.write(config, "[features]\nterminal_theme = true\n")
+
+	env.mustRun("apply", "desktop")
+
+	got := env.read(config)
+	if got != "[features]\nterminal_theme = true\nsidebar = false\n" {
+		t.Fatalf("config.toml:\n%s", got)
+	}
+}

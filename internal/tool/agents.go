@@ -47,6 +47,7 @@ var agents = map[string]agent{
 			"theme":     {"theme", nonEmpty},
 			"vim":       {"vim_mode", onOff},
 			"memory":    {"memory", onOffNamed("memory")},
+			"sidebar":   {"sidebar", onOffNamed("sidebar")},
 			"prompt-bg": {"prompt_bg", nonEmpty},
 		},
 	},
@@ -88,6 +89,7 @@ var grokConfigKeys = []tomlOwned{
 	{row: "theme", table: tablePath("ui"), key: "theme"},
 	{row: "vim_mode", table: tablePath("ui"), key: "vim_mode", bool: true},
 	{row: "terminal_theme", table: tablePath("features"), key: "terminal_theme", bool: true},
+	{row: "sidebar", table: tablePath("features"), key: "sidebar", bool: true},
 	{row: "memory", table: tablePath("memory_v2"), key: "enabled", bool: true},
 }
 

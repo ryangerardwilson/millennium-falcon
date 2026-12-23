@@ -173,7 +173,7 @@ features:
   tesseract clean plan
   tesseract clean disk
 
-  keep the Grok, Claude, Codex, and Antigravity themes, Grok memory, Claude and Antigravity permission mode,
+  keep the Grok, Claude, Codex, and Antigravity themes, Grok memory, Grok sidebar, Claude and Antigravity permission mode,
   and the Codex key bindings in the tool record; apply writes only the keys tesseract owns in
   each tool's files and never runs Omarchy; Claude's and Antigravity's keybindings.json are
   claude/keybindings.json and agy/keybindings.json in git, and install.sh installs them
@@ -181,13 +181,14 @@ features:
   tesseract tool list
   tesseract tool snapshot
   tesseract tool apply codex
-  # tool set grok theme <name> | tool set grok vim on|off | tool set grok memory on|off | tool set grok prompt-bg <value>
+  # tool set grok theme <name> | tool set grok vim on|off | tool set grok memory on|off | tool set grok sidebar on|off | tool set grok prompt-bg <value>
   # tool set claude theme <name> | tool set claude tui <name> | tool set claude permission-mode <name>
   # tool set claude skip-permission-prompt on|off | tool set codex theme <name>
   # tool set agy color-scheme <name> | tool set agy alt-screen <name>
   # tool set agy tool-permission <name> | tool set agy artifact-review <name>
   tesseract tool set grok vim on
   tesseract tool set grok memory on
+  tesseract tool set grok sidebar off
   tesseract tool set codex theme mono-dark
   # tool bind codex <scope> <action> <chord>[,<chord>...] | tool unbind codex <scope> <action>
   tesseract tool bind codex pager scroll_up up,k,ctrl-k
@@ -428,6 +429,13 @@ func dispatch(argv []string, api *tmux.API, out io.Writer) error {
 	}
 	if len(argv) == 4 && argv[0] == "__render-tmux-config" {
 		return assets.RenderTmuxConfig(argv[1], argv[2], argv[3])
+	}
+	if len(argv) == 1 && argv[0] == "__ensure-grok-sidebar" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		return tool.EnsureGrokSidebarOff(home)
 	}
 
 	parsed, err := parseArgs(argv)

@@ -646,7 +646,7 @@ the old s3 object are left in place. Install disables the old desk timer.
 
 ## Agent tools
 
-The Grok, Claude, Codex, and Antigravity TUI themes, Grok memory, the Claude and Antigravity
+The Grok, Claude, Codex, and Antigravity TUI themes, Grok memory, the Grok sidebar, the Claude and Antigravity
 permission modes, and the Codex key bindings are their own tool kind. They never
 go through `tesseract set theme`, the desktop record, or Omarchy; `tesseract set theme`
 stays the Omarchy theme. Antigravity `colorScheme` `terminal` follows the terminal
@@ -662,6 +662,7 @@ tesseract tool vim apply
 tesseract tool set grok theme terminal
 tesseract tool set grok vim on
 tesseract tool set grok memory on
+tesseract tool set grok sidebar off
 tesseract tool set grok prompt-bg none
 tesseract tool set claude theme dark
 tesseract tool set claude tui fullscreen
@@ -678,7 +679,7 @@ tesseract tool unbind codex composer queue
 
 | Tool | File | Owned keys |
 | --- | --- | --- |
-| Grok | `~/.grok/config.toml` | `[ui] theme`, `[ui] vim_mode`, `[features] terminal_theme`, `[memory_v2] enabled` |
+| Grok | `~/.grok/config.toml` | `[ui] theme`, `[ui] vim_mode`, `[features] terminal_theme`, `[features] sidebar`, `[memory_v2] enabled` |
 | Grok | `~/.grok/pager.toml` | `[scrollback.blocks.prompt] bg` |
 | Claude | `~/.claude/settings.json` | `theme`, `tui`, `permissions.defaultMode`, `skipDangerousModePermissionPrompt` |
 | Codex | `~/.codex/config.toml` | top-level `theme`, `[tui.keymap.global]`, `[tui.keymap.composer]`, `[tui.keymap.pager]` |
@@ -701,6 +702,7 @@ tesseract tool unbind codex composer queue
   changes nothing. Naming Antigravity when its settings file is missing also fails.
 - Grok has no keybindings file; `vim` is its key setting.
 - Grok memory is `[memory_v2] enabled`. `set grok memory on|off` writes `true` or `false`, and apply leaves `[memory] enabled` unchanged.
+- Grok sidebar is `[features] sidebar`. `set grok sidebar on|off` writes `true` or `false`. When the key is absent, `tool apply`, `apply desktop`, and `install.sh` write `sidebar = false`.
 - When `~/.grok/bin/grok` exists, `tesseract tool apply grok`, `tesseract apply desktop`, and `install.sh` keep `~/.local/bin/grok` linked to `~/.grok/bin/grok` and write `~/.local/state/omarchy/agent-accounts/bin/grok` to select the Omarchy Grok account and directly exec `~/.grok/bin/grok`.
 - `chromium/` holds `tesseract-chromium-extension` (keyboard shortcuts and pure-black new tab override), managed policy templates, and `tesseract-ensure-chromium`. `install.sh` and `tesseract apply desktop` materialize them under `~/.tesseract/app/chromium/` and `~/.tesseract/bin/tesseract-ensure-chromium`, pack a locally signed CRX3 and `updates.xml`, and repair `~/.config/chrome-flags.conf` and `/etc/opt/chrome/policies/managed/` while leaving Omarchy's `color.json`, `omarchy.json`, and `omarchy-extensions.json` intact.
 - `tool vim snapshot` records `.vimrc`, `.vimrc.d`, `.config/vim`, and the

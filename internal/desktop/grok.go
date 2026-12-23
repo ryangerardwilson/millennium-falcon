@@ -7,10 +7,13 @@ import (
 )
 
 // applyGrok ensures bare `grok` runs the single tesseract-managed Grok Build
-// CLI (~/.grok/bin/grok) when present.
+// CLI (~/.grok/bin/grok) when present, and turns off a missing Grok sidebar key.
 func applyGrok(_ Record, _ io.Writer) error {
 	home := homeDir()
 	if err := tool.EnsureGrokLauncher(home); err != nil {
+		return err
+	}
+	if err := tool.EnsureGrokSidebarOff(home); err != nil {
 		return err
 	}
 	all := []string{"grok", "claude", "codex", "agy"}

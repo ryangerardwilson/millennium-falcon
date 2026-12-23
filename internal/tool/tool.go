@@ -1,4 +1,4 @@
-// Package tool keeps the agent tool record: the theme, permission, key, and memory settings of
+// Package tool keeps the agent tool record: the theme, permission, key, memory, and sidebar settings of
 // Grok, Claude, Codex, and Antigravity that tesseract owns inside files each tool also
 // writes. A whole file tesseract owns, such as ~/.claude/keybindings.json or ~/.gemini/antigravity-cli/keybindings.json,
 // lives in git instead and is not in the record. The
@@ -22,7 +22,7 @@ import (
 // Usage lists the tool command shapes.
 const Usage = "tesseract tool list | tesseract tool snapshot [grok|claude|codex|agy] | tesseract tool apply [grok|claude|codex|agy] | " +
 	"tesseract tool vim list | tesseract tool vim snapshot | tesseract tool vim apply | " +
-	"tesseract tool set grok theme <name> | tesseract tool set grok vim on|off | tesseract tool set grok memory on|off | tesseract tool set grok prompt-bg <value> | " +
+	"tesseract tool set grok theme <name> | tesseract tool set grok vim on|off | tesseract tool set grok memory on|off | tesseract tool set grok sidebar on|off | tesseract tool set grok prompt-bg <value> | " +
 	"tesseract tool set claude theme <name> | tesseract tool set claude tui <name> | tesseract tool set claude permission-mode <name> | tesseract tool set claude skip-permission-prompt on|off | " +
 	"tesseract tool set codex theme <name> | tesseract tool set agy color-scheme <name> | tesseract tool set agy alt-screen <name> | tesseract tool set agy tool-permission <name> | tesseract tool set agy artifact-review <name> | " +
 	"tesseract tool bind codex <scope> <action> <chord>[,<chord>...] | tesseract tool unbind codex <scope> <action>"
@@ -252,6 +252,9 @@ func apply(names []string, explicit bool, out io.Writer, errOut io.Writer) error
 	for _, name := range names {
 		if name == "grok" {
 			if err := EnsureGrokLauncher(home); err != nil {
+				return fmt.Errorf("grok: %w", err)
+			}
+			if err := EnsureGrokSidebarOff(home); err != nil {
 				return fmt.Errorf("grok: %w", err)
 			}
 			break

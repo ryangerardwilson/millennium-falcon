@@ -58,7 +58,8 @@ func TestApplyAfterSnapshotKeepsEveryByte(t *testing.T) {
 	if want := "grok: up to date\nclaude: up to date\ncodex: up to date\nagy: up to date\n"; out != want {
 		t.Fatalf("apply printed %q, want %q", out, want)
 	}
-	for rel, want := range map[string]string{grokConfig: grokConfigFixture, claudeSettings: claudeSettingsFixture, claudeKeysPath: claudeKeysFixture, codexConfig: codexConfigFixture, agySettings: agySettingsFixture, agyKeysPath: agyKeysFixture} {
+	grokWant := replaceOnce(t, grokConfigFixture, "terminal_theme = true\n", "terminal_theme = true\nsidebar = false\n")
+	for rel, want := range map[string]string{grokConfig: grokWant, claudeSettings: claudeSettingsFixture, claudeKeysPath: claudeKeysFixture, codexConfig: codexConfigFixture, agySettings: agySettingsFixture, agyKeysPath: agyKeysFixture} {
 		if got := env.read(rel); got != want {
 			t.Errorf("%s changed:\n%s", rel, got)
 		}
@@ -578,5 +579,56 @@ func TestApplyGrokMemoryLeavesTheOlderMemoryKey(t *testing.T) {
 	want := config + "\n[memory_v2]\nenabled = true\n"
 	if got := env.read(grokConfig); got != want {
 		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestSnapshotSkipsAMissingGrokSidebarKey(t *testing.T) {
+	env := newEnv(t)
+
+	env.mustRun("snapshot", "grok")
+
+	if strings.Contains(env.mustRun("list"), "grok\tsetting\tsidebar\t") {
+		t.Fatal("snapshot recorded a Grok sidebar row for a missing key")
+	}
+}
+
+func TestApplyGrokWritesAMissingSidebarOff(t *testing.T) {
+	env := newEnv(t)
+	env.mustRun("snapshot", "grok")
+
+	env.mustRun("apply", "grok")
+
+	want := replaceOnce(t, grokConfigFixture, "terminal_theme = true\n", "terminal_theme = true\nsidebar = false\n")
+	if got := env.read(grokConfig); got != want {
+		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestApplyGrokLeavesAPresentSidebarKey(t *testing.T) {
+	env := newEnv(t)
+	config := replaceOnce(t, grokConfigFixture, "terminal_theme = true\n", "terminal_theme = true\nsidebar = true\n")
+	env.write(grokConfig, config)
+	env.mustRun("snapshot", "grok")
+
+	env.mustRun("apply", "grok")
+
+	if got := env.read(grokConfig); got != config {
+		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, config)
+	}
+}
+
+func TestSetGrokSidebarOffChangesOnlyThatLine(t *testing.T) {
+	env := newEnv(t)
+	config := replaceOnce(t, grokConfigFixture, "terminal_theme = true\n", "terminal_theme = true\nsidebar = true\n")
+	env.write(grokConfig, config)
+
+	env.mustRun("set", "grok", "sidebar", "off")
+
+	want := replaceOnce(t, config, "sidebar = true\n", "sidebar = false\n")
+	if got := env.read(grokConfig); got != want {
+		t.Fatalf("config.toml:\n%s\nwant:\n%s", got, want)
+	}
+	if !strings.Contains(env.mustRun("list"), "grok\tsetting\tsidebar\tfalse") {
+		t.Fatal("set sidebar off did not record the row")
 	}
 }
