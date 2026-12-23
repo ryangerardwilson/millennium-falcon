@@ -17,6 +17,7 @@ Item {
   // marks do not collapse and restart.
   property int agentWorkingHoldMs: 9000
   property var sessionWorkingUntil: ({})
+  property var sessionPeakWorking: ({})
 
   readonly property color ink: bar ? bar.foreground : "#ffffff"
   readonly property var jobs: looptabActiveJobs()
@@ -27,7 +28,7 @@ Item {
   readonly property bool active: looptabActive || agentActive
   readonly property string looptabStatus: looptabStatusText(jobs)
   // One running diamond per working agent, then one waiting diamond per agent
-  // in a settled session the operator has not seen. Capped so the bar stays one line.
+  // that finished unseen work in a settled session. Capped so the bar stays one line.
   readonly property int maxAgentCircles: 8
   readonly property int spinningCircles: Math.min(working, maxAgentCircles)
   readonly property int pausedCircles: Math.min(unseen, maxAgentCircles - spinningCircles)
@@ -188,6 +189,7 @@ Item {
     const now = Date.now()
     const sessions = (parsedAgents && parsedAgents.sessions) || []
     const nextHolds = {}
+    const nextPeaks = {}
     let working = 0
     let unseen = 0
     let total = 0
@@ -197,19 +199,35 @@ Item {
       const name = String(session.name || "")
       const agentTotal = Number(session.agent_total || 0)
       const rawWorking = Number(session.agent_working || 0)
+      const attached = Number(session.attached || 0) > 0
+      const sessionUnseen = Number(session.agent_unseen || 0) === 1
       const existingHold = root.sessionWorkingUntil[name] || 0
+      const existingPeak = Number(root.sessionPeakWorking[name] || 0)
       const holdUntil = rawWorking > 0 ? now + root.agentWorkingHoldMs : existingHold
       const displayWorking = rawWorking > 0 ? rawWorking : (holdUntil > now && agentTotal > 0 ? 1 : 0)
 
+      let peakWorking = existingPeak
+      if (attached) {
+        peakWorking = rawWorking
+      } else if (rawWorking > 0) {
+        peakWorking = Math.max(existingPeak, rawWorking)
+      }
+
       total += agentTotal
       working += displayWorking
-      if (displayWorking === 0 && Number(session.agent_unseen || 0) === 1)
-        unseen += agentTotal
+      if (displayWorking === 0 && sessionUnseen && agentTotal > 0) {
+        const finished = Math.min(agentTotal, peakWorking > 0 ? peakWorking : 1)
+        unseen += finished
+        nextPeaks[name] = finished
+      } else if (displayWorking > 0 && peakWorking > 0) {
+        nextPeaks[name] = Math.min(agentTotal, peakWorking)
+      }
       if (holdUntil > now && agentTotal > 0)
         nextHolds[name] = holdUntil
     }
 
     root.sessionWorkingUntil = nextHolds
+    root.sessionPeakWorking = nextPeaks
     return {
       total: total,
       working: working,

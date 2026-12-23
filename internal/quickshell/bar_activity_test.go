@@ -67,6 +67,88 @@ process.stdout.write(out);
 	}
 }
 
+func TestBarActivityUnseenCountsFinishedAgentsNotTotalPanes(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node is not installed")
+	}
+	path := filepath.Join("..", "..", "desktop", "omarchy", "bar", "modules", "tesseract.activity.qml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	js := extractJSFunctions(string(raw), []string{"heldAgentCounts"})
+	if !strings.Contains(js, "function heldAgentCounts") {
+		t.Fatalf("%s missing heldAgentCounts", path)
+	}
+	harness := `
+let fakeNow = 100000;
+Date.now = () => fakeNow;
+const root = {
+  agentWorkingHoldMs: 9000,
+  sessionWorkingUntil: {},
+  sessionPeakWorking: {},
+};
+` + js + `
+const assertEq = (label, got, want) => {
+  if (got !== want) {
+    console.error(label + ": got " + got + ", want " + want);
+    process.exit(1);
+  }
+};
+
+// 5 agent panes open, only 1 works detached, then finishes -> 1 completed diamond (not 5).
+let r = heldAgentCounts({ sessions: [{ name: "alpha", attached: 0, agent_total: 5, agent_working: 1, agent_unseen: 0 }] });
+assertEq("1 working", r.working, 1);
+assertEq("0 unseen while working", r.unseen, 0);
+
+fakeNow += 10000;
+r = heldAgentCounts({ sessions: [{ name: "alpha", attached: 0, agent_total: 5, agent_working: 0, agent_unseen: 1 }] });
+assertEq("0 working after hold", r.working, 0);
+assertEq("1 unseen for 1-of-5 finished", r.unseen, 1);
+
+// Next poll stays at 1 completed diamond.
+fakeNow += 1000;
+r = heldAgentCounts({ sessions: [{ name: "alpha", attached: 0, agent_total: 5, agent_working: 0, agent_unseen: 1 }] });
+assertEq("stable 1 unseen", r.unseen, 1);
+
+// Attaching clears unseen and resets peak.
+fakeNow += 1000;
+r = heldAgentCounts({ sessions: [{ name: "alpha", attached: 1, agent_total: 5, agent_working: 0, agent_unseen: 0 }] });
+assertEq("cleared after attach", r.unseen, 0);
+
+// 2 of 5 agents work detached, stagger to finish -> 2 completed diamonds.
+fakeNow += 1000;
+heldAgentCounts({ sessions: [{ name: "alpha", attached: 0, agent_total: 5, agent_working: 2, agent_unseen: 0 }] });
+fakeNow += 1000;
+heldAgentCounts({ sessions: [{ name: "alpha", attached: 0, agent_total: 5, agent_working: 1, agent_unseen: 0 }] });
+fakeNow += 10000;
+r = heldAgentCounts({ sessions: [{ name: "alpha", attached: 0, agent_total: 5, agent_working: 0, agent_unseen: 1 }] });
+assertEq("2 unseen for 2-of-5 finished", r.unseen, 2);
+
+// Fresh bar startup with already-unseen 5-agent session falls back to 1 (not 5).
+root.sessionWorkingUntil = {};
+root.sessionPeakWorking = {};
+r = heldAgentCounts({ sessions: [{ name: "beta", attached: 0, agent_total: 5, agent_working: 0, agent_unseen: 1 }] });
+assertEq("fallback 1 unseen on fresh bar", r.unseen, 1);
+
+// 2 agents working while attached, 1 finishes while attached, detach while 1 still works -> 1 unseen.
+root.sessionWorkingUntil = {};
+root.sessionPeakWorking = {};
+heldAgentCounts({ sessions: [{ name: "gamma", attached: 1, agent_total: 5, agent_working: 2, agent_unseen: 0 }] });
+fakeNow += 1000;
+heldAgentCounts({ sessions: [{ name: "gamma", attached: 1, agent_total: 5, agent_working: 1, agent_unseen: 0 }] });
+fakeNow += 1000;
+heldAgentCounts({ sessions: [{ name: "gamma", attached: 0, agent_total: 5, agent_working: 1, agent_unseen: 0 }] });
+fakeNow += 10000;
+r = heldAgentCounts({ sessions: [{ name: "gamma", attached: 0, agent_total: 5, agent_working: 0, agent_unseen: 1 }] });
+assertEq("1 unseen when second finished while attached", r.unseen, 1);
+`
+	cmd := exec.Command("node", "-e", harness)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("node eval %s: %v\n%s", path, err, out)
+	}
+}
+
 func extractJSFunctions(src string, names []string) string {
 	var out strings.Builder
 	for _, name := range names {
