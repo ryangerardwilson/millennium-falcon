@@ -1904,7 +1904,7 @@ ShellRoot {
         Rectangle {
             id: radialBackdrop
             anchors.fill: parent
-            visible: root.view === "apps" || root.view === "tmux"
+            visible: (root.view === "apps" || root.view === "tmux") && !(root.musicaShown && (!root.musicaCenter || (!root.musicaCenter.dialShown && !root.musicaCenter.overlayShown && !root.musicaCenter.keysShown)))
             color: Qt.rgba(0, 0, 0, 0.5)
         }
 
@@ -1915,6 +1915,8 @@ ShellRoot {
 
         MatrixRain {
             anchors.fill: parent
+            visible: !root.musicaShown
+            animating: !root.musicaShown
             opacity: 0.5
             cell: 19
             interval: 48
@@ -1923,7 +1925,7 @@ ShellRoot {
             tailRatio: 0.34
             headAlpha: 0.38
             tailAlpha: 0.16
-            drive: root.musicaShown && root.musicaCenter ? root.musicaCenter.drive : 0
+            drive: 0
         }
 
         Item {

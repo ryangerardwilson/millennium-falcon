@@ -122,10 +122,13 @@ func TestInstallerUnifiesGPUOrreryAcrossSurfaces(t *testing.T) {
 	if err != nil || !strings.Contains(string(underlayShell), `source: "TesseractField.qml"`) {
 		t.Fatalf("musica-underlay/shell.qml missing TesseractField.qml: %v", err)
 	}
+	if strings.Contains(string(underlayShell), "panel.covered") {
+		t.Fatalf("musica-underlay/shell.qml must not suppress thump with panel.covered")
+	}
 
 	musicaCenter, err := os.ReadFile(filepath.Join(homeDir, ".config", "quickshell", "omarchy-launcher", "MusicaCenter.qml"))
-	if err != nil || !strings.Contains(string(musicaCenter), "TesseractField {") || !strings.Contains(string(musicaCenter), "refSide: center.refSide") {
-		t.Fatalf("MusicaCenter.qml missing aligned TesseractField: %v", err)
+	if err != nil || strings.Contains(string(musicaCenter), "TesseractField {") {
+		t.Fatalf("MusicaCenter.qml must not spawn a duplicate TesseractField layer: %v", err)
 	}
 
 	launcherShell, err := os.ReadFile(filepath.Join(homeDir, ".config", "quickshell", "omarchy-launcher", "shell.qml"))
@@ -281,10 +284,13 @@ func TestACGatedAnimationsTabbedAppsAndMusicaRadial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"id: radialStage", "RingField {", "OrbitTile {", "effectiveOrbitRadius", "effectiveTileSize", "visible: center.pictureShown && !center.dialShown", "animating: center.pictureShown && !center.dialShown"} {
+	for _, want := range []string{"id: radialStage", "RingField {", "OrbitTile {", "effectiveOrbitRadius", "effectiveTileSize"} {
 		if !strings.Contains(string(musicaCenter), want) {
 			t.Fatalf("MusicaCenter.qml missing %q", want)
 		}
+	}
+	if strings.Contains(string(musicaCenter), "TesseractField {") {
+		t.Fatalf("MusicaCenter.qml must rely on background musica-underlay instead of spawning TesseractField")
 	}
 
 	tesseractLua, err := os.ReadFile(filepath.Join(homeDir, ".config", "hypr", "tesseract.lua"))

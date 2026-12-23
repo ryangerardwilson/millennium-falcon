@@ -44,17 +44,6 @@ Item {
     property string notice: "STARTING MUSICA"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
     readonly property bool playing: center.frame !== null && center.frame.state === "playing"
-    // The kick the picture and the rain answer, from 0 to 1. A frame's thump
-    // lifts it on that frame, with no easing up: a thump of half or more is a
-    // whole kick, and a softer one strikes in proportion, so 0.35 strikes at
-    // 0.7. It holds for a moment and is gone 120 ms on, by the clock.
-    property real kick: 0
-    property real kickPeak: 0
-    property real kickAt: 0
-    // How hard the music pushes the launcher's rain, from 0 to 1: the kick,
-    // so the rain surges on a kick and settles with it, and a quiet stretch
-    // leaves it at its own pace.
-    readonly property real drive: center.playing ? center.kick : 0
     readonly property var downloads: center.frame !== null ? center.frame.downloads : null
     readonly property var prompt: center.frame !== null && center.frame.prompt ? center.frame.prompt : null
     readonly property bool downloadsShown: center.downloads !== null && center.downloads.shown
@@ -80,15 +69,10 @@ Item {
     readonly property real effectiveStageSize: center.stageSize > 0 ? center.stageSize : Math.max(440, center.effectiveOrbitRadius * 2 + center.effectiveTileSize * 2 + 84)
     // The compact box holds downloads and text prompts, clear of the radial set.
     readonly property bool overlayShown: center.downloadsShown || center.prompt !== null
-    // The picture stays up under the menu, a prompt, and the download list.
-    // Before the first frame nothing is known, so it waits.
-    readonly property bool pictureShown: center.frame !== null
-    // The picture takes the room from near the top down to the foot, with
-    // the system at its middle, and the state and the status stand small at
-    // the foot, clear of the nucleus.
+    // The background musica-underlay renders the thumping 4D tesseract and
+    // its orbits directly, so this center only draws the radial menu, compact
+    // overlays, and footer status.
     readonly property int footTop: center.height - 76
-    readonly property int pictureTop: Math.round(center.height * 0.07)
-    readonly property int pictureBottom: center.footTop - 8
     // The ? modal lists this center's keys; a second ? closes it. It is the
     // center's own and never musica's help view. While it is open no other
     // key reaches musica, and Escape still closes the whole menu.
@@ -320,7 +304,6 @@ Item {
             center.watched = true;
             center.reloading = false;
             center.frame = message;
-            center.hit(Number(message.thump) || 0);
             if (message.prompt) {
                 center.leader = false;
                 center.leaderSeq = "";
@@ -330,18 +313,6 @@ Item {
         } else if (message.type === "leave" || message.type === "ended") {
             center.leave();
         }
-    }
-
-    // hit lifts the kick at once on a frame's thump, a whole kick from a
-    // thump of half, unless what is left of a harder kick is higher still.
-    function hit(thump) {
-        const lift = Math.min(1, Math.max(0, thump) / 0.5);
-        if (lift <= center.kick)
-            return ;
-
-        center.kickPeak = lift;
-        center.kickAt = Date.now();
-        center.kick = lift;
     }
 
     // notStreaming is a session that answered watch without a frame: it wrote
@@ -666,18 +637,6 @@ Item {
         }
     }
 
-    // The kick falls back by the clock, so a slow frame or a hidden picture
-    // cannot hold it up. It stays near its height for the first frames, so
-    // the eye and the rain catch it, is half gone 60 ms on, and is gone at
-    // 120 ms.
-    FrameAnimation {
-        running: center.kick > 0
-        onTriggered: {
-            const t = Math.min(1, (Date.now() - center.kickAt) / 120);
-            center.kick = center.kickPeak * (1 - t) * (1 - t) * (1 + 2 * t);
-        }
-    }
-
     // ender runs musica end for the hand-off. A run that fails to start ends
     // too, so serve is still tried.
     Process {
@@ -689,21 +648,6 @@ Item {
             if (!ender.running)
                 center.ended();
         }
-    }
-
-    TesseractField {
-        id: picture
-
-        anchors.fill: parent
-        visible: center.pictureShown && !center.dialShown
-        animating: center.pictureShown && !center.dialShown
-        refSide: center.refSide
-        levels: center.frame !== null ? center.frame.levels : []
-        peaks: center.frame !== null ? center.frame.peaks : []
-        bass: center.frame !== null ? center.frame.bass : 0
-        energy: center.frame !== null ? center.frame.energy : 0
-        kick: center.kick
-        playing: center.playing
     }
 
     FontMetrics {
@@ -816,7 +760,7 @@ Item {
 
         visible: center.overlayShown
         anchors.horizontalCenter: parent.horizontalCenter
-        y: center.dialShown ? Math.max(24, center.footTop - overlay.height - 18) : (picture.y + Math.round((picture.height - overlay.height) / 2))
+        y: center.dialShown ? Math.max(24, center.footTop - overlay.height - 18) : Math.round((center.height - overlay.height) / 2)
         width: Math.round(Math.min(center.width * 0.62, 124 * dialMetrics.averageCharacterWidth + 24))
         height: overlayLines.implicitHeight + 12
         color: Qt.rgba(0, 0, 0, 0.72)

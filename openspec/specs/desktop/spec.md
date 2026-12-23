@@ -566,14 +566,14 @@ When background processes (Looptab jobs or `tesseract clean`) are active, `deskt
 
 ### Requirement: Background, Super+T launcher, Musica center, and screensaver share the GPU 4D tesseract orrery, GPU matrix rain, and aligned central nucleus
 
-`desktop/quickshell/omarchy-screensaver`, `desktop/quickshell/musica-underlay`, and `desktop/quickshell/omarchy-launcher` SHALL all use the GPU scene-graph `MatrixRain.qml` (translating cached glyph-atlas columns via `FrameAnimation` with zero software `Canvas`) and the GPU scene-graph `TesseractField.qml` (using cached GPU sprites and batched quads with zero software `Canvas`). `musica-underlay/shell.qml`, `omarchy-launcher/MusicaCenter.qml`, and `omarchy-screensaver/shell.qml` SHALL render `TesseractField` centered on the screen at `(width / 2, height / 2)` without a central dark-glass circle (`nucleus`). `omarchy-launcher/shell.qml` SHALL NOT render `MusicaNucleus` in the `tmux` radial, instead displaying the centered title and status stack directly in the center of the radial ring. When live Musica audio frames arrive, `TesseractField` SHALL animate the 4D tesseract polygon itself from the beat and 32-band spectrum—driving 4D perspective `wDist` telescoping and scale on kicks, 32-edge width/opacity modulation from the 32 bands, 16-vertex radial elastic displacement, frequency-coupled 4D rotation surges, and kick vertex sparks—in addition to the precessing orbital shells.
+`desktop/quickshell/omarchy-screensaver`, `desktop/quickshell/musica-underlay`, and `desktop/quickshell/omarchy-launcher` SHALL all use the GPU scene-graph `MatrixRain.qml` (translating cached glyph-atlas columns via `FrameAnimation` with zero software `Canvas`) and the GPU scene-graph `TesseractField.qml` (using cached GPU sprites and batched quads with zero software `Canvas`). `musica-underlay/shell.qml` and `omarchy-screensaver/shell.qml` SHALL render `TesseractField` centered on the screen at `(width / 2, height / 2)` without a central dark-glass circle (`nucleus`). `musica-underlay/shell.qml` SHALL directly thump its background `TesseractField` (4D tesseract and orbits) and `MatrixRain` whenever Musica is playing on AC power without suppressing kicks when windows are open, and `omarchy-launcher/MusicaCenter.qml` SHALL NOT spawn a duplicate `TesseractField` layer. `omarchy-launcher/shell.qml` SHALL NOT render `MusicaNucleus` in the `tmux` radial, instead displaying the centered title and status stack directly in the center of the radial ring. When live Musica audio frames arrive, `TesseractField` SHALL animate the 4D tesseract polygon itself from the beat and 32-band spectrum—driving 4D perspective `wDist` telescoping and scale on kicks, 32-edge width/opacity modulation from the 32 bands, 16-vertex radial elastic displacement, frequency-coupled 4D rotation surges, and kick vertex sparks—in addition to the precessing orbital shells.
 
 #### Scenario: All three Quickshell surfaces install GPU MatrixRain and TesseractField
 
 - **GIVEN** the tesseract repository
 - **WHEN** `install.sh` installs `omarchy-screensaver`, `musica-underlay`, and `omarchy-launcher`
 - **THEN** each installed directory MUST contain identical GPU `MatrixRain.qml` and `TesseractField.qml` with no software `Canvas {` and no `id: nucleus` circle
-- **AND** `musica-underlay/shell.qml` and `omarchy-launcher/MusicaCenter.qml` MUST render `TesseractField`
+- **AND** `musica-underlay/shell.qml` MUST render `TesseractField` and thump directly on Musica playback while `omarchy-launcher/MusicaCenter.qml` MUST NOT spawn a duplicate `TesseractField`
 
 #### Scenario: Central glass circle aligns in position and size across all surfaces
 
@@ -641,7 +641,7 @@ Tesseract SHALL ship `desktop/omarchy/plugins/tesseract.audio/` cloned from `oma
 - **AND** `hypr/tesseract.lua` MUST unbind `SUPER + A`
 
 ### Requirement: Musica cassette and song menu aligns with the launcher radial set
-`desktop/quickshell/omarchy-launcher/MusicaCenter.qml` SHALL render its open cassette and song menu (`dialShown`) using `RingField` and `OrbitTile` arranged on the same radial orbit geometry (`stageSize`, `orbitRadius`, `tileSize`) and centered title/divider/subtitle stack as the `TMUX` session and `APPS` radials, layered over `TesseractField`.
+`desktop/quickshell/omarchy-launcher/MusicaCenter.qml` SHALL render its open cassette and song menu (`dialShown`) using `RingField` and `OrbitTile` arranged on the same radial orbit geometry (`stageSize`, `orbitRadius`, `tileSize`) and centered title/divider/subtitle stack as the `TMUX` session and `APPS` radials, relying on the background `musica-underlay` for the thumping tesseract and orbits.
 
 #### Scenario: Musica menu uses RingField and OrbitTile on matching radial geometry
 - **GIVEN** `desktop/quickshell/omarchy-launcher/MusicaCenter.qml` is installed
