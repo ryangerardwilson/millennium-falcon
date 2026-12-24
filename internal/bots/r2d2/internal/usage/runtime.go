@@ -193,7 +193,11 @@ func spawnWorker(arg, lockName string) {
 	if err != nil {
 		return
 	}
-	cmd := exec.Command(exe, arg)
+	args := []string{arg}
+	if filepath.Base(exe) == "mf" {
+		args = []string{"r2d2", arg}
+	}
+	cmd := exec.Command(exe, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if null, err := os.Open(os.DevNull); err == nil {
 		cmd.Stdout = null

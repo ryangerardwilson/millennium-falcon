@@ -27,7 +27,7 @@ func OpenSpace(api *tmux.API, appDir string) error {
 	}
 	executable, err := os.Executable()
 	if err != nil || executable == "" {
-		executable = "tesseract"
+		executable = "mf"
 	}
 	cmd := exec.Command(command[0], command[1:]...)
 	cmd.Env = append(apiEnvList(api), "TESSERACT_SPACE_COMMAND="+executable)

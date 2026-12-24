@@ -106,7 +106,7 @@ client_matches() {
         || "$lc_initial" == "org.omarchy.musica" \
         || "$lc_initial" == "omarchy-musica" \
         || "$title" == "MUSICA" \
-        || "$cmdline" == *"@HOME@/.local/bin/musica"* ]]
+        || "$cmdline" == *"@HOME@/.local/bin/mf r3x"* ]]
       ;;
     1password)
       [[ "$lc_class" == "1password" \
@@ -237,7 +237,7 @@ launch_new() {
         --app-id=omarchy-tmux \
         --title=TMUX \
         --dir="$cwd" \
-        bash -lc '@HOME@/.local/bin/tesseract index' >/dev/null 2>&1
+        bash -lc '@HOME@/.local/bin/mf index' >/dev/null 2>&1
       ;;
     terminal)
       setsid -f uwsm-app -- xdg-terminal-exec \
@@ -267,7 +267,7 @@ launch_new() {
         --app-id=org.omarchy.musica \
         --title=MUSICA \
         --dir="$cwd" \
-        bash -lc 'MUSICA_HIDE_COMMAND=@HOME@/.config/hypr/hide-tui-popup.sh @HOME@/.local/bin/musica' >/dev/null 2>&1
+        bash -lc 'MUSICA_HIDE_COMMAND=@HOME@/.config/hypr/hide-tui-popup.sh @HOME@/.local/bin/mf r3x' >/dev/null 2>&1
       if existing="$(wait_for_existing_client)"; then
         IFS=$'\t' read -r address current_workspace <<<"$existing"
         focus_existing "$address" "$current_workspace" "$target"

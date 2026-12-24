@@ -77,7 +77,7 @@ def battery() -> tuple[int | None, str, bool]:
 def tmux_ai() -> tuple[int, int]:
     try:
         proc = subprocess.run(
-            ["@HOME@/.local/bin/tesseract", "quickshell", "list"],
+            ["@HOME@/.local/bin/mf", "quickshell", "list"],
             capture_output=True,
             text=True,
             check=False,

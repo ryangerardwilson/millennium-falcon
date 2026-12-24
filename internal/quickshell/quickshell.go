@@ -276,7 +276,7 @@ func PickSession(api *tmux.API, appDir string) (*PickerResult, error) {
 	}
 	executable, err := os.Executable()
 	if err != nil || executable == "" {
-		executable = "tesseract"
+		executable = "mf"
 	}
 	for {
 		_ = os.Remove(resultPath)

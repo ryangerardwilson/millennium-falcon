@@ -201,6 +201,14 @@ func (live) Internal(args []string) (string, string, int) {
 
 // internalCommand runs the rec launcher with REC_INTERNAL=1, so it runs rec.py and does not call r2d2.
 func internalCommand(args []string) *exec.Cmd {
+	if home, err := os.UserHomeDir(); err == nil {
+		script := filepath.Join(home, ".mf", "app", "cockpit", "rec.py")
+		if info, err := os.Stat(script); err == nil && !info.IsDir() {
+			cmd := exec.Command("python3", append([]string{script}, args...)...)
+			cmd.Env = append(os.Environ(), "REC_INTERNAL=1")
+			return cmd
+		}
+	}
 	cmd := exec.Command(program(), args...)
 	cmd.Env = append(os.Environ(), "REC_INTERNAL=1")
 	return cmd
