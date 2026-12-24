@@ -76,8 +76,8 @@ client_matches() {
       [[ "$lc_class" == "omarchy-tmux" \
         || "$lc_initial" == "omarchy-tmux" \
         || "$title" == "TMUX" \
-        || "$cmdline" == *"@HOME@/.local/bin/tesseract"* \
-        || "$cmdline" == *"@HOME@/.tm/bin/tm"* ]]
+        || "$cmdline" == *"@HOME@/.local/bin/mf"* \
+        || "$cmdline" == *"@HOME@/.mf/bin/mf"* ]]
       ;;
     terminal)
       [[ "$lc_class" == "omarchy-terminal" \
