@@ -1,8 +1,9 @@
 // Package bootstrap brings a fresh or existing Millennium Falcon workstation
-// to a ready state once nebula is installed and configured: restoring
-// ~/.mf/config/ from Nebula S3 when absent, linking Cockpit Looptab config,
-// syncing public and private skills into ~/.agents/skills/, and idempotently
-// wiring agent MCP and PreToolUse AST hooks.
+// to a complete ready state once nebula is installed and the 1Password service
+// account token is present: loading SSH keys, proxy, gh auth, and bot secrets
+// from nebula crypt, restoring ~/.mf/config/ from Nebula S3 when absent,
+// linking Cockpit Looptab config, syncing public and private skills into
+// ~/.agents/skills/, and idempotently wiring agent MCP and PreToolUse AST hooks.
 package bootstrap
 
 import (
@@ -21,14 +22,20 @@ import (
 )
 
 const HelpText = `mf bootstrap
-restore Millennium Falcon config, sync skills, and wire agent harnesses
+load credentials from nebula crypt, restore config, sync skills, and wire harnesses
 
   mf bootstrap
-    restore ~/.mf/config/ from Nebula S3 if missing, sync public and private
-    skills into ~/.agents/skills/, ensure Cockpit Looptab links, and wire
-    Antigravity, Claude Code, Codex, and Grok MCP + AST hooks
+    persist 1Password service account token, load SSH/proxy/gh/bot secrets from
+    nebula crypt Root, restore ~/.mf/config/ from Nebula S3 if missing, sync
+    public and private skills into ~/.agents/skills/, ensure Cockpit Looptab
+    links, and wire Antigravity, Claude Code, Codex, and Grok MCP + AST hooks
+  mf bootstrap --push-secrets
+    pack ~/.mf/secrets/r2d2/{gcal,gmail,slack} and store MF_SECRETS_BUNDLE in
+    nebula crypt Root (never prints secrets)
   mf bootstrap --quiet
     only print warnings and errors
+  mf bootstrap --skip-crypt
+    skip loading credentials from nebula crypt
   mf bootstrap --skip-restore
     skip Nebula S3 config restore
   mf bootstrap --skip-skills
@@ -44,10 +51,13 @@ type Options struct {
 	Layout      paths.Layout
 	MFBin       string
 	Quiet       bool
+	SkipCrypt   bool
 	SkipRestore bool
 	SkipSkills  bool
 	SkipHarness bool
 	S3          coreconfig.S3Client
+	Crypt       CryptClient
+	GH          GHClient
 	SyncSkills  func() error
 	LookPath    func(string) (string, error)
 }
@@ -61,13 +71,18 @@ type Report struct {
 // Run handles `mf bootstrap ...`.
 func Run(args []string, stdout, stderr io.Writer) int {
 	opts := Options{Layout: paths.Resolve("")}
+	pushSecrets := false
 	for _, arg := range args {
 		switch arg {
 		case "help", "-h", "--help":
 			_, _ = fmt.Fprint(stdout, HelpText)
 			return 0
+		case "--push-secrets":
+			pushSecrets = true
 		case "--quiet", "-q":
 			opts.Quiet = true
+		case "--skip-crypt":
+			opts.SkipCrypt = true
 		case "--skip-restore":
 			opts.SkipRestore = true
 		case "--skip-skills":
@@ -78,6 +93,15 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "mf bootstrap: unknown argument %q\n%s", arg, HelpText)
 			return 2
 		}
+	}
+	if pushSecrets {
+		n, err := PushSecretsBundle(opts.Layout, opts.Crypt)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "mf bootstrap --push-secrets: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "stored %d secret files in nebula crypt Root (%s)\n", n, itemMFSecretsBundle)
+		return 0
 	}
 	rep := Execute(opts)
 	if !opts.Quiet {
@@ -106,15 +130,25 @@ func Execute(opts Options) Report {
 	if opts.S3 == nil {
 		opts.S3 = coreconfig.NebulaS3{}
 	}
+	if opts.Crypt == nil {
+		opts.Crypt = NebulaCrypt{}
+	}
+	if opts.GH == nil {
+		opts.GH = SystemGH{}
+	}
 	if opts.SyncSkills == nil {
 		opts.SyncSkills = skillstore.SyncDefault
 	}
 
 	ensureBaseDirs(opts.Layout, &rep)
 	nebulaOK := hasCommand(opts.LookPath, "nebula")
+	if !opts.SkipCrypt {
+		bootstrapCredentials(opts, nebulaOK, &rep)
+	}
 	if !opts.SkipRestore {
 		restoreConfigIfMissing(opts.Layout, opts.S3, nebulaOK, &rep)
 	}
+	mirrorGmailSignatures(opts.Layout)
 	ensureLooptab(opts.Layout, &rep)
 	if !opts.SkipSkills {
 		syncSkillsIfReady(opts.LookPath, opts.SyncSkills, nebulaOK, &rep)
@@ -145,7 +179,7 @@ func restoreConfigIfMissing(layout paths.Layout, s3 coreconfig.S3Client, nebulaO
 		return
 	}
 	if !nebulaOK {
-		rep.Warnings = append(rep.Warnings, "nebula not found on PATH; install nebula and configure ~/.ssh/keys/vultr-del-vc2, then re-run 'mf bootstrap'")
+		rep.Warnings = append(rep.Warnings, "nebula not found on PATH; install nebula and set OP_SERVICE_ACCOUNT_TOKEN, then re-run 'mf bootstrap'")
 		return
 	}
 	restored, err := coreconfig.Restore(layout, s3)

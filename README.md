@@ -4,7 +4,7 @@
 
 ## Fresh-laptop install
 
-1. Install `nebula` and configure the Vultr SSH key (`~/.ssh/keys/vultr-del-vc2`, `~/.ssh/del-vc2-proxy`, `~/.ssh/config`).
+1. Install `nebula` and provide the 1Password Service Account Auth Token (`export OP_SERVICE_ACCOUNT_TOKEN=...`).
 2. Clone and install `millennium-falcon`:
 
 ```sh
@@ -12,14 +12,14 @@ git clone https://github.com/ryangerardwilson/millennium-falcon ~/OpenSource/mil
 cd ~/OpenSource/millennium-falcon && ./install.sh from "$PWD"
 ```
 
-`install.sh` installs `mf`, the desktop/theme/tmux/systemd units (including `mf-looptab.service`), and runs `mf bootstrap` to restore `~/.mf/config/` from Nebula S3, sync public and private skills into `~/.agents/skills/`, and wire agent MCP and AST hooks.
+`install.sh` installs `mf`, the desktop/theme/tmux/systemd units (including `mf-looptab.service`), and runs `mf bootstrap` — loading all credentials from `nebula crypt Root` (Vultr SSH key, `wstunnel` proxy, `gh` auth, and `~/.mf/secrets/` for Gmail/GCal/Slack), restoring `~/.mf/config/` from Nebula S3, syncing public and private skills into `~/.agents/skills/`, and wiring agent MCP and AST hooks. Zero post-bootstrap credential steps are required. Run `mf bootstrap --push-secrets` anytime to refresh `MF_SECRETS_BUNDLE` in 1Password.
 
 ## Usage
 
 All capabilities run strictly as `mf` subcommands:
 
 - `mf <ship-cmd>` — tmux session radial/restore/snapshot, Hyprland space/display, desktop theme/rig, Slack desk, disk cleaner, `km` sticky-keys apply/status, `mf reboot` / `mf shutdown`.
-- `mf bootstrap [--quiet]` — idempotent fresh-machine bootstrap (restore `~/.mf/config/` from Nebula S3 when absent, sync skills, wire agent MCP & AST hooks).
+- `mf bootstrap [--quiet|--push-secrets]` — idempotent fresh-machine bootstrap (load credentials from `nebula crypt Root`, restore `~/.mf/config/` from Nebula S3 when absent, sync skills, wire agent MCP & AST hooks).
 - `mf config [status|path|validate|migrate|backup|restore]` — manage secret-free YAML configs under `~/.mf/config/` and sync them to Nebula S3.
 - `mf cockpit [screen]` — operator terminal menu and absorbed Cockpit tools (`crusade`, `km`, `looptab [run|now|check|status|inspect|stream|kill|service|list|register|remove|show]`, `skills [save|remove|rename|list|get|promote|sync]`, `health`, `docs`, `books`, `rec`, `l337`, `slack`, `o`, `l`, `cyclotree`, `tunnel`, `pass`, `deport`, `xl`).
 - `mf r2d2 <tool>` — agent and operator tooling CLI (`ast`, `gmail`, `gcal`, `slack`, `notify`, `pass`, `tunnel`, `clippy`, `dirt`, `deport`, `idealake`, `mess`, `version`).
