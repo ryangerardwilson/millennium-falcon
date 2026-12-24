@@ -120,7 +120,7 @@ func selfBinary(api *tmux.API) string {
 	if self, err := os.Executable(); err == nil {
 		return self
 	}
-	return "tesseract"
+	return "mf"
 }
 
 // Manage marks the live session name managed with kind, records it, lays

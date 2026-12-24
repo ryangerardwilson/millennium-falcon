@@ -351,7 +351,7 @@ func TestAWorkbookOpensInXl(t *testing.T) {
 	if !ran || m.alarm {
 		t.Fatalf("xl ran %v status %q", ran, m.status)
 	}
-	if cmd := workbookCommand("/tmp/x.xlsx"); len(cmd.Args) != 3 || cmd.Args[1] != "xl" || cmd.Args[2] != "/tmp/x.xlsx" {
+	if cmd := workbookCommand("/tmp/x.xlsx"); len(cmd.Args) != 4 || cmd.Args[1] != "cockpit" || cmd.Args[2] != "xl" || cmd.Args[3] != "/tmp/x.xlsx" {
 		t.Fatalf("workbook command %v", cmd.Args)
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strconv"
 	"syscall"
 
@@ -59,12 +61,12 @@ func Fork(api *tmux.API, args []string) error {
 	if _, err := Resolve(api, args[0], position); err != nil {
 		return err
 	}
-	bin, err := resolveK2soBin(api)
+	bin, argvPrefix, err := resolveK2soBin(api)
 	if err != nil {
 		return err
 	}
 	api.SyncWaylandDisplay()
-	if err := forkExec(bin, []string{"k2so", "fork", args[0], strconv.Itoa(position)}, envList(api)); err != nil {
+	if err := forkExec(bin, append(argvPrefix, "fork", args[0], strconv.Itoa(position)), envList(api)); err != nil {
 		return fmt.Errorf("exec %s: %w", bin, err)
 	}
 	return nil
@@ -94,7 +96,7 @@ func forkAgent(api *tmux.API, session, rawPos, agent string) error {
 	if _, err := Resolve(api, session, position); err != nil {
 		return err
 	}
-	bin, err := resolveK2soBin(api)
+	bin, argvPrefix, err := resolveK2soBin(api)
 	if err != nil {
 		return err
 	}
@@ -102,7 +104,7 @@ func forkAgent(api *tmux.API, session, rawPos, agent string) error {
 		return err
 	}
 	api.SyncWaylandDisplay()
-	if err := forkExec(bin, []string{"k2so", "fork", session, strconv.Itoa(position), agent}, envList(api)); err != nil {
+	if err := forkExec(bin, append(argvPrefix, "fork", session, strconv.Itoa(position), agent), envList(api)); err != nil {
 		return fmt.Errorf("exec %s: %w", bin, err)
 	}
 	return nil
@@ -117,13 +119,22 @@ func validForkAgent(agent string) bool {
 	}
 }
 
-func resolveK2soBin(api *tmux.API) (string, error) {
+func resolveK2soBin(api *tmux.API) (string, []string, error) {
 	if bin := api.Env["K2SO_BIN"]; bin != "" {
-		return bin, nil
+		return bin, []string{"k2so"}, nil
+	}
+	if bin := api.Env["MF_BIN"]; bin != "" {
+		return bin, []string{"mf", "k2so"}, nil
+	}
+	if self, err := os.Executable(); err == nil && filepath.Base(self) == "mf" {
+		return self, []string{"mf", "k2so"}, nil
+	}
+	if bin, err := lookPath(api, "mf"); err == nil {
+		return bin, []string{"mf", "k2so"}, nil
 	}
 	bin, err := lookPath(api, "k2so")
 	if err != nil {
-		return "", errors.New("k2so is not on PATH")
+		return "", nil, errors.New("mf is not on PATH")
 	}
-	return bin, nil
+	return bin, []string{"k2so"}, nil
 }

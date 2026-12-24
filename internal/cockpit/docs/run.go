@@ -53,7 +53,6 @@ saving fails (for example when offline), the edited copy is kept under
 online, on open, or with s. A non-zero exit leaves the document unchanged.
 `
 
-
 // Run serves r2d2 docs. args are the arguments after the screen name.
 func Run(args []string, stdout, stderr io.Writer) int {
 	return run(args, stdout, stderr, isTerminal(os.Stdin) && isTerminal(stdout))
@@ -128,16 +127,13 @@ func editorCommand(path string) *exec.Cmd {
 // workbookCommand runs r2d2 xl on the workbook, as r2d2 o does
 // (WorkbookCommand in c3po/o/internal/open).
 func workbookCommand(path string) *exec.Cmd {
-	exe, err := os.Executable()
-	if err != nil || exe == "" || filepath.Base(exe) != "r2d2" {
-		found, lookErr := exec.LookPath("r2d2")
-		if lookErr == nil && found != "" {
-			exe = found
-		} else {
-			exe = "r2d2"
-		}
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
+		return exec.Command(exe, "cockpit", "xl", path)
 	}
-	return exec.Command(exe, "xl", path)
+	if found, err := exec.LookPath("mf"); err == nil && found != "" {
+		return exec.Command(found, "cockpit", "xl", path)
+	}
+	return exec.Command("mf", "cockpit", "xl", path)
 }
 
 func isTerminal(w any) bool {

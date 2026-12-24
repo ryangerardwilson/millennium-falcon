@@ -16,8 +16,8 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/gmail/internal/config"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/gmail/internal/desk"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/gmail/internal/oauth"
-	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // BrokerOp is the broker operation c3po gmail asks for inside a Session.
@@ -86,13 +86,16 @@ func systemctlUser(args []string) (string, error) {
 
 // c3poBin is the running c3po, else the c3po on PATH, else "c3po".
 func c3poBin() string {
-	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "c3po" {
+	if exe, err := os.Executable(); err == nil && (filepath.Base(exe) == "mf" || filepath.Base(exe) == "c3po") {
 		return exe
+	}
+	if path, err := exec.LookPath("mf"); err == nil {
+		return path
 	}
 	if path, err := exec.LookPath("c3po"); err == nil {
 		return path
 	}
-	return "c3po"
+	return "mf"
 }
 
 func writerTerminal(out io.Writer) bool {

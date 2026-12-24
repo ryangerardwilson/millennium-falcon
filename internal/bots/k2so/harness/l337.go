@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const memoryPromptHeader = "\n\nShared cross-agent memory (l337; use `l337 search`/`l337 get` or the `l337` MCP tools for details; current conversation instructions take precedence):\n"
+const memoryPromptHeader = "\n\nShared cross-agent memory (l337; use `mf l337 search`/`mf l337 get` or the `l337` MCP tools for details; current conversation instructions take precedence):\n"
 
 // promptWithMemory appends the bounded l337 memory index for dir to base when
 // l337 is installed and has memory for the operator's home. Errors, timeouts,
@@ -22,7 +22,7 @@ func (b *Broker) promptWithMemory(base, dir string) string {
 	if home == "" {
 		return base
 	}
-	bin := resolveL337Binary(home)
+	bin, prefix := resolveL337Command(home)
 	if bin == "" {
 		return base
 	}
@@ -32,7 +32,7 @@ func (b *Broker) promptWithMemory(base, dir string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "index", "--cwd", dir)
+	cmd := exec.CommandContext(ctx, bin, append(prefix, "index", "--cwd", dir)...)
 	cmd.Env = append(os.Environ(),
 		"HOME="+home,
 		"L337_DATA_DIR="+dataDir,
@@ -49,13 +49,23 @@ func (b *Broker) promptWithMemory(base, dir string) string {
 	return base + memoryPromptHeader + index
 }
 
-func resolveL337Binary(home string) string {
+func resolveL337Command(home string) (string, []string) {
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
+		return exe, []string{"l337"}
+	}
+	mfLocal := filepath.Join(home, ".local", "bin", "mf")
+	if info, err := os.Stat(mfLocal); err == nil && !info.IsDir() {
+		return mfLocal, []string{"l337"}
+	}
+	if p, err := exec.LookPath("mf"); err == nil {
+		return p, []string{"l337"}
+	}
 	candidate := filepath.Join(home, ".local", "bin", "l337")
 	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-		return candidate
+		return candidate, nil
 	}
 	if p, err := exec.LookPath("l337"); err == nil {
-		return p
+		return p, nil
 	}
-	return ""
+	return "", nil
 }

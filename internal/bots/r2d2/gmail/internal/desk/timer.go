@@ -130,6 +130,9 @@ func (e Env) writeTimerUnits() error {
 }
 
 func gmailRun(bin string) string {
+	if filepath.Base(bin) == "mf" {
+		return shellQuote(bin) + " r2d2 gmail spam clean"
+	}
 	return shellQuote(bin) + " gmail spam clean"
 }
 
@@ -146,6 +149,9 @@ func notifyCall(bin, body string, critical bool) string {
 	flag := ""
 	if critical {
 		flag = "--urgency critical "
+	}
+	if filepath.Base(bin) == "mf" {
+		return shellQuote(bin) + " r2d2 notify " + flag + "heading 'gmail' body " + shellQuote(body)
 	}
 	return shellQuote(bin) + " notify " + flag + "heading 'gmail' body " + shellQuote(body)
 }

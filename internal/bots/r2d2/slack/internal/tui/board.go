@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -74,6 +76,12 @@ type rawSpace struct {
 
 // deskCommand is the desk, tesseract slack, with args after slack.
 func deskCommand(ctx context.Context, args ...string) (*exec.Cmd, error) {
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
+		return exec.CommandContext(ctx, exe, append([]string{"slack"}, args...)...), nil
+	}
+	if bin, err := exec.LookPath("mf"); err == nil {
+		return exec.CommandContext(ctx, bin, append([]string{"slack"}, args...)...), nil
+	}
 	bin, err := exec.LookPath("tesseract")
 	if err != nil {
 		return nil, errors.New("desk unavailable")

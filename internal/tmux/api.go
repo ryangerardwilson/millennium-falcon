@@ -1413,7 +1413,14 @@ func matchC3poActive(rows []c3poActive, pid int, ticks int64, known bool) (c3poA
 }
 
 func readC3poActiveRows(env []string) []c3poActive {
-	cmd := exec.Command("c3po", "__session", "active")
+	var cmd *exec.Cmd
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
+		cmd = exec.Command(exe, "r2d2", "__session", "active")
+	} else if path, err := exec.LookPath("mf"); err == nil {
+		cmd = exec.Command(path, "r2d2", "__session", "active")
+	} else {
+		cmd = exec.Command("c3po", "__session", "active")
+	}
 	cmd.Env = env
 	out, err := cmd.Output()
 	if err != nil {

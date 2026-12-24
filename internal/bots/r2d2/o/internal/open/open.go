@@ -65,16 +65,13 @@ func IsWorkbook(path string) bool {
 var WorkbookCommand = defaultWorkbookCommand
 
 func defaultWorkbookCommand(path string) *exec.Cmd {
-	exe, err := os.Executable()
-	if err != nil || exe == "" || filepath.Base(exe) != "r2d2" {
-		found, lookErr := exec.LookPath("r2d2")
-		if lookErr == nil && found != "" {
-			exe = found
-		} else {
-			exe = "r2d2"
-		}
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
+		return exec.Command(exe, "cockpit", "xl", path)
 	}
-	return exec.Command(exe, "xl", path)
+	if found, err := exec.LookPath("mf"); err == nil && found != "" {
+		return exec.Command(found, "cockpit", "xl", path)
+	}
+	return exec.Command("mf", "cockpit", "xl", path)
 }
 
 // EditorCommand is the foreground editor command for one file. The
