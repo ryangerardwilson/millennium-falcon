@@ -151,8 +151,8 @@ if [[ -z ${%s:-} ]] && command -v omarchy-agent-account-home >/dev/null 2>&1; th
     export %s="$account_home"
   fi
 fi
-exec %s %s "$@"
-`, shimMarker, agent, agent, v, agent, pin, v, shellQuote(c3po), agent)
+exec %s "$@"
+`, shimMarker, agent, agent, v, agent, pin, v, k2soShellCmd(c3po, agent))
 }
 
 // dispatchersCommand is k2so harness dispatchers [<dir>], which install.sh

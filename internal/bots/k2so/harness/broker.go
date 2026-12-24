@@ -13,9 +13,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/seal"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 )
 
 // Broker runs outside every sandbox and is the only writer of its Sessions'
@@ -316,7 +316,7 @@ func (b *Broker) confined(s *Session, dir string, env, argv []string) (*exec.Cmd
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"__confine"}
+	args := append(k2soSelfPrefix(b.Self), "__confine")
 	if b.AllowKernelGaps {
 		args = append(args, allowKernelGaps)
 	}

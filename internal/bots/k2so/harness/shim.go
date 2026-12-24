@@ -32,7 +32,7 @@ func WriteShims(dir, c3po string) error {
 
 // writeShim writes dir/name, which runs k2so command with its arguments.
 func writeShim(dir, name, c3po, command string) error {
-	body := fmt.Sprintf("#!/bin/sh\n%s: %s runs k2so %s\nexec %s %s \"$@\"\n", shimMarker, name, command, shellQuote(c3po), command)
+	body := fmt.Sprintf("#!/bin/sh\n%s: %s runs k2so %s\nexec %s \"$@\"\n", shimMarker, name, command, k2soShellCmd(c3po, command))
 	path := filepath.Join(dir, name)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(body), 0o755); err != nil {
@@ -79,4 +79,18 @@ func shimsCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "wrote claude, codex, and grok shims to %s; put it first on PATH\n", args[0])
 	return 0
+}
+
+func k2soSelfPrefix(bin string) []string {
+	if filepath.Base(bin) == "mf" {
+		return []string{"k2so"}
+	}
+	return nil
+}
+
+func k2soShellCmd(bin, subcmd string) string {
+	if filepath.Base(bin) == "mf" {
+		return shellQuote(bin) + " k2so " + subcmd
+	}
+	return shellQuote(bin) + " " + subcmd
 }

@@ -50,19 +50,19 @@ func (b *Broker) promptWithMemory(base, dir string) string {
 }
 
 func resolveL337Command(home string) (string, []string) {
-	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
-		return exe, []string{"l337"}
-	}
 	mfLocal := filepath.Join(home, ".local", "bin", "mf")
 	if info, err := os.Stat(mfLocal); err == nil && !info.IsDir() {
 		return mfLocal, []string{"l337"}
 	}
-	if p, err := exec.LookPath("mf"); err == nil {
-		return p, []string{"l337"}
-	}
 	candidate := filepath.Join(home, ".local", "bin", "l337")
 	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
 		return candidate, nil
+	}
+	if exe, err := os.Executable(); err == nil && filepath.Base(exe) == "mf" {
+		return exe, []string{"l337"}
+	}
+	if p, err := exec.LookPath("mf"); err == nil {
+		return p, []string{"l337"}
 	}
 	if p, err := exec.LookPath("l337"); err == nil {
 		return p, nil

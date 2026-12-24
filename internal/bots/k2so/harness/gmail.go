@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -35,13 +37,13 @@ func (b *Broker) gmailOp(s *Session, req brokerwire.Request, stdout, stderr io.W
 
 func (b *Broker) runGmail(args []string, dir string, stdout, stderr io.Writer) (int, error) {
 	env := operatorEnv(b.Env)
-	bin, err := agentBinary("c3po", envValue(env, "PATH"))
+	bin, prefix, err := resolveGmailBin(envValue(env, "PATH"))
 	if err != nil {
 		return 0, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), gmailWait)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, append([]string{"gmail"}, args...)...)
+	cmd := exec.CommandContext(ctx, bin, append(prefix, args...)...)
 	cmd.Dir = dir
 	cmd.Env = env
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -64,4 +66,19 @@ func gmailStepDetail(args []string) string {
 		}
 	}
 	return strings.Join(redacted, " ")
+}
+
+func resolveGmailBin(path string) (string, []string, error) {
+	if self, err := os.Executable(); err == nil && filepath.Base(self) == "mf" {
+		return self, []string{"r2d2", "gmail"}, nil
+	}
+	for _, dir := range filepath.SplitList(path) {
+		if bin, err := agentBinary("mf", dir); err == nil {
+			return bin, []string{"r2d2", "gmail"}, nil
+		}
+		if bin, err := agentBinary("c3po", dir); err == nil {
+			return bin, []string{"gmail"}, nil
+		}
+	}
+	return "", nil, fmt.Errorf("mf/c3po is not on PATH outside the c3po shims")
 }

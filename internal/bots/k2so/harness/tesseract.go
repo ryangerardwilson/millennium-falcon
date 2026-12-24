@@ -46,12 +46,12 @@ func tesseractCommand(args []string, stdout, stderr io.Writer) int {
 		}
 		return toBroker("tesseract", args, stdout, stderr)
 	}
-	bin, err := agentBinary("tesseract", os.Getenv("PATH"))
+	bin, err := resolveShipBin(os.Getenv("PATH"))
 	if err != nil {
 		fmt.Fprintln(stderr, "c3po:", err)
 		return 127
 	}
-	err = syscall.Exec(bin, append([]string{"tesseract"}, args...), os.Environ())
+	err = syscall.Exec(bin, append([]string{filepath.Base(bin)}, args...), os.Environ())
 	fmt.Fprintln(stderr, "c3po: exec:", err)
 	return 127
 }
@@ -187,7 +187,7 @@ func (b *Broker) tesseractApply(id, hash string, stdout, stderr io.Writer) int {
 // operator's home, never a directory a request names.
 func (b *Broker) runTesseract(argv []string, stdout, stderr io.Writer) (int, error) {
 	env := operatorEnv(b.Env)
-	bin, err := agentBinary("tesseract", envValue(env, "PATH"))
+	bin, err := resolveShipBin(envValue(env, "PATH"))
 	if err != nil {
 		return 0, err
 	}
@@ -227,4 +227,19 @@ func envValue(env []string, name string) string {
 		}
 	}
 	return ""
+}
+
+func resolveShipBin(path string) (string, error) {
+	if self, err := os.Executable(); err == nil && filepath.Base(self) == "mf" {
+		return self, nil
+	}
+	for _, dir := range filepath.SplitList(path) {
+		if bin, err := agentBinary("mf", dir); err == nil {
+			return bin, nil
+		}
+		if bin, err := agentBinary("tesseract", dir); err == nil {
+			return bin, nil
+		}
+	}
+	return "", fmt.Errorf("mf/tesseract is not on PATH outside the c3po shims")
 }

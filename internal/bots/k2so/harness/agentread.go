@@ -81,7 +81,7 @@ func (b *Broker) agentReadOp(s *Session, req brokerwire.Request, stdout, stderr 
 	if err != nil {
 		return refuse(err.Error(), 1)
 	}
-	confine := []string{"__confine"}
+	confine := append(k2soSelfPrefix(b.Self), "__confine")
 	if b.AllowKernelGaps {
 		confine = append(confine, allowKernelGaps)
 	}

@@ -90,16 +90,21 @@ var tesseractVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-+][^\s]*)?$
 // wrappers are skipped, as they are for the agents.
 func tesseractBinary(path string) (string, error) {
 	for _, dir := range filepath.SplitList(path) {
-		candidate := filepath.Join(dir, "tesseract")
-		info, err := os.Stat(candidate)
-		if err != nil || info.IsDir() || info.Mode()&0o111 == 0 || isDispatcher(candidate) || isShim(candidate) || isAccountWrapper(candidate) || isMise(candidate) {
-			continue
-		}
-		if tesseractApp(candidate) {
-			return candidate, nil
+		for _, name := range []string{"mf", "tesseract"} {
+			candidate := filepath.Join(dir, name)
+			info, err := os.Stat(candidate)
+			if err != nil || info.IsDir() || info.Mode()&0o111 == 0 || isDispatcher(candidate) || isShim(candidate) || isAccountWrapper(candidate) || isMise(candidate) {
+				continue
+			}
+			if tesseractApp(candidate) {
+				return candidate, nil
+			}
 		}
 	}
-	return "", errors.New("tesseract is not on PATH outside the c3po shims")
+	if self, err := os.Executable(); err == nil && filepath.Base(self) == "mf" && tesseractApp(self) {
+		return self, nil
+	}
+	return "", errors.New("mf/tesseract is not on PATH outside the c3po shims")
 }
 
 func tesseractApp(path string) bool {
@@ -210,7 +215,7 @@ func (d tesseractDesk) StartSession(dir string, env, argv []string, attach bool)
 		if err != nil {
 			return "", err
 		}
-		err = syscall.Exec(bin, append([]string{"tesseract"}, args...), d.env)
+		err = syscall.Exec(bin, append([]string{filepath.Base(bin)}, args...), d.env)
 		return "", fmt.Errorf("exec tesseract: %w", err)
 	}
 	out, err := d.run(args...)
