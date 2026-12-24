@@ -6,28 +6,28 @@ import (
 	"io"
 )
 
-const helpText = `c3po skills
-write a skill; r2d2 skills is the screen
+const helpText = `mf cockpit skills
+manage public and private skills; run with no arguments in a terminal to open the TUI
 
-  c3po skills save --tier public --name <name> --path <dir> --repo <checkout>
+  mf cockpit skills save --tier public --name <name> --path <dir> --repo <checkout>
     write dir as the skill, commit Add or Update <name>, and push main
-  c3po skills save --tier private --name <name> --path <dir>
+  mf cockpit skills save --tier private --name <name> --path <dir>
     put dir/SKILL.md at s3://skills/private/<name>/SKILL.md with nebula s3
-  c3po skills remove --tier public --name <name> --repo <checkout>
+  mf cockpit skills remove --tier public --name <name> --repo <checkout>
     remove the skill, commit Remove <name>, and push main
-  c3po skills remove --tier private --name <name>
+  mf cockpit skills remove --tier private --name <name>
     delete s3://skills/private/<name>/SKILL.md
-  c3po skills rename --tier public --from <name> --to <new> --repo <checkout>
+  mf cockpit skills rename --tier public --from <name> --to <new> --repo <checkout>
     rename the skill, commit Rename <name> to <new>, and push main
-  c3po skills rename --tier private --from <name> --to <new>
+  mf cockpit skills rename --tier private --from <name> --to <new>
     copy the private skill to <new> and delete <name>
-  c3po skills list --tier private
+  mf cockpit skills list --tier private
     print the name of each private skill, one per line
-  c3po skills get --tier private --name <name> --path <file>
+  mf cockpit skills get --tier private --name <name> --path <file>
     write the private skill's SKILL.md to file
-  c3po skills promote --name <name> --repo <checkout> --path <dir> [--apply]
+  mf cockpit skills promote --name <name> --repo <checkout> --path <dir> [--apply]
     print the diff publishing a private skill would make; write only with --apply
-  c3po skills sync --repo <checkout>
+  mf cockpit skills sync [--repo <checkout>]
     publish every public and private skill into ~/.agents/skills
 
 A commit holds only that skill's paths, as Ryan Gerard Wilson, and only main
@@ -53,7 +53,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	r, err := parseFlags(args[1:])
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po skills:", err)
+		fmt.Fprintln(stderr, "mf cockpit skills:", err)
 		return 2
 	}
 	var res Result
@@ -77,12 +77,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			err = Sync(r)
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, "c3po skills:", err)
+			fmt.Fprintln(stderr, "mf cockpit skills:", err)
 			return 1
 		}
 		return 0
 	default:
-		fmt.Fprintf(stderr, "c3po skills: unknown command %q\n", args[0])
+		fmt.Fprintf(stderr, "mf cockpit skills: unknown command %q\n", args[0])
 		fmt.Fprint(stderr, helpText)
 		return 2
 	}
@@ -107,10 +107,10 @@ func finish(res Result, err error, preview bool, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case errors.Is(err, ErrPrivateStore), errors.Is(err, ErrPrivateOnly):
-		fmt.Fprintln(stderr, "c3po skills:", err)
+		fmt.Fprintln(stderr, "mf cockpit skills:", err)
 		return 2
 	case err != nil:
-		fmt.Fprintln(stderr, "c3po skills:", err)
+		fmt.Fprintln(stderr, "mf cockpit skills:", err)
 		return 1
 	case preview, len(res.Objects) > 0:
 		return 0
@@ -132,7 +132,7 @@ func parseFlags(args []string) (Request, error) {
 		}
 		field, ok := fields[args[i]]
 		if !ok || i+1 >= len(args) {
-			return r, fmt.Errorf("unexpected argument %q; see c3po skills help", args[i])
+			return r, fmt.Errorf("unexpected argument %q; see mf cockpit skills help", args[i])
 		}
 		*field = args[i+1]
 		i++

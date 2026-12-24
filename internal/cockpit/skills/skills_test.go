@@ -93,9 +93,9 @@ func (f *fixture) model(text string) *model {
 // fakes in f.hosts.
 func (f *fixture) list(t tier, text string) *model {
 	m := &model{
-		tier:      t,
-		repo:      f.repo(),
-		lookVim:   func() (string, error) { return "vim", nil },
+		tier:    t,
+		repo:    f.repo(),
+		lookVim: func() (string, error) { return "vim", nil },
 		openVim: func(_, path string) error {
 			if text == "" {
 				return nil
@@ -602,7 +602,7 @@ func TestHelpAndPipe(t *testing.T) {
 	if code := run(nil, &out, &errOut, false); code != 0 || out.String() != Help {
 		t.Fatalf("pipe: %d", code)
 	}
-	for _, word := range []string{"r2d2 skills", "~/.local/share/r2d2/skills", "vim", "main", "Public", "Private", "s3://skills/private/<name>/SKILL.md"} {
+	for _, word := range []string{"mf cockpit skills", "~/.local/share/r2d2/skills", "vim", "main", "Public", "Private", "s3://skills/private/<name>/SKILL.md"} {
 		if !strings.Contains(Help, word) {
 			t.Fatalf("help does not name %q", word)
 		}

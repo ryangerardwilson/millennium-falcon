@@ -34,7 +34,7 @@ var namePat = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
 var (
 	// ErrAgent refuses an agent caller.
-	ErrAgent = errors.New("an agent cannot write a skill; skills are changed by the operator through r2d2 skills")
+	ErrAgent = errors.New("an agent cannot write a skill; skills are changed by the operator through mf cockpit skills")
 	// ErrPrivateStore refuses a promote without --path: promote does not
 	// read the private skill store.
 	ErrPrivateStore = errors.New("promote does not read the private skill store")

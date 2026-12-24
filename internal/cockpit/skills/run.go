@@ -21,16 +21,16 @@ import (
 )
 
 // Help is the help for r2d2 skills.
-const Help = `r2d2 skills
+const Help = `mf cockpit skills
 create, edit, and delete the shared skills for Claude Code, Grok Build, and Codex
 
-  r2d2 skills
+  mf cockpit skills
     open the menu: Public and Private
-  r2d2 skills help
+  mf cockpit skills help
     show this help
 
 The menu has two rows, Public and Private. j and k move, enter and l open
-the row, h goes back, q quits r2d2, and ? shows the shortcuts. A name lives
+the row, h goes back, q quits Cockpit, and ? shows the shortcuts. A name lives
 in one tier: creating or renaming onto a name the other list holds is
 refused.
 
@@ -54,13 +54,13 @@ after y. vim edits a draft outside the clone, and r2d2 runs no git for a
 write. Each write calls the exported c3po skills function behind one of
 these commands, in process; r2d2 never runs the c3po command:
 
-  c3po skills save --tier public --name <name> --path <draft> --repo <clone>
-  c3po skills remove --tier public --name <name> --repo <clone>
-  c3po skills rename --tier public --from <old> --to <new> --repo <clone>
+  mf cockpit skills save --tier public --name <name> --path <draft> --repo <clone>
+  mf cockpit skills remove --tier public --name <name> --repo <clone>
+  mf cockpit skills rename --tier public --from <old> --to <new> --repo <clone>
 
-c3po commits Add, Update, Remove, or Rename <name> as Ryan Gerard Wilson
+Cockpit commits Add, Update, Remove, or Rename <name> as Ryan Gerard Wilson
 and pushes main, never with force. A failed push stays on screen and keeps
-the commit, and nothing is installed. c3po refuses a write from an agent.
+the commit, and nothing is installed. Cockpit refuses a write from an agent.
 
 After a push, r2d2 installs the commit for each host and checks that the
 installed plugins/r2d2-skills/skills tree matches it:
@@ -81,17 +81,17 @@ rr fetches and fast-forwards main. r and then any other key cancels.
 Private
 
 A private skill is one file, s3://skills/private/<name>/SKILL.md, kept by
-c3po in nebula s3. The list shows the names c3po lists. n asks for a name
+Cockpit in nebula s3. The list shows the names Cockpit lists. n asks for a name
 and opens a new SKILL.md in vim; enter and l get the selected one and open
 it in vim, and a changed file is saved. d deletes the selected skill after
 y, and rn renames it. Each calls, in process, the c3po skills function
 behind one of these commands:
 
-  c3po skills list --tier private
-  c3po skills get --tier private --name <name> --path <draft>/SKILL.md
-  c3po skills save --tier private --name <name> --path <draft>
-  c3po skills remove --tier private --name <name>
-  c3po skills rename --tier private --from <old> --to <new>
+  mf cockpit skills list --tier private
+  mf cockpit skills get --tier private --name <name> --path <draft>/SKILL.md
+  mf cockpit skills save --tier private --name <name> --path <draft>
+  mf cockpit skills remove --tier private --name <name>
+  mf cockpit skills rename --tier private --from <old> --to <new>
 
 The draft holds only SKILL.md, and the list reloads after a save, a
 delete, or a rename. A private write makes no commit, no push, and no host
@@ -100,14 +100,14 @@ refresh.
 p promotes the selected private skill. The list syncs the clone, gets the
 skill, and shows the diff of
 
-  c3po skills promote --name <name> --repo <clone> --path <draft>
+  mf cockpit skills promote --name <name> --repo <clone> --path <draft>
 
 which writes nothing. y runs it again with --apply, which commits Promote
 <name> and pushes main; the commit is installed as a public write is, and
 then the private copy is removed. n writes nothing.
 
 In both lists j and k move, g and G jump to the ends, ? shows the
-shortcuts, h goes back to the menu, and q quits r2d2. A pipe prints this
+shortcuts, h goes back to the menu, and q quits Cockpit. A pipe prints this
 help.
 `
 
