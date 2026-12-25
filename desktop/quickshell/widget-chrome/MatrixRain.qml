@@ -19,6 +19,7 @@ Canvas {
     property real holeY: 0
     property real holeW: 0
     property real holeH: 0
+    property bool animating: true
 
     antialiasing: false
 
@@ -49,7 +50,7 @@ Canvas {
     Timer {
         interval: rain.interval
         repeat: true
-        running: rain.visible && rain.width > 0 && rain.height > 0
+        running: rain.animating && rain.visible && rain.width > 0 && rain.height > 0
         onTriggered: {
             rain.tick += 1;
             rain.requestPaint();
