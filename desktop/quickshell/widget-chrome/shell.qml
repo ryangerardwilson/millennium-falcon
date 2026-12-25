@@ -11,6 +11,7 @@ ShellRoot {
     property bool hasNlp: false
     property bool hasSlack: false
     readonly property bool chromeActive: hasCrusade || hasMusica || hasNlp || hasSlack
+    property bool powersaver: false
     readonly property int widgetCardGutter: 72
     readonly property int widgetCardMaxWidth: 1280
     readonly property int widgetCardMaxHeight: 820
@@ -92,6 +93,28 @@ ShellRoot {
         function ping() : string {
             return "ok";
         }
+
+        function refresh() : string {
+            powersaverProbe.running = false;
+            powersaverProbe.running = true;
+            return "ok";
+        }
+    }
+
+    onChromeActiveChanged: {
+        if (root.chromeActive) {
+            powersaverProbe.running = false;
+            powersaverProbe.running = true;
+        }
+    }
+
+    Process {
+        id: powersaverProbe
+        running: true
+        command: ["sh", "-c", "cat @HOME@/.mf/state/powersaver 2>/dev/null || echo off"]
+        stdout: StdioCollector {
+            onStreamFinished: root.powersaver = this.text.trim().toLowerCase() === "on"
+        }
     }
 
     Timer {
@@ -135,6 +158,8 @@ ShellRoot {
 
         MatrixRain {
             anchors.fill: parent
+            visible: !root.powersaver
+            animating: !root.powersaver
             opacity: 0.5
             cell: 19
             interval: 48
@@ -221,6 +246,8 @@ ShellRoot {
 
         MatrixRain {
             anchors.fill: parent
+            visible: !root.powersaver
+            animating: !root.powersaver
             opacity: 0.5
             cell: 19
             interval: 48

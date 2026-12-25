@@ -5,6 +5,7 @@ power_dir="${POWER_SUPPLY_DIR:-/sys/class/power_supply}"
 shader_helper="${SHADER_HELPER:-@HOME@/.config/hypr/apply-screen-shader.sh}"
 state_dir="${SHADER_STATE_DIR:-@HOME@/.local/state/hypr}"
 apply_shader="${POWER_STATE_APPLY_SHADER:-1}"
+powersaver_file="${POWERSAVER_STATE_FILE:-@HOME@/.mf/state/powersaver}"
 
 battery=""
 battery_status=""
@@ -53,6 +54,19 @@ if (( has_battery )); then
   fi
 fi
 
+powersaver=false
+if [[ -r "$powersaver_file" ]]; then
+  ps_val="$(tr -d '[:space:]' <"$powersaver_file" 2>/dev/null || true)"
+  if [[ "${ps_val,,}" == "on" ]]; then
+    powersaver=true
+  fi
+fi
+
+animations_enabled=false
+if [[ "$on_ac" == "true" && "$powersaver" == "false" ]]; then
+  animations_enabled=true
+fi
+
 low_battery=false
 if (( has_battery )) && (( battery < 10 )); then
   low_battery=true
@@ -86,5 +100,5 @@ else
 fi
 esc_status="${battery_status//\\/\\\\}"
 esc_status="${esc_status//\"/\\\"}"
-printf '{"on_ac":%s,"battery":%s,"battery_status":"%s","low_battery":%s}\n' \
-  "$on_ac" "$bat_json" "$esc_status" "$low_battery"
+printf '{"on_ac":%s,"powersaver":%s,"animations_enabled":%s,"battery":%s,"battery_status":"%s","low_battery":%s}\n' \
+  "$on_ac" "$powersaver" "$animations_enabled" "$bat_json" "$esc_status" "$low_battery"

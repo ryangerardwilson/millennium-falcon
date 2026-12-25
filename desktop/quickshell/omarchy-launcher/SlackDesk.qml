@@ -15,6 +15,7 @@ Item {
     property int openCode: -1
     property bool openExited: false
     property bool openStreamDone: false
+    property bool powersaver: false
     property string refreshedAt: ""
     property string sinceText: ""
     property var dms: []
@@ -318,6 +319,8 @@ Item {
 
         MatrixRain {
             anchors.fill: parent
+            visible: !desk.powersaver
+            animating: !desk.powersaver
             opacity: 0.5
             cell: 19
             interval: 48

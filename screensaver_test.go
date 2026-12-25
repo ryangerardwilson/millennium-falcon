@@ -250,7 +250,7 @@ func TestACGatedAnimationsTabbedAppsAndMusicaRadial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"property bool onAC", "visible: root.onAC", "animating: root.onAC", "active: root.onAC", "power-state.sh"} {
+	for _, want := range []string{"property bool onAC", "property bool powersaver", "property bool animationsEnabled", "visible: root.animationsEnabled", "animating: root.animationsEnabled", "active: root.animationsEnabled", "function refresh(): string", "power-state.sh"} {
 		if !strings.Contains(string(underlay), want) {
 			t.Fatalf("musica-underlay/shell.qml missing %q", want)
 		}
@@ -260,7 +260,7 @@ func TestACGatedAnimationsTabbedAppsAndMusicaRadial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"property bool onAC", "animating: root.onAC", "running: surface.visible && root.onAC"} {
+	for _, want := range []string{"property bool onAC", "property bool powersaver", "property bool animationsEnabled", "animating: root.animationsEnabled", "running: surface.visible && root.animationsEnabled"} {
 		if !strings.Contains(string(ss), want) {
 			t.Fatalf("omarchy-screensaver/shell.qml missing %q", want)
 		}

@@ -87,6 +87,7 @@ ShellRoot {
     readonly property string musicaCommand: "@HOME@/.local/bin/mf"
     property bool musicaShown: false
     property bool slackShown: false
+    property bool powersaver: false
     property string musicaFrom: "tmux"
     // Musica while it shows. It is made each time it shows.
     readonly property var musicaCenter: musicaLoader.item
@@ -1841,6 +1842,15 @@ ShellRoot {
         onExited: Qt.quit()
     }
 
+    Process {
+        id: powersaverProbe
+        running: true
+        command: ["sh", "-c", "cat @HOME@/.mf/state/powersaver 2>/dev/null || echo off"]
+        stdout: StdioCollector {
+            onStreamFinished: root.powersaver = this.text.trim().toLowerCase() === "on"
+        }
+    }
+
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
@@ -1915,8 +1925,8 @@ ShellRoot {
 
         MatrixRain {
             anchors.fill: parent
-            visible: !root.musicaShown
-            animating: !root.musicaShown
+            visible: !root.musicaShown && !root.powersaver
+            animating: !root.musicaShown && !root.powersaver
             opacity: 0.5
             cell: 19
             interval: 48
@@ -2148,6 +2158,7 @@ ShellRoot {
                 height: panel.height
                 active: root.slackShown
                 source: "SlackDesk.qml"
+                onLoaded: item.powersaver = Qt.binding(() => root.powersaver)
             }
 
             // Enter opens the conversation as a tab in the running browser.

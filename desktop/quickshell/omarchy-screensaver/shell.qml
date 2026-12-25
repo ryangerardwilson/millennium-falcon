@@ -18,6 +18,8 @@ ShellRoot {
     property int battery: -1
     property string batteryStatus: "AC"
     property bool onAC: true
+    property bool powersaver: false
+    property bool animationsEnabled: true
     property int aiWorking: 0
     property int aiTotal: 0
 
@@ -49,6 +51,8 @@ ShellRoot {
             root.battery = parsed.battery === null || parsed.battery === undefined ? -1 : Number(parsed.battery);
             root.batteryStatus = String(parsed.battery_status || "AC");
             root.onAC = parsed.on_ac !== false;
+            root.powersaver = parsed.powersaver === true;
+            root.animationsEnabled = parsed.animations_enabled !== undefined ? parsed.animations_enabled !== false : (root.onAC && !root.powersaver);
             root.aiWorking = Number(parsed.ai_working || 0);
             root.aiTotal = Number(parsed.ai_total || 0);
         } catch (error) {
@@ -253,7 +257,7 @@ ShellRoot {
     }
 
     FrameAnimation {
-        running: root.onAC && root.kick > 0
+        running: root.animationsEnabled && root.kick > 0
         onTriggered: {
             const t = Math.min(1, (Date.now() - root.kickAt) / 120);
             root.kick = root.kickPeak * (1 - t) * (1 - t) * (1 + 2 * t);
@@ -315,7 +319,7 @@ ShellRoot {
 
                         SequentialAnimation on opacity {
                             loops: Animation.Infinite
-                            running: surface.visible && root.onAC
+                            running: surface.visible && root.animationsEnabled
 
                             NumberAnimation {
                                 from: 0.16
@@ -337,8 +341,8 @@ ShellRoot {
                         id: matrixRain
 
                         anchors.fill: parent
-                        visible: root.onAC
-                        animating: root.onAC
+                        visible: root.animationsEnabled
+                        animating: root.animationsEnabled
                         opacity: 0.42
                         cell: 19
                         interval: 48
@@ -354,8 +358,8 @@ ShellRoot {
                         id: tesseractField
 
                         anchors.fill: parent
-                        visible: root.onAC
-                        animating: root.onAC
+                        visible: root.animationsEnabled
+                        animating: root.animationsEnabled
                         levels: root.frame !== null ? root.frame.levels : []
                         peaks: root.frame !== null ? root.frame.peaks : []
                         bass: root.frame !== null ? root.frame.bass : 0

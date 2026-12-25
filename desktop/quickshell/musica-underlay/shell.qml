@@ -20,12 +20,16 @@ ShellRoot {
     property real kickAt: 0
     property bool reached: false
     property bool onAC: true
+    property bool powersaver: false
+    property bool animationsEnabled: true
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
 
     function applyPower(text) {
         try {
             const parsed = JSON.parse(text);
             root.onAC = parsed.on_ac !== false;
+            root.powersaver = parsed.powersaver === true;
+            root.animationsEnabled = parsed.animations_enabled !== undefined ? parsed.animations_enabled !== false : (root.onAC && !root.powersaver);
         } catch (error) {
         }
     }
@@ -38,6 +42,12 @@ ShellRoot {
         target: "underlay"
 
         function ping(): string {
+            return "ok";
+        }
+
+        function refresh(): string {
+            powerLoader.running = false;
+            powerLoader.running = true;
             return "ok";
         }
     }
@@ -102,7 +112,7 @@ ShellRoot {
                 required property var modelData
 
                 screen: modelData
-                visible: root.onAC
+                visible: root.animationsEnabled
                 color: "transparent"
                 surfaceFormat.opaque: false
                 exclusionMode: ExclusionMode.Ignore
@@ -127,8 +137,8 @@ ShellRoot {
 
                 MatrixRain {
                     anchors.fill: parent
-                    visible: root.onAC
-                    animating: root.onAC
+                    visible: root.animationsEnabled
+                    animating: root.animationsEnabled
                     opacity: 0.5
                     cell: 19
                     interval: 48
@@ -144,7 +154,7 @@ ShellRoot {
                     id: picture
 
                     anchors.fill: parent
-                    active: root.onAC
+                    active: root.animationsEnabled
                     source: "TesseractField.qml"
                     onLoaded: picture.item.anchors.fill = picture
                 }
@@ -152,7 +162,7 @@ ShellRoot {
                 Binding {
                     target: picture.item
                     property: "animating"
-                    value: root.onAC
+                    value: root.animationsEnabled
                     when: picture.item !== null
                 }
 
@@ -264,7 +274,7 @@ ShellRoot {
     }
 
     FrameAnimation {
-        running: root.onAC && root.kick > 0
+        running: root.animationsEnabled && root.kick > 0
         onTriggered: {
             const t = Math.min(1, (Date.now() - root.kickAt) / 120);
             root.kick = root.kickPeak * (1 - t) * (1 - t) * (1 + 2 * t);

@@ -221,3 +221,17 @@ func TestHelpListsShutdown(t *testing.T) {
 		t.Fatal("help or usage is missing mf shutdown")
 	}
 }
+
+func TestRunPowersaverDoesNotNeedTmux(t *testing.T) {
+	t.Setenv("MF_ROOT", t.TempDir())
+	t.Setenv("POWERSAVER_STATE_FILE", "")
+	var out, errOut bytes.Buffer
+
+	if code := Run([]string{"powersaver", "on"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
+		t.Fatalf("powersaver on: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := Run([]string{"powersaver", "off"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
+		t.Fatalf("powersaver off: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}

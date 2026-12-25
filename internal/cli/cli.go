@@ -15,6 +15,7 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/desktop"
 	"github.com/ryangerardwilson/millennium-falcon/internal/keyd"
 	"github.com/ryangerardwilson/millennium-falcon/internal/peer"
+	"github.com/ryangerardwilson/millennium-falcon/internal/powersaver"
 	"github.com/ryangerardwilson/millennium-falcon/internal/quickshell"
 	"github.com/ryangerardwilson/millennium-falcon/internal/reboot"
 	"github.com/ryangerardwilson/millennium-falcon/internal/slack"
@@ -25,7 +26,7 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
-const usage = "valid shape: mf open picker | mf open browser | mf open space | mf reload bindings | mf restore sessions | mf snapshot sessions | mf watch sleep | mf reboot | mf shutdown | mf attach session <name> | mf quickshell list | mf quickshell select <name> | mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id> | mf display watch | mf display status | mf display pin <workspace-id> | mf km config [<checkout>] | mf km apply [<checkout>] | mf km status | mf musica | mf slack | " + desktop.Usage + " | " + clean.Usage + " | " + tool.Usage + " | " + peer.Usage
+const usage = "valid shape: mf open picker | mf open browser | mf open space | mf reload bindings | mf restore sessions | mf snapshot sessions | mf watch sleep | mf reboot | mf shutdown | mf attach session <name> | mf quickshell list | mf quickshell select <name> | mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id> | mf display watch | mf display status | mf display pin <workspace-id> | mf km config [<checkout>] | mf km apply [<checkout>] | mf km status | mf musica | mf slack | " + desktop.Usage + " | " + clean.Usage + " | " + powersaver.Usage + " | " + tool.Usage + " | " + peer.Usage
 
 type command struct {
 	name  string
@@ -128,6 +129,8 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 		return desktop.Run(argv, out, errOut), true
 	case argv[0] == "clean":
 		return clean.Run(argv[1:], out, errOut), true
+	case argv[0] == "powersaver":
+		return powersaver.Run(argv[1:], out, errOut), true
 	default:
 		return 0, false
 	}

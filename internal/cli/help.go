@@ -56,6 +56,7 @@ func mainHelpDoc() clihelp.Doc {
 					{Command: "apply|snapshot|restore <desktop|rig>", Summary: "Snapshot, apply, or restore Hyprland rig and Omarchy desktop"},
 					{Command: "tool <list|snapshot|apply|set|bind>", Summary: "Manage Claude, Codex, Grok, and Agy settings and keybindings"},
 					{Command: "clean <plan|run|disk|status>", Summary: "Plan or execute disk cleanup"},
+					{Command: "powersaver <on|off|toggle|status>", Summary: "Turn continuous desktop and screensaver animations off or back on"},
 					{Command: "watch sleep | reboot | shutdown", Summary: "Checkpoint sessions + nebula keep before sleep, reboot, or shutdown"},
 				},
 			},
@@ -176,6 +177,14 @@ func desktopTopicDoc() clihelp.Doc {
 					{Command: "mf clean plan", Summary: "Preview reclaimable disk space without deleting"},
 					{Command: "mf clean run | mf clean disk", Summary: "Execute the disk cleanup plan"},
 					{Command: "mf clean status", Summary: "Print disk usage and cleaner status"},
+				},
+			},
+			{
+				Title: "Power Saver",
+				Rows: []clihelp.Row{
+					{Command: "mf powersaver on", Summary: "Turn continuous animations off immediately"},
+					{Command: "mf powersaver off", Summary: "Restore continuous animations (when on AC power)"},
+					{Command: "mf powersaver toggle | status", Summary: "Toggle or inspect power saver state"},
 				},
 			},
 		},

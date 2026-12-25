@@ -5,6 +5,7 @@ python3 - <<'PY'
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -96,8 +97,18 @@ def tmux_ai() -> tuple[int, int]:
     return working, total
 
 
+def powersaver_enabled() -> bool:
+    path = Path(os.environ.get("POWERSAVER_STATE_FILE") or "@HOME@/.mf/state/powersaver")
+    try:
+        return path.read_text(encoding="utf-8").strip().lower() == "on"
+    except OSError:
+        return False
+
+
 disk = shutil.disk_usage(str(Path.home()))
 battery_percent, battery_status, on_ac = battery()
+powersaver = powersaver_enabled()
+animations_enabled = on_ac and not powersaver
 ai_working, ai_total = tmux_ai()
 
 print(
@@ -109,6 +120,8 @@ print(
             "battery": battery_percent,
             "battery_status": battery_status,
             "on_ac": on_ac,
+            "powersaver": powersaver,
+            "animations_enabled": animations_enabled,
             "ai_working": ai_working,
             "ai_total": ai_total,
         },
