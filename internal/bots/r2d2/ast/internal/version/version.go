@@ -1,12 +1,11 @@
 package version
 
-// Version is the semantic version, stamped at build/release time.
-// Source defaults are replaced via -ldflags when building releases or install.sh.
-var Version = "9.3.1"
+import mfversion "github.com/ryangerardwilson/millennium-falcon/internal/version"
+
+// Version is the semantic version, inherited from the unified mf version.
+var Version = mfversion.Version
 
 // Commit is the short git SHA when available (ldflags).
-// A dirty checkout is stamped with a "-dirty" suffix so it cannot be
-// mistaken for the clean commit.
 var Commit = ""
 
 // SourceHash is a hash of the Go sources used to build this binary.
@@ -20,8 +19,7 @@ func Dirty() bool {
 	return len(Commit) > 6 && Commit[len(Commit)-6:] == "-dirty"
 }
 
-// String returns the version line: the semantic version alone. Commit is
-// reported beside it by version --json, never appended to it.
+// String returns the semantic version alone.
 func String() string {
 	return Version
 }

@@ -128,7 +128,7 @@ func TestRunSpaceNewAndCloseRejectOtherShapes(t *testing.T) {
 
 	for _, argv := range [][]string{{"space", "new", "5"}, {"space", "close"}, {"space", "close", "2", "3"}} {
 		code, _, errOut := runCLI(t, argv...)
-		if code == 0 || !strings.Contains(errOut, "tesseract space close <workspace-id>") {
+		if code == 0 || !strings.Contains(errOut, "mf space close <workspace-id>") {
 			t.Fatalf("%q: code = %d stderr=%s", argv, code, errOut)
 		}
 	}

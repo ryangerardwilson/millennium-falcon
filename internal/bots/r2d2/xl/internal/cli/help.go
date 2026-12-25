@@ -8,26 +8,26 @@ import (
 	"golang.org/x/term"
 )
 
-const helpText = `xl
+const helpText = `mf cockpit xl
 
 A grid for a budget. Type expenses and income, keep formulas, save an xlsx.
 
 global actions:
-  r2d2 xl help
+  mf cockpit xl help
     show this help
-  r2d2 xl version
+  mf cockpit xl version
     print the spreadsheet version
 
 features:
   open a blank sheet
   # open
-  r2d2 xl
+  mf cockpit xl
 
   create or open an xlsx
   # <file>
-  r2d2 xl budget
-  r2d2 xl budget.xlsx
-  r2d2 xl open budget.xlsx
+  mf cockpit xl budget
+  mf cockpit xl budget.xlsx
+  mf cockpit xl open budget.xlsx
 
   work on more than one sheet
   # sheets

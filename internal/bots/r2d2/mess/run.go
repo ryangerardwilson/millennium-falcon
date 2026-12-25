@@ -11,24 +11,24 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 )
 
-// Help is the text for c3po mess help and c3po help -f mess.
-const Help = `c3po mess
+// Help is the text for mf r2d2 mess help and mf r2d2 help -f mess.
+const Help = `mf r2d2 mess
 how messy this repository's linked worktrees are
 
-  c3po mess
+  mf r2d2 mess
     print the report; nothing is deleted
-  c3po mess tidy [--session <id>]
+  mf r2d2 mess tidy [--session <id>]
     remove the worktrees the report calls clean
-  c3po mess tidy add <path> [-b <branch>] [--session <id>]
+  mf r2d2 mess tidy add <path> [-b <branch>] [--session <id>]
     create a linked worktree and mark it for tidy
-  c3po mess tidy --hook
+  mf r2d2 mess tidy --hook
     read a SessionEnd JSON object on stdin and tidy that session
-  c3po mess help
+  mf r2d2 mess help
     show this help
-  c3po mess version
-    print the c3po version
+  mf r2d2 mess version
+    print the mf r2d2 version
 
-clean    a marked worktree, pushed and clean; c3po mess tidy removes it
+clean    a marked worktree, pushed and clean; mf r2d2 mess tidy removes it
 keep     a marked worktree that is not eligible, with the first reason
 other    an unmarked linked worktree; reported, never removed
 blocked  what the agent cannot do until it cleans up
@@ -38,7 +38,7 @@ Removal is git worktree remove without --force. Nothing is stashed,
 reset, pruned, or deleted from a branch.
 `
 
-// Run serves c3po mess. args are the words after mess.
+// Run serves mf r2d2 mess. args are the words after mess.
 func Run(args []string, stdout, stderr io.Writer) int {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -54,7 +54,7 @@ func run(args []string, cwd string, stdin io.Reader, stdout, stderr io.Writer, p
 		return 0
 	}
 	if len(args) == 1 && versionWord(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	if len(args) == 0 {
@@ -101,7 +101,7 @@ func versionWord(word string) bool {
 	return word == "version" || word == "--version" || word == "-v"
 }
 
-// tidyOpts are the words after c3po mess tidy.
+// tidyOpts are the words after mf r2d2 mess tidy.
 type tidyOpts struct {
 	hook    bool
 	add     bool

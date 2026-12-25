@@ -12,11 +12,11 @@ import (
 )
 
 // Help is the full help for r2d2 l.
-const Help = `r2d2 l shows a compact tree view for seeing refactoring damage.
+const Help = `mf cockpit l shows a compact tree view for seeing refactoring damage.
 
 Usage:
-  r2d2 l [path] [flags]
-  r2d2 l help
+  mf cockpit l [path] [flags]
+  mf cockpit l help
 
 Flags:
   -a, --all              include hidden files and directories
@@ -30,7 +30,7 @@ Flags:
       --animate <mode>   auto, always, or never (default auto)
       --no-animate       disable tree animation
   -h, --help             show this help
-      --version          show the c3po version
+      --version          show the mf version
 
 Value flags also take the --flag=value form. The path may come before or
 after the flags. Use -- to end flags; every argument after it is a path.
@@ -98,7 +98,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if opts.version {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf cockpit "+version.String())
 		return 0
 	}
 	if sess == nil && (id != "" || tuisession.Interactive(stdout)) {

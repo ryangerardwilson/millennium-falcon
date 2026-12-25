@@ -6,19 +6,19 @@ import (
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
-	c3poscreen "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/screen"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/memory"
+	c3poscreen "github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/screen"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
 	"golang.org/x/term"
 )
 
 // Help is the help text for r2d2 l337.
-const Help = `r2d2 l337
+const Help = `mf cockpit l337
 shared cross-agent memory across Claude Code, Codex, Grok Build, and Antigravity
 
-  r2d2 l337
+  mf cockpit l337
     open the memory browser
-  r2d2 l337 help
+  mf cockpit l337 help
     show this help
 
 Keys:
@@ -30,7 +30,7 @@ Keys:
   H            run background harvest across agent transcripts
   D            run dream consolidation on the selected scope
   ?            toggle shortcuts
-  q            quit r2d2
+  q            quit cockpit
 `
 
 // Run serves r2d2 l337.

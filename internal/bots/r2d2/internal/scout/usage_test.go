@@ -83,7 +83,7 @@ func TestUsagePrefixAndExtraArgs(t *testing.T) {
 		t.Fatalf("prefix %d\n%s", code, out)
 	}
 	out, code = call("c3po", "usage", "ast", "patch")
-	if code != 2 || !bytes.Contains(out, []byte("usage: c3po usage [prefix]")) {
+	if code != 2 || !bytes.Contains(out, []byte("usage: mf r2d2 usage [prefix]")) {
 		t.Fatalf("extra %d\n%s", code, out)
 	}
 }
@@ -100,7 +100,7 @@ func TestUsageStoreFailureDoesNotChangeExit(t *testing.T) {
 
 func TestHelpNamesUsage(t *testing.T) {
 	out, code := call("c3po", "help")
-	if code != 0 || !bytes.Contains(out, []byte("c3po usage")) {
+	if code != 0 || !bytes.Contains(out, []byte("mf r2d2 usage")) {
 		t.Fatalf("help %d\n%s", code, out)
 	}
 }

@@ -11,12 +11,12 @@ import (
 )
 
 // ScreenHelp is the help for r2d2 tunnel.
-const ScreenHelp = `r2d2 tunnel
+const ScreenHelp = `mf cockpit tunnel
 edit routes in the terminal
 
-  r2d2 tunnel
+  mf cockpit tunnel
     open the route screen
-  r2d2 tunnel help
+  mf cockpit tunnel help
     show this help
 
 The route screen is nebula tunnel screen.

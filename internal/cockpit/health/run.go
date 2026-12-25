@@ -13,12 +13,12 @@ import (
 )
 
 // Help is the help for r2d2 health.
-const Help = `r2d2 health
+const Help = `mf cockpit health
 whether background jobs and nebula backups are working
 
-  r2d2 health
+  mf cockpit health
     open the screen
-  r2d2 health help
+  mf cockpit health help
     show this help
 
 Each row is one check: a name, ok, waiting, or down, and a short reason.

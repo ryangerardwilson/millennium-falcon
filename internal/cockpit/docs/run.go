@@ -20,12 +20,12 @@ import (
 )
 
 // Help is the help for r2d2 docs.
-const Help = `r2d2 docs
+const Help = `mf cockpit docs
 Ryan's documents, kept in the nebula s3 bucket docs
 
-  r2d2 docs
+  mf cockpit docs
     open the navigator
-  r2d2 docs help
+  mf cockpit docs help
     show this help
 
 A document is a .md or a .xlsx file; the suffix match ignores case. The
@@ -43,10 +43,10 @@ kept by a .dir marker that is never listed.
   m            move the document into a directory; empty is the root
   s            sync unsaved local edits to nebula
   ?            show or hide the shortcuts
-  q            quit r2d2
+  q            quit cockpit
 
 Opening a document copies it into a temp file under the system temp dir.
-A .md opens in $VISUAL, then $EDITOR, then vim; a .xlsx opens in r2d2 xl.
+A .md opens in $VISUAL, then $EDITOR, then vim; a .xlsx opens in mf cockpit xl.
 When it exits 0 with changes, the file is put back to the same key. If
 saving fails (for example when offline), the edited copy is kept under
 ~/.local/share/r2d2/docs/pending (or $XDG_DATA_HOME) and retried when

@@ -193,7 +193,7 @@ func TestRunSpaceRejectsOtherShapes(t *testing.T) {
 
 	for _, argv := range [][]string{{"space"}, {"space", "focus", "3"}, {"space", "list", "all"}} {
 		code, _, errOut := runCLI(t, argv...)
-		if code == 0 || !strings.Contains(errOut, "tesseract space focus <workspace-id> <address>") {
+		if code == 0 || !strings.Contains(errOut, "mf space focus <workspace-id> <address>") {
 			t.Fatalf("%q: code = %d stderr=%s", argv, code, errOut)
 		}
 	}
@@ -205,7 +205,7 @@ func TestRunUsageListsTheSpaceForms(t *testing.T) {
 	if code == 0 {
 		t.Fatal("expected an invalid command to fail")
 	}
-	for _, form := range []string{"tesseract open space", "tesseract space list", "tesseract space new", "tesseract space focus <workspace-id> <address>", "tesseract space move <workspace-id> <address>", "tesseract space close <workspace-id>", "tesseract open picker"} {
+	for _, form := range []string{"mf open space", "mf space list", "mf space new", "mf space focus <workspace-id> <address>", "mf space move <workspace-id> <address>", "mf space close <workspace-id>", "mf open picker"} {
 		if !strings.Contains(errOut, form) {
 			t.Fatalf("usage missing %q: %s", form, errOut)
 		}
@@ -215,7 +215,7 @@ func TestRunUsageListsTheSpaceForms(t *testing.T) {
 func TestRunHelpListsTheSpaceCommands(t *testing.T) {
 	code, out, _ := runCLI(t, "help")
 
-	if code != 0 || !strings.Contains(out, "tesseract open space") || !strings.Contains(out, "tesseract space list") || !strings.Contains(out, "tesseract space move") || !strings.Contains(out, "tesseract space new") || !strings.Contains(out, "tesseract space close") {
+	if code != 0 || !strings.Contains(out, "mf open space") || !strings.Contains(out, "mf space list") || !strings.Contains(out, "mf space move") || !strings.Contains(out, "mf space new") || !strings.Contains(out, "mf space close") {
 		t.Fatalf("help missing the space commands:\n%s", out)
 	}
 }

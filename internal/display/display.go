@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-const Usage = "valid shape: tesseract display watch | tesseract display status | tesseract display pin <workspace-id>"
+const Usage = "valid shape: mf display watch | mf display status | mf display pin <workspace-id>"
 
 // Laptop is the panel the external outputs mirror.
 const Laptop = "eDP-1"

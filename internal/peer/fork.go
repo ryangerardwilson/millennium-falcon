@@ -13,7 +13,7 @@ import (
 )
 
 // ForkUsage is the shape of tesseract fork.
-const ForkUsage = "tesseract fork <session> <position> [<agent>]"
+const ForkUsage = "mf fork <session> <position> [<agent>]"
 
 // forkExec replaces this process with k2so. Tests record the call instead.
 var forkExec = syscall.Exec
@@ -28,7 +28,7 @@ func ForkCommand(args []string, api *tmux.API, out, errOut io.Writer) int {
 		err = Fork(api, args)
 	}
 	if err != nil {
-		fmt.Fprintln(errOut, "tesseract fork:", err)
+		fmt.Fprintln(errOut, "mf fork:", err)
 		return 1
 	}
 	return 0

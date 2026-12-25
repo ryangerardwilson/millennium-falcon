@@ -7,28 +7,28 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
-// Help is the text for c3po clippy and c3po help -f clippy.
-const Help = `c3po clippy
+// Help is the text for mf r2d2 clippy and mf r2d2 help -f clippy.
+const Help = `mf r2d2 clippy
 copy a multiline text to the clipboard
 
-  c3po clippy
+  mf r2d2 clippy
     read stdin until EOF and copy it
-  c3po clippy <text...>
+  mf r2d2 clippy <text...>
     copy those words as one string
-  c3po clippy help
+  mf r2d2 clippy help
     show this help
-  c3po clippy version
-    print the c3po version
+  mf r2d2 clippy version
+    print the mf r2d2 version
 
 The text is not printed. Success prints copied.
 On a terminal with no text, this help is printed instead.
 `
 
-// Run serves c3po clippy. args are the words after clippy.
+// Run serves mf r2d2 clippy. args are the words after clippy.
 func Run(args []string, stdout, stderr io.Writer) int {
 	return runWithBroker(args, stdout, stderr, os.Stdin, WLCopy{}, brokerwire.Socket())
 }
@@ -42,7 +42,7 @@ func runWithBroker(args []string, stdout, stderr io.Writer, stdin io.Reader, boa
 		return showHelp(stdout)
 	}
 	if len(args) == 1 && versionWord(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	if len(args) == 0 && terminal(stdin) {
@@ -54,7 +54,7 @@ func runWithBroker(args []string, stdout, stderr io.Writer, stdin io.Reader, boa
 		return 1
 	}
 	if text == "" {
-		fmt.Fprintln(stderr, "usage: c3po clippy [text...]")
+		fmt.Fprintln(stderr, "usage: mf r2d2 clippy [text...]")
 		fmt.Fprint(stderr, Help)
 		return 2
 	}

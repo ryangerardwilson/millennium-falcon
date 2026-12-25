@@ -63,7 +63,7 @@ func TestHelpGoesToStdout(t *testing.T) {
 			t.Fatalf("%s: code %d out %q err %q", arg, code, out.String(), errb.String())
 		}
 	}
-	for _, want := range []string{"c3po deport <port>", "c3po deport list", "c3po deport 8082", "r2d2 deport", "8000", "8999", "SIGTERM", "SIGKILL", "is free", "Exit 0"} {
+	for _, want := range []string{"mf r2d2 deport <port>", "mf r2d2 deport list", "mf r2d2 deport 8082", "mf cockpit deport", "8000", "8999", "SIGTERM", "SIGKILL", "is free", "Exit 0"} {
 		if !strings.Contains(Help, want) {
 			t.Fatalf("help missing %q", want)
 		}
@@ -79,7 +79,7 @@ func TestVersionPrintsC3poVersion(t *testing.T) {
 	for _, arg := range []string{"version", "-v", "--version"} {
 		var out, errb bytes.Buffer
 		code := Run([]string{arg}, &out, &errb)
-		if code != 0 || out.String() != "c3po "+version.String()+"\n" {
+		if code != 0 || out.String() != "mf r2d2 "+version.String()+"\n" {
 			t.Fatalf("%s: code %d out %q", arg, code, out.String())
 		}
 	}

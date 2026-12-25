@@ -12,18 +12,18 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 )
 
-// Help is the text for c3po dirt and c3po help -f dirt.
-const Help = `c3po dirt
+// Help is the text for mf r2d2 dirt and mf r2d2 help -f dirt.
+const Help = `mf r2d2 dirt
 list every dirty git repository under a directory
 
-  c3po dirt
+  mf r2d2 dirt
     scan the home directory
-  c3po dirt <path>
+  mf r2d2 dirt <path>
     scan that directory; a relative path starts at the working directory
-  c3po dirt help
+  mf r2d2 dirt help
     show this help
-  c3po dirt version
-    print the c3po version
+  mf r2d2 dirt version
+    print the mf r2d2 version
 
 Stdout is one line per dirty repository, sorted by absolute path:
 
@@ -48,16 +48,16 @@ git status is named on stderr and exits 1. A usage error exits 2.
 Nothing is staged, committed, cleaned, or checked out. There is no dirt screen.
 `
 
-const usageLine = "usage: c3po dirt [<path>]"
+const usageLine = "usage: mf r2d2 dirt [<path>]"
 
-// Run serves c3po dirt. args are the words after dirt.
+// Run serves mf r2d2 dirt. args are the words after dirt.
 func Run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && helpWord(args[0]) {
 		fmt.Fprint(stdout, Help)
 		return 0
 	}
 	if len(args) == 1 && versionWord(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	if len(args) == 0 {

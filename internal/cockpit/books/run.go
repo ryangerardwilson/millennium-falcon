@@ -14,12 +14,12 @@ import (
 	"golang.org/x/term"
 )
 
-const Help = `r2d2 books
+const Help = `mf cockpit books
 Ryan's books, kept in the nebula s3 bucket books
 
-  r2d2 books
+  mf cockpit books
     open the navigator
-  r2d2 books help
+  mf cockpit books help
     show this help
 
 A book is a .pdf file; the suffix match ignores case. The object in the
@@ -30,7 +30,7 @@ next segment of a key.
   l / right    enter the directory, or open the book
   h / left     parent directory; at the root h stays
   ?            show or hide the shortcuts
-  q            quit r2d2
+  q            quit cockpit
 
 Opening a book gets it into a temp file and opens it in zathura. The temp
 file is removed after zathura exits.

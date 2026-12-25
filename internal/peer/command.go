@@ -9,7 +9,7 @@ import (
 )
 
 // Usage is the valid shapes of the peer commands.
-const Usage = "tesseract fork <session> <position> [<agent>] | tesseract manage session <name> | tesseract start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | tesseract resolve session <pane-id> | tesseract stamp pane <pane-id> | tesseract add pane <session> [<dir>] | tesseract enforce row <session> | tesseract list managed | tesseract resolve peer <session> <position> | tesseract resolve pane <pane-id> | tesseract locate peer <peer-id> | tesseract list peers [--json] | tesseract ensure super | tesseract enforce super | tesseract restart sessions"
+const Usage = "mf fork <session> <position> [<agent>] | mf manage session <name> | mf start session <dir> [--attach] [--env NAME=VALUE]... -- <command...> | mf resolve session <pane-id> | mf stamp pane <pane-id> | mf add pane <session> [<dir>] | mf enforce row <session> | mf list managed | mf resolve peer <session> <position> | mf resolve pane <pane-id> | mf locate peer <peer-id> | mf list peers [--json] | mf ensure super | mf enforce super | mf restart sessions"
 
 // IsCommand reports whether argv is a peer command.
 func IsCommand(argv []string) bool {
@@ -28,7 +28,7 @@ func IsCommand(argv []string) bool {
 // Run runs one peer command.
 func Run(argv []string, api *tmux.API, out, errOut io.Writer) int {
 	if err := run(argv, api, out); err != nil {
-		fmt.Fprintln(errOut, "tesseract:", err)
+		fmt.Fprintln(errOut, "mf:", err)
 		return 1
 	}
 	return 0

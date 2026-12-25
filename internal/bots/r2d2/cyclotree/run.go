@@ -12,11 +12,11 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/tuisession"
 )
 
-const helpText = `r2d2 cyclotree shows calls from one function, or from the application entrypoint.
+const helpText = `mf cockpit cyclotree shows calls from one function, or from the application entrypoint.
 
 Usage:
-  r2d2 cyclotree [symbol] [dir]
-  r2d2 cyclotree help
+  mf cockpit cyclotree [symbol] [dir]
+  mf cockpit cyclotree help
 
 With no symbol, the tree starts at the program entrypoint and includes
 every call reached from it. A Go entrypoint is func main in package main.

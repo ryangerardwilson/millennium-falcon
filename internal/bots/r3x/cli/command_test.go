@@ -95,7 +95,7 @@ func TestMusicaWithArgumentsStaysInTheBinary(t *testing.T) {
 		return nil
 	}
 	var stdout, stderr bytes.Buffer
-	if code := Command([]string{"help"}, strings.NewReader(""), &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "r2d2 musica") || !strings.Contains(stdout.String(), "musica serve") {
+	if code := Command([]string{"help"}, strings.NewReader(""), &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "mf r3x") || !strings.Contains(stdout.String(), "mf r3x serve") {
 		t.Fatalf("code %d %s", code, stdout.String())
 	}
 }

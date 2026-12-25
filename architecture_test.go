@@ -163,9 +163,9 @@ func checkSubsystemBoundary(t *testing.T, pkg string, deps []string) bool {
 	var allowedPrefixes []string
 	switch {
 	case pkg == "internal/bots/r2d2" || strings.HasPrefix(pkg, "internal/bots/r2d2/"):
-		allowedPrefixes = []string{"internal/bots/r2d2", "internal/core/"}
+		allowedPrefixes = []string{"internal/bots/r2d2", "internal/core/", "internal/version"}
 	case pkg == "internal/bots/k2so" || strings.HasPrefix(pkg, "internal/bots/k2so/"):
-		allowedPrefixes = []string{"internal/bots/k2so", "internal/bots/r2d2", "internal/core/"}
+		allowedPrefixes = []string{"internal/bots/k2so", "internal/bots/r2d2", "internal/core/", "internal/version"}
 	case pkg == "internal/bots/c3po" || strings.HasPrefix(pkg, "internal/bots/c3po/"):
 		allowedPrefixes = []string{"internal/bots/c3po", "internal/core/", "internal/version"}
 	case pkg == "internal/bots/l337" || strings.HasPrefix(pkg, "internal/bots/l337/"):

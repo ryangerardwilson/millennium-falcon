@@ -3,6 +3,8 @@ package screen
 import (
 	"bytes"
 	"testing"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 func TestUnknownScreen(t *testing.T) {
@@ -23,11 +25,11 @@ func TestCyclotreeHelp(t *testing.T) {
 
 func TestTunnelHelp(t *testing.T) {
 	out, _, code := run("tunnel", "help")
-	if code != 0 || !bytes.Contains(out, []byte("r2d2 tunnel")) || bytes.Contains(out, []byte("c3po tunnel open")) {
+	if code != 0 || !bytes.Contains(out, []byte("mf cockpit tunnel")) || bytes.Contains(out, []byte("c3po tunnel open")) {
 		t.Fatalf("help %d\n%s", code, out)
 	}
 	_, errb, code := run("tunnel", "extra")
-	if code != 2 || !bytes.Contains(errb, []byte("r2d2 tunnel")) {
+	if code != 2 || !bytes.Contains(errb, []byte("mf cockpit tunnel")) {
 		t.Fatalf("extra %d\n%s", code, errb)
 	}
 }
@@ -40,7 +42,7 @@ func TestPassHelp(t *testing.T) {
 		}
 	}
 	_, errb, code := run("pass", "extra")
-	if code != 2 || !bytes.Contains(errb, []byte("r2d2 pass")) {
+	if code != 2 || !bytes.Contains(errb, []byte("mf cockpit pass")) {
 		t.Fatalf("extra %d\n%s", code, errb)
 	}
 }
@@ -53,18 +55,18 @@ func TestDeportHelp(t *testing.T) {
 		}
 	}
 	_, errb, code := run("deport", "extra")
-	if code != 2 || !bytes.Contains(errb, []byte("r2d2 deport")) {
+	if code != 2 || !bytes.Contains(errb, []byte("mf cockpit deport")) {
 		t.Fatalf("extra %d\n%s", code, errb)
 	}
 }
 
 func TestXLHelp(t *testing.T) {
 	out, _, code := run("xl", "help")
-	if code != 0 || !bytes.Contains(out, []byte("xlsx")) || !bytes.Contains(out, []byte("r2d2 xl")) {
+	if code != 0 || !bytes.Contains(out, []byte("xlsx")) || !bytes.Contains(out, []byte("mf cockpit xl")) {
 		t.Fatalf("help %d\n%s", code, out)
 	}
 	out, _, code = run("xl", "version")
-	if code != 0 || string(out) != "0.1.0\n" {
+	if code != 0 || string(out) != version.Version+"\n" {
 		t.Fatalf("version %d\n%s", code, out)
 	}
 	_, _, code = run("xl", "one.xlsx", "two.xlsx")
@@ -75,13 +77,13 @@ func TestXLHelp(t *testing.T) {
 
 func TestSlackHelp(t *testing.T) {
 	out, _, code := run("slack", "help")
-	for _, want := range []string{"r2d2 slack", "h and l switch workspace", "Opening an item does not mark it read", "syncs the desk from Slack", "syncs about every 10 minutes"} {
+	for _, want := range []string{"mf cockpit slack", "h and l switch workspace", "Opening an item does not mark it read", "syncs the desk from Slack", "syncs about every 10 minutes"} {
 		if code != 0 || !bytes.Contains(out, []byte(want)) {
 			t.Fatalf("help %d missing %q\n%s", code, want, out)
 		}
 	}
 	_, errb, code := run("slack", "extra")
-	if code != 2 || !bytes.Contains(errb, []byte("r2d2 slack")) {
+	if code != 2 || !bytes.Contains(errb, []byte("mf cockpit slack")) {
 		t.Fatalf("extra %d\n%s", code, errb)
 	}
 }

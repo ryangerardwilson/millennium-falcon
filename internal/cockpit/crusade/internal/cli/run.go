@@ -148,7 +148,7 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(args) >= 1 && args[0] == "config" {
 		if len(args) != 1 {
-			fmt.Fprintln(stdout, "Usage: crusade config")
+			fmt.Fprintln(stdout, "Usage: mf cockpit crusade config")
 			return 1
 		}
 		return openConfig(stdout)
@@ -161,13 +161,13 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 
 	switch {
 	case len(args) > 0 && args[0] == "open":
-		fmt.Fprintln(stdout, "Usage: crusade open")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade open")
 		return 1
 	case sameArgs(args, "explain", "fields"):
 		printFieldMeanings(stdout)
 		return 0
 	case len(args) >= 2 && args[0] == "explain" && args[1] == "fields":
-		fmt.Fprintln(stdout, "Usage: crusade explain fields")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade explain fields")
 		return 1
 	default:
 		return runCRUD(dbPath, args, stdout, stderr)
@@ -212,13 +212,13 @@ func runCRUD(dataPath string, args []string, stdout, stderr io.Writer) int {
 	case model.ModeBox:
 		return runBox(dataPath, op, rest, stdout)
 	case model.ModeCal:
-		fmt.Fprintln(stdout, "Usage: crusade -m cal opens the calendar. It blocks time and does not take -c, -r, -u, or -d.")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m cal opens the calendar. It blocks time and does not take -c, -r, -u, or -d.")
 		return 1
 	case model.ModeNLP:
-		fmt.Fprintln(stdout, "Usage: crusade -m nlp")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m nlp")
 		return 1
 	}
-	fmt.Fprintln(stdout, "Unknown command. Run: crusade help")
+	fmt.Fprintln(stdout, "Unknown command. Run: mf cockpit crusade help")
 	return 1
 }
 
@@ -237,7 +237,7 @@ func parseModeOp(args []string) (string, string, []string, error) {
 				return "", "", nil, fmt.Errorf("Use -m once. Choose do, align, box, cal, or nlp.")
 			}
 			if idx+1 >= len(args) {
-				return "", "", nil, fmt.Errorf("Usage: crusade -m do|align -c|-r|-u|-d [args]")
+				return "", "", nil, fmt.Errorf("Usage: mf cockpit crusade -m do|align -c|-r|-u|-d [args]")
 			}
 			idx++
 			switch args[idx] {
@@ -253,20 +253,20 @@ func parseModeOp(args []string) (string, string, []string, error) {
 			op = strings.TrimPrefix(arg, "-")
 		default:
 			if strings.HasPrefix(arg, "-") {
-				return "", "", nil, fmt.Errorf("Unknown flag '%s'. Run: crusade help", arg)
+				return "", "", nil, fmt.Errorf("Unknown flag '%s'. Run: mf cockpit crusade help", arg)
 			}
 			rest = append(rest, arg)
 		}
 	}
 	if mode == "" && op == "" {
-		return "", "", nil, fmt.Errorf("Unknown command. Run: crusade help")
+		return "", "", nil, fmt.Errorf("Unknown command. Run: mf cockpit crusade help")
 	}
 	if mode == "" {
-		return "", "", nil, fmt.Errorf("Usage: crusade -m do|align|box|cal|nlp [-c|-r|-u|-d] [args]")
+		return "", "", nil, fmt.Errorf("Usage: mf cockpit crusade -m do|align|box|cal|nlp [-c|-r|-u|-d] [args]")
 	}
 	if op == "" {
 		if len(rest) != 0 {
-			return "", "", nil, fmt.Errorf("Usage: crusade -m %s opens that mode. Add -c, -r, -u, or -d to change records.", mode)
+			return "", "", nil, fmt.Errorf("Usage: mf cockpit crusade -m %s opens that mode. Add -c, -r, -u, or -d to change records.", mode)
 		}
 		return mode, "", nil, nil
 	}
@@ -275,7 +275,7 @@ func parseModeOp(args []string) (string, string, []string, error) {
 
 func createDo(dataPath string, args []string, stdout io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stdout, "Usage: crusade -m do -c <outcome>")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m do -c <outcome>")
 		return 1
 	}
 	if _, err := store.AddDoItem(dataPath, 0, args[0]); err != nil {
@@ -287,7 +287,7 @@ func createDo(dataPath string, args []string, stdout io.Writer) int {
 
 func updateDo(dataPath string, args []string, stdout io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stdout, "Usage: crusade -m do -u <id> <text>")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m do -u <id> <text>")
 		return 1
 	}
 	id, err := parsePositiveInt(args[0], "ID")
@@ -304,7 +304,7 @@ func updateDo(dataPath string, args []string, stdout io.Writer) int {
 
 func deleteDo(dataPath string, args []string, stdout io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stdout, "Usage: crusade -m do -d <id>")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m do -d <id>")
 		return 1
 	}
 	id, err := parsePositiveInt(args[0], "ID")
@@ -376,7 +376,7 @@ func createAlign(dataPath string, args []string, stdout io.Writer) int {
 
 func updateAlign(dataPath string, args []string, stdout io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stdout, "Usage: crusade -m align -u <id> [x <YYYY-MM-DD>] [y <value>] [z <value>]")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m align -u <id> [x <YYYY-MM-DD>] [y <value>] [z <value>]")
 		return 1
 	}
 	id, err := parsePositiveInt(args[0], "ID")
@@ -449,7 +449,7 @@ func parseLimit(mode string, args []string, stdout io.Writer) (int, bool) {
 		return 0, true
 	}
 	if len(args) != 2 || args[0] != "limit" {
-		fmt.Fprintf(stdout, "Usage: crusade -m %s -r [limit <count>]\n", mode)
+		fmt.Fprintf(stdout, "Usage: mf cockpit crusade -m %s -r [limit <count>]\n", mode)
 		return 0, false
 	}
 	parsed, err := parsePositiveInt(args[1], "List count")
@@ -462,7 +462,7 @@ func parseLimit(mode string, args []string, stdout io.Writer) (int, bool) {
 
 func deleteAlign(dataPath string, args []string, stdout io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stdout, "Usage: crusade -m align -d <id>")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m align -d <id>")
 		return 1
 	}
 	id, err := parsePositiveInt(args[0], "ID")

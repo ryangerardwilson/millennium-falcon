@@ -15,12 +15,12 @@ import (
 )
 
 // ScreenHelp is the help for r2d2 pass.
-const ScreenHelp = `r2d2 pass
+const ScreenHelp = `mf cockpit pass
 browse 1Password vaults and copy one item
 
-  r2d2 pass
+  mf cockpit pass
     list vaults, open one, and copy an item
-  r2d2 pass help
+  mf cockpit pass help
     show this help
 
 j and k move. l opens a vault. h goes back.

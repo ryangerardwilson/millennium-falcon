@@ -111,7 +111,7 @@ func c3po(args []string, stdout, stderr io.Writer) int {
 		return versionCommand(args[1:], stdout, stderr)
 	}
 	if isVersion(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	if args[0] == "usage" {
@@ -130,7 +130,7 @@ func runApp(args []string, stdout, stderr io.Writer) int {
 	return run(args[1:], stdout, stderr)
 }
 
-const versionUsage = "usage: c3po version [bump patch|minor|major [--root <dir>] | check [--root <dir>]]"
+const versionUsage = "usage: mf r2d2 version [bump patch|minor|major [--root <dir>] | check [--root <dir>]]"
 
 // versionCommand is c3po version bump and c3po version check. Bump rewrites
 // both version literals in the checkout that holds the working directory.
@@ -178,7 +178,7 @@ func versionCommand(args []string, stdout, stderr io.Writer) int {
 
 func usageCommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 1 {
-		fmt.Fprintln(stderr, "usage: c3po usage [prefix]")
+		fmt.Fprintln(stderr, "usage: mf r2d2 usage [prefix]")
 		return 2
 	}
 	prefix := ""

@@ -1,3 +1,5 @@
 package version
 
-const Version = "0.1.0"
+import mfversion "github.com/ryangerardwilson/millennium-falcon/internal/version"
+
+var Version = mfversion.Version

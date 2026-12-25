@@ -11,21 +11,21 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/version"
 )
 
-const helpText = `k2so
-the harness for Claude Code, Codex, Grok Build, and Antigravity
+const helpText = `mf k2so
+the security harness for Claude Code, Codex, Grok Build, and Antigravity
 
-  k2so version
+  mf k2so version
     print the version
-  k2so help
+  mf k2so help
     print this help
-  k2so harness ...
+  mf k2so harness ...
     the broker, from inside a Session, and its setup outside
-  k2so claude|codex|grok|agy [args...]
+  mf k2so claude|codex|grok|agy [args...]
     start that agent inside a confined Session
-  k2so fork <session> <position> [<agent>]
+  mf k2so fork <session> <position> [<agent>]
     fork a peer, or fork into claude, codex, grok, or agy
 
-Tool commands such as ast, gmail, and skills stay on c3po.
+Tool commands such as ast and gmail live on mf r2d2; skills and looptab live in mf cockpit.
 `
 
 // Run is the k2so command.
@@ -47,7 +47,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	case "__confine":
 		return harness.ConfineMain(args[2:], stderr)
 	default:
-		fmt.Fprintf(stderr, "k2so: unknown command %q\n", args[1])
+		fmt.Fprintf(stderr, "mf k2so: unknown command %q\n", args[1])
 		fmt.Fprint(stderr, helpText)
 		return 2
 	}

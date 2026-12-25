@@ -391,7 +391,7 @@ func TestHelpAndUnknown(t *testing.T) {
 		t.Fatalf("unknown %d %s", code, errOut)
 	}
 	ver, _, code := call(t, "version")
-	if code != 0 || !strings.HasPrefix(ver, "c3po ") {
+	if code != 0 || !strings.HasPrefix(ver, "mf r2d2 ") {
 		t.Fatalf("version %d %s", code, ver)
 	}
 }

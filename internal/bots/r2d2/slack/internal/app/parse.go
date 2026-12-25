@@ -7,75 +7,75 @@ import (
 	"time"
 )
 
-const helpText = `c3po slack
+const helpText = `mf r2d2 slack
 
 Slack user CLI for agents.
 
 agent quick reference:
-  c3po slack <preset> list channels [output json|--json]     channel ids for send to #name or C...
-  c3po slack <preset> list dms [output json|--json]          DM and group-DM conversation ids
-  c3po slack <preset> list contacts [output json|--json]     saved contact labels
-  c3po slack <preset> list [messages] [filters...]           message history (newest first)
-  c3po slack <preset> unread count [output json|--json]      pending notification total
-  c3po slack <preset> thread <message_id>                    replies for a root message
-  c3po slack <preset> inspect message <message_id>           read metadata, no side effects
-  c3po slack <preset> preview send to <target> body <text> [attach <path>...]
-  c3po slack <preset> send to <target> body <text> [attach <path>...]   new top-level post
-  c3po slack <preset> reply to <message_id> body <text> [attach <path>...]   thread only
-  c3po slack <preset> preview delete message <message_id>
-  c3po slack <preset> delete message <message_id>
-  c3po slack <preset> preview edit message <message_id> body <text>
-  c3po slack <preset> edit message <message_id> body <text>
-  c3po slack 1 inspect message <message_id>
-  c3po slack 1 preview send to <target> body <text>
+  mf r2d2 slack <preset> list channels [output json|--json]     channel ids for send to #name or C...
+  mf r2d2 slack <preset> list dms [output json|--json]          DM and group-DM conversation ids
+  mf r2d2 slack <preset> list contacts [output json|--json]     saved contact labels
+  mf r2d2 slack <preset> list [messages] [filters...]           message history (newest first)
+  mf r2d2 slack <preset> unread count [output json|--json]      pending notification total
+  mf r2d2 slack <preset> thread <message_id>                    replies for a root message
+  mf r2d2 slack <preset> inspect message <message_id>           read metadata, no side effects
+  mf r2d2 slack <preset> preview send to <target> body <text> [attach <path>...]
+  mf r2d2 slack <preset> send to <target> body <text> [attach <path>...]   new top-level post
+  mf r2d2 slack <preset> reply to <message_id> body <text> [attach <path>...]   thread only
+  mf r2d2 slack <preset> preview delete message <message_id>
+  mf r2d2 slack <preset> delete message <message_id>
+  mf r2d2 slack <preset> preview edit message <message_id> body <text>
+  mf r2d2 slack <preset> edit message <message_id> body <text>
+  mf r2d2 slack 1 inspect message <message_id>
+  mf r2d2 slack 1 preview send to <target> body <text>
 
 global:
-  c3po slack help | version
-  c3po slack accounts list [output json|--json]
-  c3po slack setup check [output json|--json]
-  c3po slack config | c3po slack config edit | c3po slack config --json
-  c3po slack auth | c3po slack auth <preset> import | c3po slack auth <preset> user <token> [name <name>]
-  c3po slack mark all read
-  c3po slack <preset> mark all read
+  mf r2d2 slack help | version
+  mf r2d2 slack accounts list [output json|--json]
+  mf r2d2 slack setup check [output json|--json]
+  mf r2d2 slack config | mf r2d2 slack config edit | mf r2d2 slack config --json
+  mf r2d2 slack auth | mf r2d2 slack auth <preset> import | mf r2d2 slack auth <preset> user <token> [name <name>]
+  mf r2d2 slack mark all read
+  mf r2d2 slack <preset> mark all read
 
 list (directories vs message history):
-  c3po slack <preset> list channels [output json|--json]
-  c3po slack <preset> list dms [output json|--json]
-  c3po slack <preset> list contacts [output json|--json]
-  c3po slack <preset> list [messages] [unread|read] [in <channel>] [for <label>] [from <name>]
+  mf r2d2 slack <preset> list channels [output json|--json]
+  mf r2d2 slack <preset> list dms [output json|--json]
+  mf r2d2 slack <preset> list contacts [output json|--json]
+  mf r2d2 slack <preset> list [messages] [unread|read] [in <channel>] [for <label>] [from <name>]
               [containing <text>] [since <window>] [limit <count>] [verbose] [output json|--json]
 
 read:
-  c3po slack <preset> inspect conversation <channel_id>
-  c3po slack <preset> inspect message <message_id>
-  c3po slack <preset> unread count [output json|--json]
-  c3po slack <preset> thread <message_id> [limit <count>] [verbose] [output json|--json]
-  c3po slack <preset> open conversation <channel_id> | open message <message_id>
+  mf r2d2 slack <preset> inspect conversation <channel_id>
+  mf r2d2 slack <preset> inspect message <message_id>
+  mf r2d2 slack <preset> unread count [output json|--json]
+  mf r2d2 slack <preset> thread <message_id> [limit <count>] [verbose] [output json|--json]
+  mf r2d2 slack <preset> open conversation <channel_id> | open message <message_id>
 
 write:
-  c3po slack <preset> preview send to <label|email|#channel|channel_id> body <message> [attach <path>...]
-  c3po slack <preset> send to <label|email|#channel|channel_id> body <message> [attach <path>...] [output json|--json]
-  c3po slack <preset> preview reply to <channel_id>:<ts> body <message> [attach <path>...]
-  c3po slack <preset> reply to <channel_id>:<ts> body <message> [attach <path>...] [output json|--json]
-  c3po slack <preset> preview delete message <channel_id>:<ts>
-  c3po slack <preset> delete message <channel_id>:<ts> [output json|--json]
-  c3po slack <preset> preview edit message <channel_id>:<ts> body <message>
-  c3po slack <preset> edit message <channel_id>:<ts> body <message> [output json|--json]
+  mf r2d2 slack <preset> preview send to <label|email|#channel|channel_id> body <message> [attach <path>...]
+  mf r2d2 slack <preset> send to <label|email|#channel|channel_id> body <message> [attach <path>...] [output json|--json]
+  mf r2d2 slack <preset> preview reply to <channel_id>:<ts> body <message> [attach <path>...]
+  mf r2d2 slack <preset> reply to <channel_id>:<ts> body <message> [attach <path>...] [output json|--json]
+  mf r2d2 slack <preset> preview delete message <channel_id>:<ts>
+  mf r2d2 slack <preset> delete message <channel_id>:<ts> [output json|--json]
+  mf r2d2 slack <preset> preview edit message <channel_id>:<ts> body <message>
+  mf r2d2 slack <preset> edit message <channel_id>:<ts> body <message> [output json|--json]
 
 people and contacts:
-  c3po slack <preset> contacts add <label> <email>
-  c3po slack <preset> users search <query>
+  mf r2d2 slack <preset> contacts add <label> <email>
+  mf r2d2 slack <preset> users search <query>
 
 files:
-  c3po slack <preset> files download <channel_id> <file_id> [to <path>]
+  mf r2d2 slack <preset> files download <channel_id> <file_id> [to <path>]
 
 maintenance:
-  c3po slack <preset> events sync|status|reset cache
-  c3po slack <preset> conversations clean
+  mf r2d2 slack <preset> events sync|status|reset cache
+  mf r2d2 slack <preset> conversations clean
 
 workflow:
   use setup check when preset identity is uncertain; inspect before open; preview before send, reply, edit, or delete;
-  c3po slack uses only user tokens (xoxp-); use output json or --json for machine-readable rows;
+  mf r2d2 slack uses only user tokens (xoxp-); use output json or --json for machine-readable rows;
   since windows: 4h, 2d, 1w, 3m, 1y, 2025-01-01, "jan 2025"; list defaults to newest first;
   add verbose or --verbose on list/thread to print pagination and rate-limit progress on stderr
 `

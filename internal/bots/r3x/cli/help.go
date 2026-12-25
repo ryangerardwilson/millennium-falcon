@@ -1,41 +1,39 @@
 package cli
 
-const Usage = "Use: musica | r2d2 musica | musica serve | musica play <track> | musica open <music_dir> | musica config | musica end | musica reload"
+const Usage = "Use: mf r3x | mf r3x serve | mf r3x play <track> | mf r3x open <music_dir> | mf r3x config | mf r3x end | mf r3x reload"
 
-const HelpText = `musica terminal music player
+const HelpText = `mf r3x
+DJ music player and Nebula S3 music sync (formerly musica)
 
 global actions:
-  musica help
+  mf r3x help
     show this help
-  musica version
+  mf r3x version
     print the installed version
-  musica upgrade
-    upgrade to the latest release
-  musica end
-    stop playback, end the running musica session, and wait until it lets go;
-    the next musica serve opens the cassette it had loaded, paused
-  musica reload
+  mf r3x end
+    stop playback, end the running r3x session, and wait until it lets go;
+    the next mf r3x serve opens the cassette it had loaded, paused
+  mf r3x reload
     replace the running session with this binary and continue playback where it was
 
 features:
-  show your saved library in the Tesseract Musica center, the third center of Super+T
-  # musica | r2d2 musica
-  musica
-  r2d2 musica
+  show your saved library in the Super+T Musica tab
+  # open
+  mf r3x
 
   run the player for that center with no terminal; the launcher starts it
   # serve
-  musica serve
+  mf r3x serve
 
   play a specific track immediately in the terminal player
   # play <track>
-  musica play ~/Music/song.mp3
+  mf r3x play ~/Music/song.mp3
 
   use a directory for one run of the terminal player without changing saved config
   # open <music_dir>
-  musica open ~/Music
+  mf r3x open ~/Music
 
   open the user config in your editor
   # config
-  musica config
+  mf r3x config
 `

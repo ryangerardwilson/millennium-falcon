@@ -1,16 +1,16 @@
 package version
 
-// Version is the k2so release. install.sh stamps the commit beside it, not
-// into it.
+import mfversion "github.com/ryangerardwilson/millennium-falcon/internal/version"
+
+// Version is inherited from the unified mf release version.
 var (
-	Version    = "2.5.1"
+	Version    = mfversion.Version
 	Commit     = ""
 	SourceHash = ""
 	BuildTime  = ""
 )
 
-// String is the version printed by the k2so binary: the semantic version
-// alone. The commit stamped into Commit is not part of it.
+// String is the semantic version alone.
 func String() string {
 	return Version
 }

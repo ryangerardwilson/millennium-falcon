@@ -265,7 +265,7 @@ func TestLocalURL(t *testing.T) {
 
 func TestHelpAndUsage(t *testing.T) {
 	out, code := call(t, t.TempDir(), "", stub(), "help")
-	if code != 0 || !strings.Contains(out, "c3po mess tidy add") {
+	if code != 0 || !strings.Contains(out, "mf r2d2 mess tidy add") {
 		t.Fatalf("%d\n%s", code, out)
 	}
 	if _, code := call(t, t.TempDir(), "", stub(), "nope"); code != 2 {

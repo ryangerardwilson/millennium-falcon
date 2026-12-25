@@ -400,15 +400,15 @@ func TestHelpAndVersion(t *testing.T) {
 			t.Fatalf("%s: code %d\n%s", word, code, out)
 		}
 	}
-	if !strings.Contains(Help, "c3po dirt <path>") {
-		t.Fatal("help does not name c3po dirt <path>")
+	if !strings.Contains(Help, "mf r2d2 dirt <path>") {
+		t.Fatal("help does not name mf r2d2 dirt <path>")
 	}
 	if !strings.Contains(Help, "~/src/app: M2 +3 -7 ??5") || strings.Contains(Help, "blank") {
 		t.Fatal("help does not describe the tally line")
 	}
 	for _, word := range []string{"version", "--version", "-v"} {
 		out, _, code := run(word)
-		if code != 0 || !strings.HasPrefix(out, "c3po "+version.Version) {
+		if code != 0 || !strings.HasPrefix(out, "mf r2d2 "+version.Version) {
 			t.Fatalf("%s: code %d\n%s", word, code, out)
 		}
 	}

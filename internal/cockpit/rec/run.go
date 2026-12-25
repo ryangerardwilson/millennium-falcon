@@ -15,18 +15,18 @@ import (
 )
 
 // Help is the help for r2d2 rec.
-const Help = `r2d2 rec
+const Help = `mf cockpit rec
 screen recorder and camera
 
-  r2d2 rec
+  mf cockpit rec
     open the camera and this screen
-  r2d2 rec start | pause | resume | stop | focus | quit | toggle | status
+  mf cockpit rec start | pause | resume | stop | focus | quit | toggle | status
     send one command to the camera and print its reply
-  r2d2 rec open
+  mf cockpit rec open
     open the camera, or bring it back to its corner
-  r2d2 rec --size small|medium|large
+  mf cockpit rec --size small|medium|large
     camera size, remembered for the next time it opens
-  r2d2 rec help
+  mf cockpit rec help
     show this help
 
 The camera is a window in the corner of the screen, so it is in the
@@ -36,14 +36,14 @@ camera, and again puts it back in the corner, in the same file.
 
 stop saves the take and keeps the camera open. quit saves the take and
 closes the camera. status, pause, resume, and stop print rec is not open
-and exit 1 when the camera is closed. Without a terminal, r2d2 rec opens
+and exit 1 when the camera is closed. Without a terminal, mf cockpit rec opens
 the camera and exits 0. On a terminal, this screen is the control system.
 
 The screen lists start, pause, resume, stop and save, fill the recording
 with you, and save and close, then the recent recordings, newest first.
 j and k move through that list. Enter and l run the selected action.
 Enter or l on a recording plays it. h and ctrl+c leave this screen and
-leave the camera as it is. q quits r2d2 and leaves the camera as it is.
+leave the camera as it is. q quits cockpit and leaves the camera as it is.
 `
 
 var commands = map[string]bool{

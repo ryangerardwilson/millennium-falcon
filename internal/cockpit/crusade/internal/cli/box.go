@@ -19,19 +19,19 @@ func runBox(dbPath, op string, rest []string, stdout io.Writer) int {
 		return showBoxes(dbPath, rest, stdout)
 	case "c", "u":
 		if len(rest) != 0 {
-			fmt.Fprintf(stdout, "Usage: crusade -m box -%s\n", op)
+			fmt.Fprintf(stdout, "Usage: mf cockpit crusade -m box -%s\n", op)
 			return 1
 		}
 		return editBoxes(dbPath, stdout)
 	default:
-		fmt.Fprintln(stdout, "Usage: crusade -m box [-r | -c | -u]")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m box [-r | -c | -u]")
 		return 1
 	}
 }
 
 func showBoxes(dbPath string, args []string, stdout io.Writer) int {
 	if len(args) != 0 {
-		fmt.Fprintln(stdout, "Usage: crusade -m box -r")
+		fmt.Fprintln(stdout, "Usage: mf cockpit crusade -m box -r")
 		return 1
 	}
 	outline, checked, day, err := todayBoxes(dbPath)
@@ -41,7 +41,7 @@ func showBoxes(dbPath string, args []string, stdout io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "%s  %d/%d\n", day, outline.CompletedCount(checked), outline.LeafCount())
 	if len(outline.Flatten()) == 0 {
-		fmt.Fprintln(stdout, "No boxes yet. crusade -m box -c opens the outline in Vim.")
+		fmt.Fprintln(stdout, "No boxes yet. mf cockpit crusade -m box -c opens the outline in Vim.")
 		return 0
 	}
 	for _, item := range outline.Flatten() {

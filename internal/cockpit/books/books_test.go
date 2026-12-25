@@ -52,7 +52,7 @@ func TestBooksListsAPDFFromTheBucket(t *testing.T) {
 
 func TestBooksHelpDoesNotNeedATerminal(t *testing.T) {
 	var out, errb strings.Builder
-	if code := run([]string{"help"}, &out, &errb, false); code != 0 || !strings.Contains(out.String(), "r2d2 books") {
+	if code := run([]string{"help"}, &out, &errb, false); code != 0 || !strings.Contains(out.String(), "mf cockpit books") {
 		t.Fatalf("%d %s %s", code, out.String(), errb.String())
 	}
 }

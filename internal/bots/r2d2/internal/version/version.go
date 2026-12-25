@@ -1,14 +1,15 @@
 package version
 
+import mfversion "github.com/ryangerardwilson/millennium-falcon/internal/version"
+
 var (
-	Version    = "9.3.1"
+	Version    = mfversion.Version
 	Commit     = "unknown"
 	SourceHash = "unknown"
 	BuildTime  = "unknown"
 )
 
-// String is the version printed by the c3po binary: the semantic version
-// alone. The commit stamped into Commit is not part of it.
+// String is the semantic version alone.
 func String() string {
 	return Version
 }

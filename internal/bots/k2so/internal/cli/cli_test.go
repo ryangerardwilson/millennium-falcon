@@ -27,7 +27,7 @@ func TestHelpNamesTheHarnessAndLeavesToolsOnC3po(t *testing.T) {
 	if !strings.Contains(text, "k2so grok") && !strings.Contains(text, "k2so claude|codex|grok|agy") {
 		t.Fatalf("help %q", text)
 	}
-	if !strings.Contains(text, "c3po") {
+	if !strings.Contains(text, "mf r2d2") {
 		t.Fatalf("help does not leave tools on c3po: %q", text)
 	}
 	if !strings.Contains(text, "k2so fork <session> <position> [<agent>]") {

@@ -23,7 +23,7 @@ func TestNLPModeOnAPipePrintsHelp(t *testing.T) {
 func TestNLPModeRejectsRecordFlags(t *testing.T) {
 	testHome(t)
 	var out bytes.Buffer
-	if code := Run([]string{"-m", "nlp", "-c"}, &out, &bytes.Buffer{}); code == 0 || !strings.Contains(out.String(), "Usage: crusade -m nlp") {
+	if code := Run([]string{"-m", "nlp", "-c"}, &out, &bytes.Buffer{}); code == 0 || !strings.Contains(out.String(), "Usage: mf cockpit crusade -m nlp") {
 		t.Fatalf("code %d out %s", code, out.String())
 	}
 }

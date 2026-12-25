@@ -14,7 +14,7 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/slack/internal/tty"
 )
 
-// Run runs c3po slack with the arguments after "slack".
+// Run runs mf r2d2 slack with the arguments after "slack".
 func Run(args []string, stdout, stderr io.Writer) int {
 	rt := newRuntime(stdout, stderr, &http.Client{Timeout: 60 * time.Second}, slackapi.DefaultBaseURL)
 	err := rt.Run(args)

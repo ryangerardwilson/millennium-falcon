@@ -31,7 +31,7 @@ func TestScoutListsTools(t *testing.T) {
 		}
 	}
 	for _, name := range retiredScouts {
-		if bytes.Contains(out, []byte("c3po "+name)) {
+		if bytes.Contains(out, []byte("mf r2d2 "+name)) {
 			t.Fatalf("old command still in help %q\n%s", name, out)
 		}
 	}
@@ -85,7 +85,7 @@ func TestPortedScoutHelpMatchesHelpFlag(t *testing.T) {
 		if !bytes.Equal(scoutOut, helpOut) {
 			t.Fatalf("%s help differs\n%s\n---\n%s", name, scoutOut, helpOut)
 		}
-		needle := "c3po " + name
+		needle := "mf r2d2 " + name
 		if name == "tunnel" {
 			needle = "nebula tunnel"
 		}
@@ -105,7 +105,7 @@ func TestPortedScoutHelpMatchesHelpFlag(t *testing.T) {
 func TestHelpListsPortedScouts(t *testing.T) {
 	out, code := call("c3po", "help")
 	for _, name := range portedScouts {
-		if code != 0 || !bytes.Contains(out, []byte("c3po "+name)) {
+		if code != 0 || !bytes.Contains(out, []byte("mf r2d2 "+name)) {
 			t.Fatalf("help %d missing %s\n%s", code, name, out)
 		}
 	}
@@ -126,7 +126,7 @@ func TestUnknownScout(t *testing.T) {
 
 func TestHelpFlagSelectsAFeature(t *testing.T) {
 	out, code := call("c3po", "help")
-	for _, want := range []string{"c3po help -f", "\n  ast", "\n  tunnel"} {
+	for _, want := range []string{"mf r2d2 help -f", "\n  ast", "\n  tunnel"} {
 		if code != 0 || !bytes.Contains(out, []byte(want)) {
 			t.Fatalf("index %d missing %q\n%s", code, want, out)
 		}
@@ -165,14 +165,14 @@ func TestHelpFlagSelectsAFeature(t *testing.T) {
 		t.Fatalf("extra %d\n%s", code, out)
 	}
 	out, code = call("c3po", "help", "-f")
-	if code != 2 || !bytes.Contains(out, []byte("c3po help -f")) {
+	if code != 2 || !bytes.Contains(out, []byte("mf r2d2 help -f")) {
 		t.Fatalf("bare %d\n%s", code, out)
 	}
 }
 
 func TestVersion(t *testing.T) {
 	out, code := call("c3po", "version")
-	if code != 0 || !bytes.Contains(out, []byte("c3po "+version.Version)) {
+	if code != 0 || !bytes.Contains(out, []byte("mf r2d2 "+version.Version)) {
 		t.Fatalf("code %d\n%s", code, out)
 	}
 }
@@ -288,7 +288,7 @@ func TestXLIsNotACommand(t *testing.T) {
 		t.Fatalf("name %d\n%s", namedCode, named)
 	}
 	out, code = call("xl", "version")
-	if code != 0 || string(out) == "0.1.0\n" || !bytes.Contains(out, []byte("c3po "+version.Version)) {
+	if code != 0 || string(out) == "0.1.0\n" || !bytes.Contains(out, []byte("mf r2d2 "+version.Version)) {
 		t.Fatalf("xl version %d\n%s", code, out)
 	}
 }

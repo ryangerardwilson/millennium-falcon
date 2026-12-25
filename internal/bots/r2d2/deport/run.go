@@ -12,17 +12,17 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 )
 
-// Help is the full help text for c3po deport.
-const Help = `c3po deport frees a safe external port by killing whatever is bound to it.
+// Help is the full help text for mf r2d2 deport.
+const Help = `mf r2d2 deport frees a safe external port by killing whatever is bound to it.
 
 A safe external port is 8000 through 8999. 8080 and 8082 are in that band.
 Any other port is internal. Deport does not signal it.
 
 Usage:
-  c3po deport list
-  c3po deport <port>
-  c3po deport help
-  c3po deport version
+  mf r2d2 deport list
+  mf r2d2 deport <port>
+  mf r2d2 deport help
+  mf r2d2 deport version
 
 list prints each occupied safe external port as "<port> <pid> <name>",
 sorted by port, then pid. A port with no visible process is just the
@@ -38,15 +38,15 @@ is left alone. Threads are signalled once, through their process.
 Each signalled process is printed as "killed <pid> <name>", then
 "<port> is free". When nothing is bound, only "<port> is free" is printed.
 
-The screen is r2d2 deport. j and k move. dd frees the selected port.
+The screen is mf cockpit deport. j and k move. dd frees the selected port.
 
-  c3po deport list
-  c3po deport 8082
+  mf r2d2 deport list
+  mf r2d2 deport 8082
   killed 4242 python
   8082 is free
 
 help, -h, and --help print this text. version, -v, and --version print the
-c3po version.
+mf r2d2 version.
 
 Exit 0 when the port is free or the list is printed, 1 when a safe port
 stays occupied or its process cannot be seen or signalled, 2 on bad usage
@@ -54,18 +54,18 @@ or an internal port.
 `
 
 // ScreenHelp is the help for r2d2 deport.
-const ScreenHelp = `r2d2 deport
+const ScreenHelp = `mf cockpit deport
 list occupied safe external ports and free one
 
-  r2d2 deport
+  mf cockpit deport
     list ports 8000 through 8999 that are in use
-  r2d2 deport help
+  mf cockpit deport help
     show this help
 
 j and k move. dd frees the selected port.
 The first d arms the chord. Esc cancels it. Any other key clears the arm.
 q quits. An internal port is not listed and is not signalled.
-list and <port> stay on c3po deport.
+list and <port> stay on mf r2d2 deport.
 `
 
 const (
@@ -88,7 +88,7 @@ type env struct {
 }
 
 // Run frees the port named by args, or lists occupied safe external ports.
-// args are the arguments after c3po deport.
+// args are the arguments after mf r2d2 deport.
 func Run(args []string, stdout, stderr io.Writer) int {
 	return run(args, stdout, stderr, env{procRoot: "/proc", killer: osKiller{}, sleep: time.Sleep})
 }
@@ -124,7 +124,7 @@ func run(args []string, stdout, stderr io.Writer, e env) int {
 		return 0
 	}
 	if len(args) == 1 && isVersion(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	if len(args) == 1 && args[0] == "list" {

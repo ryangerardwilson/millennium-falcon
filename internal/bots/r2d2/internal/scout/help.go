@@ -7,29 +7,29 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 )
 
-const helpText = `c3po runs these apps.
+const helpText = `mf r2d2 runs these apps.
 
 Usage:
-  c3po ast [args...]
-  c3po clippy [text...]
-  c3po deport list|<port>
-  c3po dirt [<path>]
-  c3po gcal [args...]
-  c3po gmail [args...]
-  c3po idealake [args...]
-  c3po mess [tidy [add <path> [-b <branch>]]]
-  c3po notify [-u <urgency>] heading "<title>" body "<message>"
-  c3po pass <vault> <item> [args...]
-  c3po slack [args...]
-  c3po tunnel add|remove|list|start|stop|status|logs|run
-  c3po version [bump patch|minor|major | check [--root <dir>]]
-  c3po usage [prefix]
-  c3po help [-f <category> [feature]]
+  mf r2d2 ast [args...]
+  mf r2d2 clippy [text...]
+  mf r2d2 deport list|<port>
+  mf r2d2 dirt [<path>]
+  mf r2d2 gcal [args...]
+  mf r2d2 gmail [args...]
+  mf r2d2 idealake [args...]
+  mf r2d2 mess [tidy [add <path> [-b <branch>]]]
+  mf r2d2 notify [-u <urgency>] heading "<title>" body "<message>"
+  mf r2d2 pass <vault> <item> [args...]
+  mf r2d2 slack [args...]
+  mf r2d2 tunnel add|remove|list|start|stop|status|logs|run
+  mf r2d2 version [bump patch|minor|major | check [--root <dir>]]
+  mf r2d2 usage [prefix]
+  mf r2d2 help [-f <category> [feature]]
 
 `
 
-const helpFoot = `c3po help -f <category> explains that category.
-c3po help -f ast <feature> explains one ast command.
+const helpFoot = `mf r2d2 help -f <category> explains that category.
+mf r2d2 help -f ast <feature> explains one ast command.
 `
 
 const appText = `apps:
@@ -72,7 +72,7 @@ func helpArgs(args []string, stdout, stderr io.Writer) int {
 }
 
 func helpUsage(stderr io.Writer) int {
-	fmt.Fprintln(stderr, "usage: c3po help -f <category> [feature]")
+	fmt.Fprintln(stderr, "usage: mf r2d2 help -f <category> [feature]")
 	writeHelp(stderr)
 	return 2
 }

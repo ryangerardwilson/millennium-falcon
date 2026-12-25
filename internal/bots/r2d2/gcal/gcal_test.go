@@ -48,9 +48,9 @@ func TestHelpIsHumanFriendly(t *testing.T) {
 		"features:", "authorize a Google account and save or refresh its preset",
 		"create a calendar event with invitees and a Google Meet link",
 		"# auth <client_secret_path>", "# <preset> list limit <n>",
-		"c3po gcal accounts list", "c3po gcal 1 preview create event", "output json",
-		"c3po gcal 1 list limit 5",
-		`c3po gcal 1 reschedule event abc123 from "2026-03-11 10:00:00" to "2026-03-11 11:00:00"`,
+		"mf r2d2 gcal accounts list", "mf r2d2 gcal 1 preview create event", "output json",
+		"mf r2d2 gcal 1 list limit 5",
+		`mf r2d2 gcal 1 reschedule event abc123 from "2026-03-11 10:00:00" to "2026-03-11 11:00:00"`,
 	} {
 		if !strings.Contains(Help, want) {
 			t.Errorf("help lacks %q", want)

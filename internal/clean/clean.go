@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const Usage = "tesseract clean plan | tesseract clean run | tesseract clean disk | tesseract clean status"
+const Usage = "mf clean plan | mf clean run | mf clean disk | mf clean status"
 
 type config struct {
 	PlanOnly    bool     `json:"plan_only"`

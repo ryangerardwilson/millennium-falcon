@@ -264,7 +264,7 @@ func TestDoCreateAppendsAnItem(t *testing.T) {
 	if code, out := runOut(t, "-m", "do", "-c", " "); code == 0 || !strings.Contains(out, "outcome cannot be empty") {
 		t.Fatalf("empty create code=%d output=%q", code, out)
 	}
-	if code, out := runOut(t, "-m", "do", "-c", "a", "b"); code == 0 || !strings.Contains(out, "Usage: crusade -m do -c") {
+	if code, out := runOut(t, "-m", "do", "-c", "a", "b"); code == 0 || !strings.Contains(out, "Usage: mf cockpit crusade -m do -c") {
 		t.Fatalf("two args code=%d output=%q", code, out)
 	}
 }
@@ -327,7 +327,7 @@ func TestDoUpdateKeepsIDAndPlace(t *testing.T) {
 	if code, out := runOut(t, "-m", "do", "-u", "99", "x"); code == 0 || !strings.Contains(out, "ID 99 not found") {
 		t.Fatalf("missing code=%d output=%q", code, out)
 	}
-	if code, out := runOut(t, "-m", "do", "-u", item); code == 0 || !strings.Contains(out, "Usage: crusade -m do -u <id> <text>") {
+	if code, out := runOut(t, "-m", "do", "-u", item); code == 0 || !strings.Contains(out, "Usage: mf cockpit crusade -m do -u <id> <text>") {
 		t.Fatalf("usage code=%d output=%q", code, out)
 	}
 }
@@ -401,7 +401,7 @@ func TestBoxCreateAndUpdateEditAllBoxesInYAML(t *testing.T) {
 	}
 
 	var extra bytes.Buffer
-	if code := Run([]string{"-m", "box", "-u", "plan"}, &extra, &bytes.Buffer{}); code == 0 || !strings.Contains(extra.String(), "Usage: crusade -m box -u") {
+	if code := Run([]string{"-m", "box", "-u", "plan"}, &extra, &bytes.Buffer{}); code == 0 || !strings.Contains(extra.String(), "Usage: mf cockpit crusade -m box -u") {
 		t.Fatalf("extra args code=%d output=%q", code, extra.String())
 	}
 

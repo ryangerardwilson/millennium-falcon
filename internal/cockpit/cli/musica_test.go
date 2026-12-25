@@ -70,7 +70,7 @@ func TestMusicaWithArgumentsStaysOnThePlayer(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 
 	var out, errb bytes.Buffer
-	if code := Run([]string{"r2d2", "musica", "help"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "musica terminal music player") {
+	if code := Run([]string{"r2d2", "musica", "help"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "mf r3x") {
 		t.Fatalf("help: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()

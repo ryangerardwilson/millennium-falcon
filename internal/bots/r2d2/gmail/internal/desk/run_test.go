@@ -14,19 +14,19 @@ import (
 
 func TestHelpVersionAndUsage(t *testing.T) {
 	out, err, code := run(t, nil, nil)
-	if code != 0 || !strings.Contains(out, "c3po gmail") {
+	if code != 0 || !strings.Contains(out, "mf r2d2 gmail") {
 		t.Fatalf("help code=%d out=%q err=%q", code, out, err)
 	}
 	out, _, code = run(t, nil, []string{"help"})
-	if code != 0 || !strings.HasPrefix(out, "c3po gmail") {
+	if code != 0 || !strings.HasPrefix(out, "mf r2d2 gmail") {
 		t.Fatalf("help: %d %q", code, out)
 	}
 	out, _, code = run(t, nil, []string{"version"})
-	if code != 0 || !strings.Contains(out, "c3po "+version.Version) {
+	if code != 0 || !strings.Contains(out, "mf r2d2 "+version.Version) {
 		t.Fatalf("version: %d %q", code, out)
 	}
 	_, err, code = run(t, nil, []string{"upgrade"})
-	if code != 1 || !strings.Contains(err, "upgrade is not part of c3po gmail. Upgrade c3po instead.") {
+	if code != 1 || !strings.Contains(err, "upgrade is not part of mf r2d2 gmail. Upgrade mf instead.") {
 		t.Fatalf("upgrade: %d %q", code, err)
 	}
 	_, err, code = run(t, nil, []string{"1", "ls"})
@@ -122,7 +122,7 @@ func TestDraftDoesNotSend(t *testing.T) {
 	if code != 2 || !strings.Contains(err, draftShape) || box.drafts != 1 {
 		t.Fatalf("editor %d %q drafts=%d", code, err, box.drafts)
 	}
-	if !strings.Contains(Help, "c3po gmail 1 draft to person@example.com") {
+	if !strings.Contains(Help, "mf r2d2 gmail 1 draft to person@example.com") {
 		t.Fatal("help omits draft")
 	}
 }

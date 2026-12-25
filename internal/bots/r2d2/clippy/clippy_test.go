@@ -67,7 +67,7 @@ func TestEmptyTextIsRefused(t *testing.T) {
 	if code != 2 || board.called || out.Len() != 0 {
 		t.Fatalf("code %d called %v out %q", code, board.called, out.String())
 	}
-	if !strings.Contains(errb.String(), "usage: c3po clippy") {
+	if !strings.Contains(errb.String(), "usage: mf r2d2 clippy") {
 		t.Fatalf("stderr %q", errb.String())
 	}
 }
@@ -123,7 +123,7 @@ func TestTerminalWithNoTextPrintsHelp(t *testing.T) {
 	t.Cleanup(func() { _ = file.Close() })
 	var out, errb bytes.Buffer
 	code := run(nil, &out, &errb, file, board)
-	if code != 0 || board.called || !strings.Contains(out.String(), "c3po clippy") {
+	if code != 0 || board.called || !strings.Contains(out.String(), "mf r2d2 clippy") {
 		t.Fatalf("code %d called %v out %q", code, board.called, out.String())
 	}
 }
@@ -132,12 +132,12 @@ func TestHelpAndVersionDoNotCopy(t *testing.T) {
 	board := &fakeBoard{}
 	var out, errb bytes.Buffer
 	code := run([]string{"help"}, &out, &errb, strings.NewReader("secret"), board)
-	if code != 0 || board.called || !strings.Contains(out.String(), "c3po clippy") {
+	if code != 0 || board.called || !strings.Contains(out.String(), "mf r2d2 clippy") {
 		t.Fatalf("help code %d called %v out %q", code, board.called, out.String())
 	}
 	out.Reset()
 	code = run([]string{"version"}, &out, &errb, strings.NewReader("secret"), board)
-	if code != 0 || board.called || !strings.HasPrefix(out.String(), "c3po ") {
+	if code != 0 || board.called || !strings.HasPrefix(out.String(), "mf r2d2 ") {
 		t.Fatalf("version code %d called %v out %q", code, board.called, out.String())
 	}
 }

@@ -120,7 +120,7 @@ func TestRunRefusesBadArguments(t *testing.T) {
 		var s sent
 		var out, errb bytes.Buffer
 		code := run(args, &out, &errb, s.send(nil))
-		if code != 2 || s.called || !strings.Contains(errb.String(), "usage: c3po notify") {
+		if code != 2 || s.called || !strings.Contains(errb.String(), "usage: mf r2d2 notify") {
 			t.Fatalf("%q code %d called %v err %q", args, code, s.called, errb.String())
 		}
 	}
@@ -144,12 +144,12 @@ func TestHelpAndVersion(t *testing.T) {
 			t.Fatalf("%q code %d called %v\n%s", args, code, s.called, out.String())
 		}
 	}
-	if !strings.Contains(Help, "c3po notify heading") {
-		t.Fatalf("help does not name c3po notify\n%s", Help)
+	if !strings.Contains(Help, "mf r2d2 notify heading") {
+		t.Fatalf("help does not name mf r2d2 notify\n%s", Help)
 	}
 	var out, errb bytes.Buffer
 	code := run([]string{"version"}, &out, &errb, nil)
-	if code != 0 || !strings.HasPrefix(out.String(), "c3po ") {
+	if code != 0 || !strings.HasPrefix(out.String(), "mf r2d2 ") {
 		t.Fatalf("code %d out %q", code, out.String())
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/xl/internal/version"
 )
 
 func TestHelpAndVersion(t *testing.T) {
@@ -17,7 +19,7 @@ func TestHelpAndVersion(t *testing.T) {
 		t.Fatalf("help:\n%s", out.String())
 	}
 	out.Reset()
-	if r.Run([]string{"version"}) != 0 || strings.TrimSpace(out.String()) != "0.1.0" {
+	if r.Run([]string{"version"}) != 0 || strings.TrimSpace(out.String()) != version.Version {
 		t.Fatalf("version %q", out.String())
 	}
 }

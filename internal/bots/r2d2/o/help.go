@@ -1,42 +1,42 @@
 package o
 
-// Help is the full help for r2d2 o, shown by c3po help -f tui o.
-const Help = `r2d2 o is a Vim-inspired terminal file navigator.
+// Help is the full help for mf cockpit o, shown by c3po help -f tui o.
+const Help = `mf cockpit o is a Vim-inspired terminal file navigator.
 
 global actions:
-  r2d2 o help
+  mf cockpit o help
     show this help
-  r2d2 o version
-    print the installed c3po version
+  mf cockpit o version
+    print the installed mf version
 
 features:
   launch the file navigator from the current directory
-  # r2d2 o
-  r2d2 o
+  # mf cockpit o
+  mf cockpit o
 
   start from a directory or open one or more files
   # <path> [<path> ...]
-  r2d2 o ~/Downloads
-  r2d2 o ~/notes/todo.txt
-  r2d2 o a.txt b.txt
+  mf cockpit o ~/Downloads
+  mf cockpit o ~/notes/todo.txt
+  mf cockpit o a.txt b.txt
 
   reveal a path in its parent directory
   # reveal <path>
-  r2d2 o reveal ~/Downloads/file.txt
+  mf cockpit o reveal ~/Downloads/file.txt
 
   choose files or directories for another app
   # pick from <dir> [files <exts>|directories] [multiple]
-  r2d2 o pick from ~/src files py,md
-  r2d2 o pick from ~/Downloads directories
-  r2d2 o pick from ~/Pictures files jpg,png multiple
+  mf cockpit o pick from ~/src files py,md
+  mf cockpit o pick from ~/Downloads directories
+  mf cockpit o pick from ~/Pictures files jpg,png multiple
 
   choose a save destination
   # save from <dir> [extension <ext>]
-  r2d2 o save from ~/Downloads extension txt
+  mf cockpit o save from ~/Downloads extension txt
 
   edit the user config in $VISUAL, $EDITOR, or vim
   # config
-  r2d2 o config
+  mf cockpit o config
 
 A directory starts the navigator at that directory. Files open in
 $VISUAL, $EDITOR, or vim when every one is a text file, and each goes
@@ -108,4 +108,4 @@ A path and config exit with the editor's status.
 `
 
 // Usage is printed after a malformed command.
-const Usage = "Use: r2d2 o | r2d2 o <path> [<path> ...] | r2d2 o reveal <path> | r2d2 o pick from <dir> [files <exts>|directories] [multiple] | r2d2 o save from <dir> [extension <ext>] | r2d2 o config"
+const Usage = "Use: mf cockpit o | mf cockpit o <path> [<path> ...] | mf cockpit o reveal <path> | mf cockpit o pick from <dir> [files <exts>|directories] [multiple] | mf cockpit o save from <dir> [extension <ext>] | mf cockpit o config"

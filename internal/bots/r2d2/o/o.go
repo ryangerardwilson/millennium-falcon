@@ -27,9 +27,9 @@ import (
 const shellCDEnv = "O_SHELL_CD_FILE"
 
 const (
-	revealUsage = "Use: r2d2 o reveal <path>"
-	pickUsage   = "Use: r2d2 o pick from <dir> [files <exts>|directories] [multiple]"
-	saveUsage   = "Use: r2d2 o save from <dir> [extension <ext>]"
+	revealUsage = "Use: mf cockpit o reveal <path>"
+	pickUsage   = "Use: mf cockpit o pick from <dir> [files <exts>|directories] [multiple]"
+	saveUsage   = "Use: mf cockpit o save from <dir> [extension <ext>]"
 )
 
 // runApp shows the navigator. Tests replace it so no terminal is needed.

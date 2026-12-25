@@ -13,34 +13,34 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 )
 
-// Help is the text for c3po idealake and c3po help -f idealake.
-const Help = `c3po idealake
+// Help is the text for mf r2d2 idealake and mf r2d2 help -f idealake.
+const Help = `mf r2d2 idealake
 keep short ideas, organized by topic
 
-  c3po idealake add <topic> [<idea>...]
+  mf r2d2 idealake add <topic> [<idea>...]
     store that topic, and store any ideas given with it
-  c3po idealake list [topic]
+  mf r2d2 idealake list [topic]
     print ideas, or the ideas in one topic
-  c3po idealake search <topic> <query>
+  mf r2d2 idealake search <topic> <query>
     rank ideas in that topic by how close they are to the query
-  c3po idealake contains <text> [topic]
+  mf r2d2 idealake contains <text> [topic]
     print ideas whose text contains that text, ignoring case
-  c3po idealake show <id>
+  mf r2d2 idealake show <id>
     print one idea
-  c3po idealake remove <id>
+  mf r2d2 idealake remove <id>
     delete one idea
-  c3po idealake topics
+  mf r2d2 idealake topics
     list topics and how many ideas each has
-  c3po idealake help
+  mf r2d2 idealake help
     show this help
-  c3po idealake version
-    print the c3po version
+  mf r2d2 idealake version
+    print the mf r2d2 version
 
 Pass each idea as its own argument. With no ideas, add stores the topic and nothing else. The numbers in a brainstorm are not ids.
 An idea is one line of at most 300 characters. A topic is one line of at most
 80 characters. Put --json first to print JSON for an agent.
 
-  c3po idealake --json add xyz "a short idea"
+  mf r2d2 idealake --json add xyz "a short idea"
 
 Ideas are stored in the c3po sqlite file. nebula keep backs that file up.
 Search ranks ideas in one topic by meaning, using the xAI embeddings API,
@@ -59,7 +59,7 @@ type deps struct {
 	terminal func(io.Reader) bool
 }
 
-// Run serves c3po idealake. args are the words after idealake.
+// Run serves mf r2d2 idealake. args are the words after idealake.
 func Run(args []string, stdout, stderr io.Writer) int {
 	return run(args, stdout, stderr, os.Stdin, deps{
 		store:    store.SQL{Now: time.Now},
@@ -91,7 +91,7 @@ func run(args []string, stdout, stderr io.Writer, stdin io.Reader, with deps) in
 		if len(args) != 1 {
 			return desk.usage()
 		}
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	switch args[0] {

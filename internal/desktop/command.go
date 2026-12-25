@@ -16,9 +16,9 @@ const errHyprInGit = "Hyprland binds and layer rules live in hypr/tesseract.lua 
 	"edit it there, land it on origin/main, and install.sh installs it"
 
 // Usage lists the desktop command shapes.
-const Usage = "tesseract set theme <id> [--from <git-url>] | tesseract set font <name> | tesseract set background <path> | " +
-	"tesseract register plugin <id> <source> | tesseract unregister plugin <id> | " +
-	"tesseract list desktop | tesseract apply desktop | tesseract apply rig | tesseract apply theme [<dir>] | tesseract snapshot desktop | tesseract snapshot rig | tesseract restore desktop"
+const Usage = "mf set theme <id> [--from <git-url>] | mf set font <name> | mf set background <path> | " +
+	"mf register plugin <id> <source> | mf unregister plugin <id> | " +
+	"mf list desktop | mf apply desktop | mf apply rig | mf apply theme [<dir>] | mf snapshot desktop | mf snapshot rig | mf restore desktop"
 
 // IsCommand reports whether argv is a desktop command Run handles. None
 // prepares or touches tmux. restore desktop ends with km apply, so
@@ -152,7 +152,7 @@ func registerPlugin(id string, rest []string, out io.Writer, errOut io.Writer) e
 	if err := store.write([]string{statement}, errOut); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "registered plugin %s from %s; tesseract apply desktop enables it\n", id, source)
+	fmt.Fprintf(out, "registered plugin %s from %s; mf apply desktop enables it\n", id, source)
 	return nil
 }
 

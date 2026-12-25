@@ -77,13 +77,13 @@ func (e Env) run(args []string) (int, error) {
 		fmt.Fprint(e.Stdout, Help)
 		return 0, nil
 	case one(args, "version"), one(args, "--version"), one(args, "-v"):
-		fmt.Fprintln(e.Stdout, "c3po "+version.String())
+		fmt.Fprintln(e.Stdout, "mf r2d2 "+version.String())
 		return 0, nil
 	case one(args, "upgrade"):
-		fmt.Fprintln(e.Stderr, "upgrade is not part of c3po gmail. Upgrade c3po instead.")
+		fmt.Fprintln(e.Stderr, "upgrade is not part of mf r2d2 gmail. Upgrade mf instead.")
 		return 1, nil
 	case len(args) > 0 && word(args[0], "help", "version", "upgrade"):
-		return 0, errs.Usage("Use: c3po gmail %s", args[0])
+		return 0, errs.Usage("Use: mf r2d2 gmail %s", args[0])
 	default:
 		return e.dispatch(args)
 	}

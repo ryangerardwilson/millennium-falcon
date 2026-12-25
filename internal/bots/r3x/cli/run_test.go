@@ -22,7 +22,7 @@ func TestHelpAndVersionDoNotStartApp(t *testing.T) {
 	if code := Main([]string{"help"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatalf("help exit = %d, stderr = %s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "musica terminal music player") {
+	if !strings.Contains(stdout.String(), "mf r3x") {
 		t.Fatalf("help output missing expected text: %s", stdout.String())
 	}
 

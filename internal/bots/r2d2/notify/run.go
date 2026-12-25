@@ -10,24 +10,24 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
 )
 
-// Help is the text for c3po notify and c3po help -f notify.
-const Help = `c3po notify
+// Help is the text for mf r2d2 notify and mf r2d2 help -f notify.
+const Help = `mf r2d2 notify
 send a toast through omarchy-shell (ryan.notify overlay)
 
-  c3po notify heading "<title>" body "<message>"
+  mf r2d2 notify heading "<title>" body "<message>"
     show a toast
-  c3po notify --urgency critical heading "<title>" body "<message>"
+  mf r2d2 notify --urgency critical heading "<title>" body "<message>"
     urgency is low, normal, or critical; -u is the short flag
-  c3po notify <title> [body...]
+  mf r2d2 notify <title> [body...]
     the legacy positional form
-  c3po notify help
+  mf r2d2 notify help
     show this help
-  c3po notify version
-    print the c3po version
+  mf r2d2 notify version
+    print the mf r2d2 version
 
 examples:
-  c3po notify heading "gdrive" body "backup finished"
-  c3po notify --urgency critical heading "gdrive" body "backup failed"
+  mf r2d2 notify heading "gdrive" body "backup finished"
+  mf r2d2 notify --urgency critical heading "gdrive" body "backup failed"
 
 Delivery tries omarchy-shell notify show, then the quickshell bar.
 Success prints nothing. There is no notify screen.
@@ -35,14 +35,14 @@ Success prints nothing. There is no notify screen.
 
 type sender func(title, body, urgency string) error
 
-// Run serves c3po notify. args are the words after notify.
+// Run serves mf r2d2 notify. args are the words after notify.
 func Run(args []string, stdout, stderr io.Writer) int {
 	return run(args, stdout, stderr, deliver)
 }
 
 func run(args []string, stdout, stderr io.Writer, send sender) int {
 	if len(args) == 1 && versionWord(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf r2d2 "+version.String())
 		return 0
 	}
 	urgency, rest, help, err := parseFlags(args)
@@ -66,7 +66,7 @@ func run(args []string, stdout, stderr io.Writer, send sender) int {
 
 func usageError(err error, stderr io.Writer) int {
 	fmt.Fprintf(stderr, "notify: %s\n", err)
-	fmt.Fprintln(stderr, `usage: c3po notify [--urgency low|normal|critical] heading "<title>" body "<message>"`)
+	fmt.Fprintln(stderr, `usage: mf r2d2 notify [--urgency low|normal|critical] heading "<title>" body "<message>"`)
 	return 2
 }
 

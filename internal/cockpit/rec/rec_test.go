@@ -246,7 +246,7 @@ func TestConfigHomeHonorsAnAbsoluteXDGConfigHome(t *testing.T) {
 
 func TestHelpAndUnknownWords(t *testing.T) {
 	code, out, _ := runFake(t, &fake{}, false, "help")
-	if code != 0 || !strings.Contains(out, "r2d2 rec") || !strings.Contains(out, "j and k") || !strings.Contains(out, "never draws it") || !strings.Contains(out, "plays it") {
+	if code != 0 || !strings.Contains(out, "mf cockpit rec") || !strings.Contains(out, "j and k") || !strings.Contains(out, "never draws it") || !strings.Contains(out, "plays it") {
 		t.Fatalf("code %d\n%s", code, out)
 	}
 	if code, _, errText := runFake(t, &fake{}, false, "record"); code != 2 || !strings.Contains(errText, "record") {

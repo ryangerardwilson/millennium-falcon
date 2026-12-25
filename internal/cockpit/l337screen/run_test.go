@@ -12,7 +12,7 @@ import (
 
 func TestRunHelpWithoutTerminal(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run([]string{"help"}, &out, &errb, false); code != 0 || !strings.Contains(out.String(), "r2d2 l337") {
+	if code := run([]string{"help"}, &out, &errb, false); code != 0 || !strings.Contains(out.String(), "mf cockpit l337") {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errb.String())
 	}
 }

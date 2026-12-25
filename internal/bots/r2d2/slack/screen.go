@@ -10,12 +10,12 @@ import (
 )
 
 // ScreenHelp is the help for r2d2 slack.
-const ScreenHelp = `r2d2 slack
+const ScreenHelp = `mf cockpit slack
 Slack desk. Direct messages, tags, and what to know.
 
-  r2d2 slack
+  mf cockpit slack
     open the desk
-  r2d2 slack help
+  mf cockpit slack help
     show this help
 
 j and k move. h and l switch workspace.
@@ -39,7 +39,7 @@ func Screen(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if len(args) == 1 && isVersion(args[0]) {
-		fmt.Fprintln(stdout, "c3po "+version.String())
+		fmt.Fprintln(stdout, "mf cockpit "+version.String())
 		return 0
 	}
 	if len(args) != 0 {

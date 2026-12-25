@@ -115,7 +115,7 @@ func TestRunDisplayRejectsOtherShapes(t *testing.T) {
 
 	for _, argv := range [][]string{{"display"}, {"display", "pin"}, {"display", "status", "now"}, {"display", "mirror"}, {"display", "pin", "3", "4"}} {
 		code, _, errOut := runCLI(t, argv...)
-		if code == 0 || !strings.Contains(errOut, "tesseract display pin <workspace-id>") {
+		if code == 0 || !strings.Contains(errOut, "mf display pin <workspace-id>") {
 			t.Fatalf("%q: code = %d stderr=%s", argv, code, errOut)
 		}
 	}
@@ -171,7 +171,7 @@ func TestRunDisplayWatchAppliesTheMirrorAndStopsWithItsSocket(t *testing.T) {
 func TestRunUsageAndHelpListTheDisplayForms(t *testing.T) {
 	_, _, errOut := runCLI(t, "open", "nowhere")
 	_, help, _ := runCLI(t, "help")
-	for _, form := range []string{"tesseract display watch", "tesseract display status", "tesseract display pin"} {
+	for _, form := range []string{"mf display watch", "mf display status", "mf display pin"} {
 		if !strings.Contains(errOut, form) || !strings.Contains(help, form) {
 			t.Fatalf("usage or help missing %q", form)
 		}

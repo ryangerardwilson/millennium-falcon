@@ -20,7 +20,7 @@ func TestRunHelpDoesNotNeedTmux(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("unexpected code: %d stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "tesseract open picker") {
+	if !strings.Contains(out.String(), "mf open picker") {
 		t.Fatalf("help missing command list:\n%s", out.String())
 	}
 }
@@ -104,7 +104,7 @@ func TestRunKMHelpDoesNotPrepareTmux(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("unexpected code: %d stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "tesseract km config") {
+	if !strings.Contains(out.String(), "mf km config") {
 		t.Fatalf("help missing keyd command:\n%s", out.String())
 	}
 }
@@ -155,7 +155,7 @@ func TestHelpListsDesktopCommands(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	for _, command := range []string{"tesseract set theme", "tesseract set font", "tesseract set background", "tesseract register plugin", "tesseract unregister plugin", "tesseract list desktop", "tesseract apply desktop", "tesseract apply rig", "tesseract apply theme", "tesseract snapshot desktop", "tesseract snapshot rig", "tesseract restore desktop", "tesseract clean plan", "tesseract clean disk"} {
+	for _, command := range []string{"mf set theme", "mf set font", "mf set background", "mf register plugin", "mf unregister plugin", "mf list desktop", "mf apply desktop", "mf apply rig", "mf apply theme", "mf snapshot desktop", "mf snapshot rig", "mf restore desktop", "mf clean plan", "mf clean disk"} {
 		if !strings.Contains(out.String(), command) {
 			t.Errorf("help is missing %q", command)
 		}
@@ -171,7 +171,7 @@ func TestHelpListsToolCommands(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	for _, command := range []string{"tesseract tool list", "tesseract tool snapshot", "tesseract tool apply", "tesseract tool set grok vim", "tesseract tool set grok memory", "tesseract tool set grok sidebar", "tesseract tool set codex theme", "tesseract tool bind codex", "tesseract tool unbind codex"} {
+	for _, command := range []string{"mf tool list", "mf tool snapshot", "mf tool apply", "mf tool set grok vim", "mf tool set grok memory", "mf tool set grok sidebar", "mf tool set codex theme", "mf tool bind codex", "mf tool unbind codex"} {
 		if !strings.Contains(out.String(), command) {
 			t.Errorf("help is missing %q", command)
 		}
@@ -187,8 +187,8 @@ func TestHelpListsReboot(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	if !strings.Contains(out.String(), "tesseract reboot") || !strings.Contains(usage, "tesseract reboot") {
-		t.Fatal("help or usage is missing tesseract reboot")
+	if !strings.Contains(out.String(), "mf reboot") || !strings.Contains(usage, "mf reboot") {
+		t.Fatal("help or usage is missing mf reboot")
 	}
 }
 
@@ -198,10 +198,10 @@ func TestHelpListsForkAndNotContinue(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	if !strings.Contains(out.String(), "tesseract fork genie 1 claude") || !strings.Contains(usage, "tesseract fork <session> <position> [<agent>]") {
-		t.Fatalf("help or usage is missing tesseract fork [<agent>]:\n%s\n%s", out.String(), usage)
+	if !strings.Contains(out.String(), "mf fork genie 1 claude") || !strings.Contains(usage, "mf fork <session> <position> [<agent>]") {
+		t.Fatalf("help or usage is missing mf fork [<agent>]:\n%s\n%s", out.String(), usage)
 	}
-	if strings.Contains(out.String(), "tesseract continue") || strings.Contains(usage, "tesseract continue") {
+	if strings.Contains(out.String(), "mf continue") || strings.Contains(usage, "mf continue") {
 		t.Fatalf("help or usage still mentions tesseract continue")
 	}
 	out.Reset()
@@ -217,7 +217,7 @@ func TestHelpListsShutdown(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	if !strings.Contains(out.String(), "tesseract shutdown") || !strings.Contains(usage, "tesseract shutdown") {
-		t.Fatal("help or usage is missing tesseract shutdown")
+	if !strings.Contains(out.String(), "mf shutdown") || !strings.Contains(usage, "mf shutdown") {
+		t.Fatal("help or usage is missing mf shutdown")
 	}
 }

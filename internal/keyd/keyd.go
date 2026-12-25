@@ -21,37 +21,33 @@ const (
 	SourcePath = "keyd/keyd.config"
 )
 
-const HelpText = `km
+const HelpText = `mf km
 edit, install, and inspect the keyd sticky-keys config; its source is
-keyd/keyd.config in a tesseract checkout
+keyd/keyd.config in a millennium-falcon checkout
 
 global actions:
-  km help
-  tesseract km help
+  mf km help
     show this help
-  km version
-  tesseract km version
-    print the tesseract version
-  km upgrade
-  tesseract km upgrade
-    upgrade tesseract
+  mf km version
+    print the mf version
+  mf km upgrade
+    upgrade mf
 
 features:
   open keyd/keyd.config of the checkout (default: the working directory's) in your editor
   # km config [<checkout>]
-  km config
-  tesseract km config ~/OpenSource/tesseract
+  mf km config
+  mf km config ~/OpenSource/tesseract
 
   install keyd/keyd.config into /etc/keyd and reload the service; refused unless the
   checkout's HEAD is an ancestor of origin/main and keyd/keyd.config is committed
   # km apply [<checkout>]
-  km apply
-  tesseract km apply ~/OpenSource/tesseract
+  mf km apply
+  mf km apply ~/OpenSource/tesseract
 
   inspect the current keyd service status
   # km status
-  km status
-  tesseract km status
+  mf km status
 `
 
 func WriteHelp(out io.Writer) {

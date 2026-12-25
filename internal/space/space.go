@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const Usage = "valid shape: tesseract space list | tesseract space new | tesseract space focus <workspace-id> <address> | tesseract space move <workspace-id> <address> | tesseract space close <workspace-id>"
+const Usage = "valid shape: mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id>"
 
 // Layer is one window on the Z axis of its workspace.
 type Layer struct {

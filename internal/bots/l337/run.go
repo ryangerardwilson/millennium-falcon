@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/internal/mcp"
-	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/memory"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 // Run executes `mf l337 <args...>`.
@@ -104,7 +104,7 @@ func cmdSearch(eng *memory.Engine, args []string) error {
 	}
 	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if query == "" {
-		return fmt.Errorf("usage: l337 search [--scope all|global|workspace] <query>")
+		return fmt.Errorf("usage: mf l337 search [--scope all|global|workspace] <query>")
 	}
 	resolved := resolveCLIScope(eng, *scope, *cwd)
 	hits, err := eng.Search(query, resolved, *limit)
@@ -122,7 +122,7 @@ func cmdSearch(eng *memory.Engine, args []string) error {
 
 func cmdGet(eng *memory.Engine, args []string) error {
 	if len(args) != 1 {
-		return fmt.Errorf("usage: l337 get <key>")
+		return fmt.Errorf("usage: mf l337 get <key>")
 	}
 	body, err := eng.ReadFile(args[0])
 	if err != nil {
@@ -163,7 +163,7 @@ func cmdRemember(ctx context.Context, eng *memory.Engine, args []string) error {
 	}
 	text := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if text == "" {
-		return fmt.Errorf("usage: l337 remember [--scope global|workspace] <note>")
+		return fmt.Errorf("usage: mf l337 remember [--scope global|workspace] <note>")
 	}
 	resolved := resolveCLIScope(eng, *scope, *cwd)
 	if resolved == "" || resolved == "all" {
@@ -186,7 +186,7 @@ func cmdForget(ctx context.Context, eng *memory.Engine, args []string) error {
 	}
 	target := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if target == "" {
-		return fmt.Errorf("usage: l337 forget [--scope all|global|workspace] <key-or-query>")
+		return fmt.Errorf("usage: mf l337 forget [--scope all|global|workspace] <key-or-query>")
 	}
 	removed, err := eng.Forget(ctx, target, resolveCLIScope(eng, *scope, *cwd))
 	if err != nil {
@@ -318,21 +318,21 @@ func printJSON(v any) error {
 }
 
 func printUsage() {
-	fmt.Print(`l337 — shared cross-agent memory for Claude Code, Codex, Grok Build, and Antigravity
+	fmt.Print(`mf l337 — shared cross-agent memory for Claude Code, Codex, Grok Build, and Antigravity
 
 Usage:
-  l337 index [--cwd <dir>]                     Print bounded global + workspace MEMORY.md index
-  l337 search [--scope all|global|workspace] <query>
-  l337 get <key>                               Read a stored Markdown memory file
-  l337 list [--scope all|global|workspace]     List stored Markdown files
-  l337 remember [--scope global|workspace] <note>
-  l337 forget [--scope all|global|workspace] <key-or-query>
-  l337 harvest [--max-age-hours 120] [--max-sessions 10] [--all] [--json]
-  l337 dream [--force] [--scope <scope>]       Consolidate inbox observations into topics
-  l337 sync                                    Sync local mirror with nebula s3 bucket l337
-  l337 status [--json]                         Show scope counts, dream state, and cursors
-  l337 import-grok [--dir <path>]              Import existing ~/.grok/memory-v2 notes
-  l337 mcp                                     Run stdio MCP server
-  l337 version                                 Print version
+  mf l337 index [--cwd <dir>]                     Print bounded global + workspace MEMORY.md index
+  mf l337 search [--scope all|global|workspace] <query>
+  mf l337 get <key>                               Read a stored Markdown memory file
+  mf l337 list [--scope all|global|workspace]     List stored Markdown files
+  mf l337 remember [--scope global|workspace] <note>
+  mf l337 forget [--scope all|global|workspace] <key-or-query>
+  mf l337 harvest [--max-age-hours 120] [--max-sessions 10] [--all] [--json]
+  mf l337 dream [--force] [--scope <scope>]       Consolidate inbox observations into topics
+  mf l337 sync                                    Sync local mirror with nebula s3 bucket l337
+  mf l337 status [--json]                         Show scope counts, dream state, and cursors
+  mf l337 import-grok [--dir <path>]              Import existing ~/.grok/memory-v2 notes
+  mf l337 mcp                                     Run stdio MCP server
+  mf l337 version                                 Print version
 `)
 }

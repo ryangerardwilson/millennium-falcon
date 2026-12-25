@@ -25,7 +25,7 @@ func TestHelpPrintsFullHelpToStdout(t *testing.T) {
 			t.Fatalf("%s: expected Help, got %q", arg, out)
 		}
 	}
-	for _, want := range []string{"r2d2 l [path] [flags]", "--color <mode>", "--no-color", "--animate <mode>", "--no-ignore", "--ignore <pattern>", "-d, --depth <n|*>", "200L", "100KB"} {
+	for _, want := range []string{"mf cockpit l [path] [flags]", "--color <mode>", "--no-color", "--animate <mode>", "--no-ignore", "--ignore <pattern>", "-d, --depth <n|*>", "200L", "100KB"} {
 		if !strings.Contains(Help, want) {
 			t.Fatalf("Help missing %q", want)
 		}
@@ -52,7 +52,7 @@ func TestDirectoryNamedHelpAfterDoubleDash(t *testing.T) {
 func TestVersionPrintsC3poVersion(t *testing.T) {
 	for _, arg := range []string{"version", "--version"} {
 		out, _, code := runL(t, arg)
-		if code != 0 || !strings.HasPrefix(out, "c3po ") {
+		if code != 0 || !strings.HasPrefix(out, "mf cockpit ") {
 			t.Fatalf("%s: code=%d out=%q", arg, code, out)
 		}
 	}
