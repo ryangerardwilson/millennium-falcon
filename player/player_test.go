@@ -11,7 +11,7 @@ func TestRunPrintsThePlayerHelp(t *testing.T) {
 	if code := Run([]string{"help"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatalf("code %d %s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "mf r3x") || !strings.Contains(stdout.String(), "mf r3x serve") {
+	if !strings.Contains(stdout.String(), "mf r3x") || !strings.Contains(stdout.String(), "serve") {
 		t.Fatalf("%s", stdout.String())
 	}
 }

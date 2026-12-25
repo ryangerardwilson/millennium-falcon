@@ -105,7 +105,7 @@ func TestPortedScoutHelpMatchesHelpFlag(t *testing.T) {
 func TestHelpListsPortedScouts(t *testing.T) {
 	out, code := call("c3po", "help")
 	for _, name := range portedScouts {
-		if code != 0 || !bytes.Contains(out, []byte("mf r2d2 "+name)) {
+		if code != 0 || !bytes.Contains(out, []byte("\n  "+name)) {
 			t.Fatalf("help %d missing %s\n%s", code, name, out)
 		}
 	}

@@ -1,39 +1,48 @@
 package cli
 
+import (
+	"io"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/clihelp"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
+)
+
 const Usage = "Use: mf r3x | mf r3x serve | mf r3x play <track> | mf r3x open <music_dir> | mf r3x config | mf r3x end | mf r3x reload"
 
-const HelpText = `mf r3x
-DJ music player and Nebula S3 music sync (formerly musica)
+func helpDoc() clihelp.Doc {
+	return clihelp.Doc{
+		Name:    "mf r3x",
+		Version: version.Version,
+		Summary: "DJ music player and Nebula S3 music sync.",
+		Usage:   []string{"mf r3x [command] [args...]"},
+		Sections: []clihelp.Section{
+			{
+				Title: "Playback",
+				Rows: []clihelp.Row{
+					{Command: "(no args)", Summary: "Open your saved library in the Super+T Musica tab"},
+					{Command: "serve", Summary: "Run the headless player daemon for the Musica overlay"},
+					{Command: "play <track>", Summary: "Play a specific audio file immediately in the terminal"},
+					{Command: "open <music_dir>", Summary: "Open a directory for one session without changing config"},
+				},
+			},
+			{
+				Title: "Session & Config",
+				Rows: []clihelp.Row{
+					{Command: "reload", Summary: "Replace the running session with this binary and resume playback"},
+					{Command: "end", Summary: "Stop playback and end the running r3x session"},
+					{Command: "config", Summary: "Open the r3x config in your editor"},
+					{Command: "version", Summary: "Print the installed version"},
+					{Command: "help", Summary: "Show this help"},
+				},
+			},
+		},
+	}
+}
 
-global actions:
-  mf r3x help
-    show this help
-  mf r3x version
-    print the installed version
-  mf r3x end
-    stop playback, end the running r3x session, and wait until it lets go;
-    the next mf r3x serve opens the cassette it had loaded, paused
-  mf r3x reload
-    replace the running session with this binary and continue playback where it was
+// HelpText is the plain-text help for mf r3x.
+var HelpText = helpDoc().Plain()
 
-features:
-  show your saved library in the Super+T Musica tab
-  # open
-  mf r3x
-
-  run the player for that center with no terminal; the launcher starts it
-  # serve
-  mf r3x serve
-
-  play a specific track immediately in the terminal player
-  # play <track>
-  mf r3x play ~/Music/song.mp3
-
-  use a directory for one run of the terminal player without changing saved config
-  # open <music_dir>
-  mf r3x open ~/Music
-
-  open the user config in your editor
-  # config
-  mf r3x config
-`
+// WriteHelp renders formatted help to out.
+func WriteHelp(out io.Writer) {
+	helpDoc().Render(out)
+}

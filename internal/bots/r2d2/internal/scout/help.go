@@ -5,52 +5,52 @@ import (
 	"io"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/clihelp"
 )
 
-const helpText = `mf r2d2 runs these apps.
-
-Usage:
-  mf r2d2 ast [args...]
-  mf r2d2 clippy [text...]
-  mf r2d2 deport list|<port>
-  mf r2d2 dirt [<path>]
-  mf r2d2 gcal [args...]
-  mf r2d2 gmail [args...]
-  mf r2d2 idealake [args...]
-  mf r2d2 mess [tidy [add <path> [-b <branch>]]]
-  mf r2d2 notify [-u <urgency>] heading "<title>" body "<message>"
-  mf r2d2 pass <vault> <item> [args...]
-  mf r2d2 slack [args...]
-  mf r2d2 tunnel add|remove|list|start|stop|status|logs|run
-  mf r2d2 version [bump patch|minor|major | check [--root <dir>]]
-  mf r2d2 usage [prefix]
-  mf r2d2 help [-f <category> [feature]]
-
-`
-
-const helpFoot = `mf r2d2 help -f <category> explains that category.
-mf r2d2 help -f ast <feature> explains one ast command.
-`
-
-const appText = `apps:
-  ast       AST-aware edits, trace, and the agent boundary
-  clippy    copy a multiline text to the clipboard
-  deport    free a safe external port
-  dirt      every dirty git repository under home or one path
-  gcal      Google Calendar across presets
-  gmail     Gmail send, list, spam clean, and the hourly timer
-  idealake  ideas by topic, ranked by meaning
-  mess      linked worktrees to tidy, and what is blocked until then
-  notify    send an omarchy-shell toast
-  pass      1Password vaults and items
-  slack     Slack messages across presets
-  tunnel    Cloudflare Tunnel routes for ryangerardwilson.com
-`
+func helpDoc() clihelp.Doc {
+	return clihelp.Doc{
+		Name:    "mf r2d2",
+		Version: version.Version,
+		Summary: "Millennium Falcon tooling bot.",
+		Usage:   []string{"mf r2d2 <app> [args...]"},
+		Sections: []clihelp.Section{
+			{
+				Title: "Apps",
+				Rows: []clihelp.Row{
+					{Command: "ast [args...]", Summary: "AST-aware edits, trace, and the agent boundary"},
+					{Command: "clippy [text...]", Summary: "Copy multiline text to the clipboard"},
+					{Command: "deport list|<port>", Summary: "Free a safe external port"},
+					{Command: "dirt [<path>]", Summary: "Every dirty git repository under home or one path"},
+					{Command: "gcal [args...]", Summary: "Google Calendar across presets"},
+					{Command: "gmail [args...]", Summary: "Gmail send, list, spam clean, and the hourly timer"},
+					{Command: "idealake [args...]", Summary: "Ideas by topic, ranked by meaning"},
+					{Command: "mess [tidy [add <path>]]", Summary: "Linked worktrees to tidy, and what is blocked until then"},
+					{Command: "notify [-u <level>] heading ... body", Summary: "Send an omarchy-shell toast"},
+					{Command: "pass <vault> <item> [args...]", Summary: "1Password vaults and items"},
+					{Command: "slack [args...]", Summary: "Slack messages across presets"},
+					{Command: "tunnel <add|remove|list|start|stop>", Summary: "Cloudflare Tunnel routes for ryangerardwilson.com"},
+				},
+			},
+			{
+				Title: "Meta",
+				Rows: []clihelp.Row{
+					{Command: "version [bump|check]", Summary: "Print, bump, or verify the release version"},
+					{Command: "usage [prefix]", Summary: "Inspect recorded command usage"},
+					{Command: "help [-f <category> [feature]]", Summary: "Show help for an app or one ast command"},
+				},
+			},
+		},
+		Hints: []string{
+			"Run `mf r2d2 help -f <app>` for full app help.",
+			"Run `mf r2d2 help -f ast <feature>` for one ast command.",
+		},
+	}
+}
 
 func writeHelp(w io.Writer) {
-	fmt.Fprint(w, helpText)
-	fmt.Fprint(w, appText)
-	fmt.Fprint(w, helpFoot)
+	helpDoc().Render(w)
 }
 
 func helpArgs(args []string, stdout, stderr io.Writer) int {

@@ -11,6 +11,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/clihelp"
+	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
 const (
@@ -21,37 +24,32 @@ const (
 	SourcePath = "keyd/keyd.config"
 )
 
-const HelpText = `mf km
-edit, install, and inspect the keyd sticky-keys config; its source is
-keyd/keyd.config in a millennium-falcon checkout
+func helpDoc() clihelp.Doc {
+	return clihelp.Doc{
+		Name:    "mf km",
+		Version: version.Version,
+		Summary: "Edit, install, and inspect the keyd sticky-keys config (keyd/keyd.config).",
+		Usage:   []string{"mf km <command> [args...]"},
+		Sections: []clihelp.Section{
+			{
+				Title: "Commands",
+				Rows: []clihelp.Row{
+					{Command: "config [<checkout>]", Summary: "Open keyd/keyd.config in your editor"},
+					{Command: "apply [<checkout>]", Summary: "Install committed keyd/keyd.config into /etc/keyd and reload"},
+					{Command: "status", Summary: "Inspect the live keyd service status"},
+					{Command: "version", Summary: "Print the installed mf version"},
+					{Command: "upgrade", Summary: "Upgrade mf"},
+					{Command: "help", Summary: "Show this help"},
+				},
+			},
+		},
+	}
+}
 
-global actions:
-  mf km help
-    show this help
-  mf km version
-    print the mf version
-  mf km upgrade
-    upgrade mf
-
-features:
-  open keyd/keyd.config of the checkout (default: the working directory's) in your editor
-  # km config [<checkout>]
-  mf km config
-  mf km config ~/OpenSource/tesseract
-
-  install keyd/keyd.config into /etc/keyd and reload the service; refused unless the
-  checkout's HEAD is an ancestor of origin/main and keyd/keyd.config is committed
-  # km apply [<checkout>]
-  mf km apply
-  mf km apply ~/OpenSource/tesseract
-
-  inspect the current keyd service status
-  # km status
-  mf km status
-`
+var HelpText = helpDoc().Plain()
 
 func WriteHelp(out io.Writer) {
-	_, _ = fmt.Fprint(out, HelpText)
+	helpDoc().Render(out)
 }
 
 type CommandResult struct {

@@ -27,8 +27,8 @@ var reloadSession = session.Reload
 
 func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	switch {
-	case sameArgs(args, "help"):
-		fmt.Fprint(stdout, HelpText)
+	case sameArgs(args, "help") || sameArgs(args, "-h") || sameArgs(args, "--help"):
+		WriteHelp(stdout)
 		return 0
 	case sameArgs(args, "version"):
 		fmt.Fprintln(stdout, version.Version)

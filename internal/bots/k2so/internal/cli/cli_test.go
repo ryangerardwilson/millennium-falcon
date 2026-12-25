@@ -24,13 +24,13 @@ func TestHelpNamesTheHarnessAndLeavesToolsOnC3po(t *testing.T) {
 		t.Fatalf("exit %d %s", code, errb.String())
 	}
 	text := out.String()
-	if !strings.Contains(text, "k2so grok") && !strings.Contains(text, "k2so claude|codex|grok|agy") {
+	if !strings.Contains(text, "claude|codex|grok|agy") {
 		t.Fatalf("help %q", text)
 	}
 	if !strings.Contains(text, "mf r2d2") {
 		t.Fatalf("help does not leave tools on c3po: %q", text)
 	}
-	if !strings.Contains(text, "k2so fork <session> <position> [<agent>]") {
+	if !strings.Contains(text, "fork <session> <position> [<agent>]") {
 		t.Fatalf("help missing fork shape: %q", text)
 	}
 	if strings.Contains(text, "continue") {

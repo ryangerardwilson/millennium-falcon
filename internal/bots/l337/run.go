@@ -11,6 +11,7 @@ import (
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/internal/mcp"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/l337/memory"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/clihelp"
 	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
@@ -318,21 +319,41 @@ func printJSON(v any) error {
 }
 
 func printUsage() {
-	fmt.Print(`mf l337 — shared cross-agent memory for Claude Code, Codex, Grok Build, and Antigravity
-
-Usage:
-  mf l337 index [--cwd <dir>]                     Print bounded global + workspace MEMORY.md index
-  mf l337 search [--scope all|global|workspace] <query>
-  mf l337 get <key>                               Read a stored Markdown memory file
-  mf l337 list [--scope all|global|workspace]     List stored Markdown files
-  mf l337 remember [--scope global|workspace] <note>
-  mf l337 forget [--scope all|global|workspace] <key-or-query>
-  mf l337 harvest [--max-age-hours 120] [--max-sessions 10] [--all] [--json]
-  mf l337 dream [--force] [--scope <scope>]       Consolidate inbox observations into topics
-  mf l337 sync                                    Sync local mirror with nebula s3 bucket l337
-  mf l337 status [--json]                         Show scope counts, dream state, and cursors
-  mf l337 import-grok [--dir <path>]              Import existing ~/.grok/memory-v2 notes
-  mf l337 mcp                                     Run stdio MCP server
-  mf l337 version                                 Print version
-`)
+	clihelp.Doc{
+		Name:    "mf l337",
+		Version: version.Version,
+		Summary: "Shared cross-agent memory for Claude Code, Codex, Grok Build, and Antigravity.",
+		Usage:   []string{"mf l337 <command> [flags]"},
+		Sections: []clihelp.Section{
+			{
+				Title: "Memory",
+				Rows: []clihelp.Row{
+					{Command: "index [--cwd <dir>]", Summary: "Print bounded global + workspace MEMORY.md index"},
+					{Command: "search [--scope <s|all>] <query>", Summary: "Search memories across scopes"},
+					{Command: "get <key>", Summary: "Read a stored Markdown memory file"},
+					{Command: "list [--scope <s|all>]", Summary: "List stored Markdown memory files"},
+					{Command: "remember [--scope <s|global>] <note>", Summary: "Store a new memory note"},
+					{Command: "forget [--scope <s|all>] <key|query>", Summary: "Remove a memory entry"},
+				},
+			},
+			{
+				Title: "Sync & Maintenance",
+				Rows: []clihelp.Row{
+					{Command: "harvest [--max-age-hours N] [--all]", Summary: "Extract observations from recent agent transcripts"},
+					{Command: "dream [--force] [--scope <scope>]", Summary: "Consolidate inbox observations into topic notes"},
+					{Command: "sync", Summary: "Sync local mirror with nebula s3 bucket l337"},
+					{Command: "status [--json]", Summary: "Show scope counts, dream state, and cursors"},
+					{Command: "import-grok [--dir <path>]", Summary: "Import existing ~/.grok/memory-v2 notes"},
+				},
+			},
+			{
+				Title: "Server & Info",
+				Rows: []clihelp.Row{
+					{Command: "mcp", Summary: "Run stdio MCP server"},
+					{Command: "version", Summary: "Print the installed version"},
+					{Command: "help", Summary: "Show this help"},
+				},
+			},
+		},
+	}.Render(os.Stdout)
 }

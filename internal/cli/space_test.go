@@ -213,7 +213,7 @@ func TestRunUsageListsTheSpaceForms(t *testing.T) {
 }
 
 func TestRunHelpListsTheSpaceCommands(t *testing.T) {
-	code, out, _ := runCLI(t, "help")
+	code, out, _ := runCLI(t, "help", "space")
 
 	if code != 0 || !strings.Contains(out, "mf open space") || !strings.Contains(out, "mf space list") || !strings.Contains(out, "mf space move") || !strings.Contains(out, "mf space new") || !strings.Contains(out, "mf space close") {
 		t.Fatalf("help missing the space commands:\n%s", out)

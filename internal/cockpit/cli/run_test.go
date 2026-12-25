@@ -12,7 +12,7 @@ func TestCockpitHelpListsCrusadeAndKMAndExcludesWeb(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	text := out.String()
-	for _, want := range []string{"mf cockpit crusade", "mf cockpit km", "mf c3po", "health", "looptab"} {
+	for _, want := range []string{"mf cockpit", "crusade [args...]", "km [status|help]", "mf c3po", "health", "looptab"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in help:\n%s", want, text)
 		}

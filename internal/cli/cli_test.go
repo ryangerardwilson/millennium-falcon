@@ -20,7 +20,7 @@ func TestRunHelpDoesNotNeedTmux(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("unexpected code: %d stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "mf open picker") {
+	if !strings.Contains(out.String(), "cockpit [screen]") || !strings.Contains(out.String(), "open <picker|browser|space>") {
 		t.Fatalf("help missing command list:\n%s", out.String())
 	}
 }
@@ -104,7 +104,7 @@ func TestRunKMHelpDoesNotPrepareTmux(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("unexpected code: %d stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "mf km config") {
+	if !strings.Contains(out.String(), "mf km") || !strings.Contains(out.String(), "config [<checkout>]") {
 		t.Fatalf("help missing keyd command:\n%s", out.String())
 	}
 }
@@ -153,7 +153,7 @@ func TestHelpListsDesktopCommands(t *testing.T) {
 	var out bytes.Buffer
 	var errOut bytes.Buffer
 
-	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
+	Run([]string{"help", "desktop"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
 	for _, command := range []string{"mf set theme", "mf set font", "mf set background", "mf register plugin", "mf unregister plugin", "mf list desktop", "mf apply desktop", "mf apply rig", "mf apply theme", "mf snapshot desktop", "mf snapshot rig", "mf restore desktop", "mf clean plan", "mf clean disk"} {
 		if !strings.Contains(out.String(), command) {
@@ -169,7 +169,7 @@ func TestHelpListsToolCommands(t *testing.T) {
 	var out bytes.Buffer
 	var errOut bytes.Buffer
 
-	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
+	Run([]string{"help", "tool"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
 	for _, command := range []string{"mf tool list", "mf tool snapshot", "mf tool apply", "mf tool set grok vim", "mf tool set grok memory", "mf tool set grok sidebar", "mf tool set codex theme", "mf tool bind codex", "mf tool unbind codex"} {
 		if !strings.Contains(out.String(), command) {
@@ -187,7 +187,7 @@ func TestHelpListsReboot(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	if !strings.Contains(out.String(), "mf reboot") || !strings.Contains(usage, "mf reboot") {
+	if !strings.Contains(out.String(), "reboot") || !strings.Contains(usage, "mf reboot") {
 		t.Fatal("help or usage is missing mf reboot")
 	}
 }
@@ -196,9 +196,9 @@ func TestHelpListsForkAndNotContinue(t *testing.T) {
 	var out bytes.Buffer
 	var errOut bytes.Buffer
 
-	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
+	Run([]string{"help", "peer"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	if !strings.Contains(out.String(), "mf fork genie 1 claude") || !strings.Contains(usage, "mf fork <session> <position> [<agent>]") {
+	if !strings.Contains(out.String(), "mf fork <session> <position> [<agent>]") || !strings.Contains(usage, "mf fork <session> <position> [<agent>]") {
 		t.Fatalf("help or usage is missing mf fork [<agent>]:\n%s\n%s", out.String(), usage)
 	}
 	if strings.Contains(out.String(), "mf continue") || strings.Contains(usage, "mf continue") {
@@ -217,7 +217,7 @@ func TestHelpListsShutdown(t *testing.T) {
 
 	Run([]string{"help"}, tmux.NewAPI(map[string]string{"HOME": t.TempDir()}), &out, &errOut)
 
-	if !strings.Contains(out.String(), "mf shutdown") || !strings.Contains(usage, "mf shutdown") {
+	if !strings.Contains(out.String(), "shutdown") || !strings.Contains(usage, "mf shutdown") {
 		t.Fatal("help or usage is missing mf shutdown")
 	}
 }

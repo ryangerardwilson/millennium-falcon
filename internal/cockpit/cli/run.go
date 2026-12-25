@@ -16,53 +16,56 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/rec"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/screen"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/skills"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/clihelp"
 	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
-// Help is the Cockpit help.
-var Help = helpUsage + "screens:\n" + screenLines() + "\n" + helpTail
-
-const helpUsage = `mf cockpit is the Millennium Falcon operator terminal.
-Bots are invoked directly via mf r2d2, mf k2so, mf c3po (website), mf r3x (music), and mf l337 (memory).
-
-  mf cockpit
-    open the Cockpit screen menu
-  mf cockpit crusade [args...]
-    outcomes, daily checklist, calendar, boxes, and NLP (defaults to open)
-  mf cockpit km [status|help]
-    configure keyd sticky keys in ~/.mf/config/ship.yaml
-  mf cockpit cyclotree [symbol] [dir]
-  mf cockpit l [path] [flags]
-  mf cockpit o [args...]
-  mf cockpit docs
-  mf cockpit books
-  mf cockpit tunnel
-  mf cockpit pass
-  mf cockpit deport
-  mf cockpit xl [file]
-  mf cockpit looptab [run|now|check|status|inspect|stream|kill|service|list|register|remove|show]
-  mf cockpit slack
-  mf cockpit health
-  mf cockpit rec [start|pause|resume|stop|focus|quit|status|toggle]
-  mf cockpit skills [save|remove|rename|list|get|promote|sync]
-  mf cockpit l337
-  mf cockpit version
-  mf cockpit help
-
-`
-
-const helpTail = `A pipe prints this text. A terminal opens the menu. j and k move, Enter
-and l open the screen, and q quits. Inside a screen, h goes back and l
-opens the row. Website copy management lives in mf c3po.
-`
-
-func screenLines() string {
-	var b strings.Builder
-	for _, s := range screen.Screens {
-		b.WriteString("  " + s.Line() + "\n")
-	}
-	return b.String()
+var screenArgHints = map[string]string{
+	"crusade":   "[args...]",
+	"km":        "[status|help]",
+	"cyclotree": "[symbol] [dir]",
+	"l":         "[path] [flags]",
+	"o":         "[args...]",
+	"xl":        "[file]",
+	"looptab":   "[cmd]",
+	"rec":       "[cmd]",
+	"skills":    "[cmd]",
 }
+
+func helpDoc() clihelp.Doc {
+	rows := make([]clihelp.Row, 0, len(screen.Screens))
+	for _, sc := range screen.Screens {
+		cmd := sc.Name
+		if hint, ok := screenArgHints[sc.Name]; ok {
+			cmd += " " + hint
+		}
+		rows = append(rows, clihelp.Row{Command: cmd, Summary: sentenceCase(sc.Blurb)})
+	}
+	return clihelp.Doc{
+		Name:    "mf cockpit",
+		Version: version.Version,
+		Summary: "Millennium Falcon operator terminal.",
+		Usage:   []string{"mf cockpit [screen] [args...]"},
+		Sections: []clihelp.Section{
+			{Title: "Screens", Rows: rows},
+			{
+				Title: "Actions",
+				Rows: []clihelp.Row{
+					{Command: "(no args)", Summary: "Open the interactive Cockpit menu on a TTY"},
+					{Command: "version", Summary: "Print the installed version"},
+					{Command: "help", Summary: "Show this help"},
+				},
+			},
+		},
+		Hints: []string{
+			"Navigation: `j`/`k` move, `Enter`/`l` open, `h` back, `q` quit.",
+			"Bots run directly via `mf r2d2`, `mf k2so`, `mf c3po` (website), `mf r3x` (music), and `mf l337` (memory).",
+		},
+	}
+}
+
+// Help is the plain-text Cockpit help.
+var Help = helpDoc().Plain()
 
 // Run dispatches one Cockpit screen.
 func Run(args []string, stdout, stderr io.Writer) int {
@@ -74,11 +77,11 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		if code, opened := menu.Run(stdout, stderr); opened {
 			return code
 		}
-		_, _ = fmt.Fprint(stdout, Help)
+		helpDoc().Render(stdout)
 		return 0
 	}
 	if helpWord(rest[0]) {
-		_, _ = fmt.Fprint(stdout, Help)
+		helpDoc().Render(stdout)
 		return 0
 	}
 	if versionWord(rest[0]) && len(rest) == 1 {
@@ -113,17 +116,24 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return l337screen.Run(rest[1:], stdout, stderr)
 	}
 	if !screen.Known(name) {
-		_, _ = fmt.Fprintf(stderr, "unknown screen %q\n", name)
-		_, _ = fmt.Fprint(stderr, Help)
+		_, _ = fmt.Fprintf(stderr, "unknown screen %q\n\n", name)
+		helpDoc().Render(stderr)
 		return 2
 	}
 	return screen.Launch(name, rest[1:], stdout, stderr)
 }
 
-func helpWord(word string) bool {
-	return word == "help" || word == "-h" || word == "--help"
+func helpWord(arg string) bool {
+	return arg == "help" || arg == "-h" || arg == "--help"
 }
 
-func versionWord(word string) bool {
-	return word == "version" || word == "--version" || word == "-v"
+func versionWord(arg string) bool {
+	return arg == "version" || arg == "-v" || arg == "--version"
+}
+
+func sentenceCase(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

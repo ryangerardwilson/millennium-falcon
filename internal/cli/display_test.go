@@ -170,7 +170,7 @@ func TestRunDisplayWatchAppliesTheMirrorAndStopsWithItsSocket(t *testing.T) {
 
 func TestRunUsageAndHelpListTheDisplayForms(t *testing.T) {
 	_, _, errOut := runCLI(t, "open", "nowhere")
-	_, help, _ := runCLI(t, "help")
+	_, help, _ := runCLI(t, "help", "space")
 	for _, form := range []string{"mf display watch", "mf display status", "mf display pin"} {
 		if !strings.Contains(errOut, form) || !strings.Contains(help, form) {
 			t.Fatalf("usage or help missing %q", form)

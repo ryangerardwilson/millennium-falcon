@@ -100,7 +100,7 @@ func TestUsageStoreFailureDoesNotChangeExit(t *testing.T) {
 
 func TestHelpNamesUsage(t *testing.T) {
 	out, code := call("c3po", "help")
-	if code != 0 || !bytes.Contains(out, []byte("mf r2d2 usage")) {
+	if code != 0 || !bytes.Contains(out, []byte("usage [prefix]")) {
 		t.Fatalf("help %d\n%s", code, out)
 	}
 }
