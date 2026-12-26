@@ -28,6 +28,7 @@ ShellRoot {
     readonly property color hairline: Qt.rgba(1, 1, 1, 0.18)
     readonly property var system: barData.system || ({})
     readonly property var looptab: barData.looptab || ({ running: false, count: 0, jobs: [] })
+    readonly property var gmail: barData.gmail || ({ running: false, task: "", started_at: "" })
     readonly property var agents: barData.agents || ({ total: 0, working: 0, idle: 0, sessions: [] })
     readonly property var usage: barData.usage || ({})
 
@@ -135,6 +136,10 @@ ShellRoot {
         const tokens = [];
         for (let i = 0; i < activeJobs.length; i++)
             tokens.push("[" + root.looptabProcessName(activeJobs[i], i) + ":" + root.formatLooptabElapsed(root.looptabElapsedMillis(activeJobs[i])) + "]");
+        if (root.gmail && root.gmail.running === true) {
+            const label = String(root.gmail.task || "gmail clean").trim() || "gmail clean";
+            tokens.push("[" + label + ":" + root.formatLooptabElapsed(root.looptabElapsedMillis({ started_at: root.gmail.started_at })) + "]");
+        }
         return tokens.join(" ");
     }
 
@@ -567,7 +572,7 @@ ShellRoot {
         property int total: Number(root.agents.total || 0)
         property int working: Number(root.agents.working || 0)
         property int idle: Number(root.agents.idle || 0)
-        property bool looptabActive: jobs.length > 0
+        property bool looptabActive: jobs.length > 0 || (root.gmail && root.gmail.running === true)
         property bool tmActive: working > 0
         property bool active: looptabActive || tmActive
         property string looptabStatus: root.looptabStatusText(jobs)

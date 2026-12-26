@@ -219,7 +219,7 @@ func TestUnits(t *testing.T) {
 		"tunnel.service":             OK,
 		"mf-looptab.service":         Down,
 		"antibloat-observer.service": Down,
-		"gmail.timer":                OK,
+		"mf-gmail.timer":             OK,
 		"nebula-keep.timer":          Waiting,
 		"mf-slack.timer":             Down,
 		"mf-restore.service":         Down,
@@ -236,8 +236,8 @@ func TestUnits(t *testing.T) {
 
 func TestTimerNeverRunAndNothingScheduledIsDown(t *testing.T) {
 	f := healthy()
-	f.units["gmail.timer"] = Unit{Load: "loaded", Active: "active", Sub: "waiting", Result: "success"}
-	if got := rowNamed(t, Check(context.Background(), f, now), "gmail.timer"); got.State != Down {
+	f.units["mf-gmail.timer"] = Unit{Load: "loaded", Active: "active", Sub: "waiting", Result: "success"}
+	if got := rowNamed(t, Check(context.Background(), f, now), "mf-gmail.timer"); got.State != Down {
 		t.Fatalf("%+v", got)
 	}
 }

@@ -12,6 +12,8 @@ const unreadQuery = "is:unread -in:sent"
 
 // tidy trashes mail that matches each preset's spam list.
 func (e Env) tidy() (int, error) {
+	doneStatus := e.beginRunStatus("gmail tidy")
+	defer doneStatus()
 	app, err := e.load()
 	if err != nil {
 		return 0, err

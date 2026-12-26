@@ -8,11 +8,18 @@ import (
 	"strings"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/gmail/internal/errs"
+	coreconfig "github.com/ryangerardwilson/millennium-falcon/internal/core/config"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/paths"
+)
+
+const (
+	gmailServiceUnit = "mf-gmail.service"
+	gmailTimerUnit   = "mf-gmail.timer"
 )
 
 func (e Env) timer(params []string) (int, error) {
 	if len(params) != 1 || !word(params[0], "install", "disable", "status") {
-		return 0, errs.Usage("Use: c3po gmail timer install|disable|status")
+		return 0, errs.Usage("Use: mf r2d2 gmail timer install|disable|status")
 	}
 	switch params[0] {
 	case "install":
@@ -24,36 +31,69 @@ func (e Env) timer(params []string) (int, error) {
 	}
 }
 
+func (e Env) loadBackgroundConfig() (coreconfig.GmailBackgroundConfig, error) {
+	layout := paths.Resolve(e.home())
+	cfg, err := coreconfig.LoadR2D2(layout)
+	if err != nil {
+		return coreconfig.GmailBackgroundConfig{}, err
+	}
+	_, _, _, _, mode := cfg.Gmail.Background.Effective()
+	if mode != "spam_clean" && mode != "tidy" {
+		return coreconfig.GmailBackgroundConfig{}, errs.Usage("invalid gmail.background.mode %q (want spam_clean or tidy)", mode)
+	}
+	return cfg.Gmail.Background, nil
+}
+
+func (e Env) cleanupLegacyTimer() {
+	_, _ = e.systemctlLoose("disable", "--now", "gmail.timer", "gmail.service")
+	dir := filepath.Join(e.home(), ".config", "systemd", "user")
+	_ = os.Remove(filepath.Join(dir, "gmail.timer"))
+	_ = os.Remove(filepath.Join(dir, "gmail.service"))
+}
+
 func (e Env) installTimer() (int, error) {
-	if err := e.writeTimerUnits(); err != nil {
+	bg, err := e.loadBackgroundConfig()
+	if err != nil {
 		return 0, err
 	}
+	if err := e.writeTimerUnits(bg); err != nil {
+		return 0, err
+	}
+	e.cleanupLegacyTimer()
 	if _, err := e.systemctl("daemon-reload"); err != nil {
 		return 0, err
 	}
-	if _, err := e.systemctl("enable", "gmail.timer"); err != nil {
+	enabled, interval, onCalendar, _, mode := bg.Effective()
+	if !enabled {
+		_, _ = e.systemctlLoose("disable", "--now", gmailTimerUnit)
+		fmt.Fprintln(e.Stdout, "timer disabled by config: "+gmailTimerUnit)
+		return 0, nil
+	}
+	if _, err := e.systemctl("enable", gmailTimerUnit); err != nil {
 		return 0, err
 	}
-	if _, err := e.systemctl("restart", "gmail.timer"); err != nil {
+	if _, err := e.systemctl("restart", gmailTimerUnit); err != nil {
 		return 0, err
 	}
-	fmt.Fprintln(e.Stdout, "timer enabled: gmail.timer")
+	sched := interval
+	if onCalendar != "" {
+		sched = onCalendar
+	}
+	fmt.Fprintf(e.Stdout, "timer enabled: %s (mode=%s schedule=%s)\n", gmailTimerUnit, mode, sched)
 	return 0, nil
 }
 
 func (e Env) disableTimer() (int, error) {
-	if err := e.writeTimerUnits(); err != nil {
+	e.cleanupLegacyTimer()
+	if _, err := e.systemctl("disable", "--now", gmailTimerUnit); err != nil {
 		return 0, err
 	}
-	if _, err := e.systemctl("disable", "--now", "gmail.timer"); err != nil {
-		return 0, err
-	}
-	fmt.Fprintln(e.Stdout, "timer disabled: gmail.timer")
+	fmt.Fprintln(e.Stdout, "timer disabled: "+gmailTimerUnit)
 	return 0, nil
 }
 
 func (e Env) timerStatus() (int, error) {
-	out, err := e.systemctl("status", "gmail.timer")
+	out, err := e.systemctl("status", gmailTimerUnit)
 	if err != nil {
 		return 0, err
 	}
@@ -62,7 +102,7 @@ func (e Env) timerStatus() (int, error) {
 }
 
 func (e Env) timerState() string {
-	out, err := e.systemctlLoose("is-active", "gmail.timer")
+	out, err := e.systemctlLoose("is-active", gmailTimerUnit)
 	if err != nil || strings.TrimSpace(out) == "" {
 		return "unknown"
 	}
@@ -93,75 +133,79 @@ func (e Env) runSystemctl(args []string) (string, error) {
 	return e.Systemctl(args)
 }
 
-func (e Env) writeTimerUnits() error {
+func (e Env) writeTimerUnits(bg coreconfig.GmailBackgroundConfig) error {
 	dir := filepath.Join(e.home(), ".config", "systemd", "user")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	_, interval, onCalendar, bootDelay, mode := bg.Effective()
 	bin := e.c3poBin()
-	script := "if " + gmailRun(bin) + "; then " + notifyCall(bin, "Hourly spam clean finished successfully", false) + `; else rc=$?; ` + notifyCall(bin, "Hourly spam clean failed", true) + `; exit "$rc"; fi`
+	execLine := gmailRun(bin, mode)
 	service := strings.Join([]string{
 		"[Unit]",
-		"Description=gmail spam clean all presets",
+		"Description=Millennium Falcon Gmail background cleaner",
+		"After=network-online.target",
 		"",
 		"[Service]",
 		"Type=oneshot",
-		"ExecStart=/usr/bin/env bash -lc " + shellQuote(script),
+		"ExecStart=" + execLine,
 		"",
 	}, "\n")
-	timer := strings.Join([]string{
+
+	timerLines := []string{
 		"[Unit]",
-		"Description=Run gmail spam clean hourly",
+		"Description=Run Millennium Falcon Gmail background cleaner",
 		"",
 		"[Timer]",
-		"OnBootSec=5m",
-		"OnActiveSec=5m",
-		"OnUnitActiveSec=1h",
+	}
+	if strings.TrimSpace(onCalendar) != "" {
+		timerLines = append(timerLines, "OnCalendar="+strings.TrimSpace(onCalendar))
+	} else {
+		timerLines = append(timerLines,
+			"OnBootSec="+bootDelay,
+			"OnActiveSec="+bootDelay,
+			"OnUnitActiveSec="+interval,
+		)
+	}
+	timerLines = append(timerLines,
 		"Persistent=true",
+		"Unit="+gmailServiceUnit,
 		"",
 		"[Install]",
 		"WantedBy=timers.target",
 		"",
-	}, "\n")
-	if err := os.WriteFile(filepath.Join(dir, "gmail.service"), []byte(service), 0o644); err != nil {
+	)
+	timer := strings.Join(timerLines, "\n")
+	if err := os.WriteFile(filepath.Join(dir, gmailServiceUnit), []byte(service), 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "gmail.timer"), []byte(timer), 0o644)
+	return os.WriteFile(filepath.Join(dir, gmailTimerUnit), []byte(timer), 0o644)
 }
 
-func gmailRun(bin string) string {
-	if filepath.Base(bin) == "mf" {
-		return shellQuote(bin) + " r2d2 gmail spam clean"
+func gmailRun(bin, mode string) string {
+	sub := "spam clean"
+	if mode == "tidy" {
+		sub = "tidy"
 	}
-	return shellQuote(bin) + " gmail spam clean"
+	if filepath.Base(bin) == "mf" {
+		return shellQuote(bin) + " r2d2 gmail " + sub
+	}
+	return shellQuote(bin) + " gmail " + sub
 }
 
 func (e Env) c3poBin() string {
 	if e.C3po != "" {
 		return e.C3po
 	}
-	return "c3po"
-}
-
-// notifyCall is the unit's toast. It runs c3po notify from the same binary
-// as the spam clean. Only a failure passes --urgency critical.
-func notifyCall(bin, body string, critical bool) string {
-	flag := ""
-	if critical {
-		flag = "--urgency critical "
-	}
-	if filepath.Base(bin) == "mf" {
-		return shellQuote(bin) + " r2d2 notify " + flag + "heading 'gmail' body " + shellQuote(body)
-	}
-	return shellQuote(bin) + " notify " + flag + "heading 'gmail' body " + shellQuote(body)
+	return "mf"
 }
 
 func shellQuote(s string) string {
 	if s == "" {
 		return "''"
 	}
-	if !strings.ContainsAny(s, " \t\n'\"\\$`;&|()<>") {
+	if !strings.ContainsAny(s, " \t\n'\"\\$`!*?[]{}();&|<>") {
 		return s
 	}
-	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
+	return "'" + strings.ReplaceAll(s, "'", "'\"'\"") + "'"
 }

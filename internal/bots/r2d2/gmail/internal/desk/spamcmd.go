@@ -13,6 +13,8 @@ import (
 )
 
 func (e Env) spamCleanAll() (int, error) {
+	doneStatus := e.beginRunStatus("gmail clean")
+	defer doneStatus()
 	app, err := e.load()
 	if err != nil {
 		return 0, err

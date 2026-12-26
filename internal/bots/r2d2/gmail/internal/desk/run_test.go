@@ -127,11 +127,17 @@ func TestDraftDoesNotSend(t *testing.T) {
 	}
 }
 
-func TestTimerUnitUsesC3PO(t *testing.T) {
+func TestTimerUnitUsesMFGmailConfigWithoutNotify(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("MF_ROOT", filepath.Join(home, ".mf"))
+	cfgDir := filepath.Join(home, ".mf", "config", "bots", "r2d2")
+	_ = os.MkdirAll(cfgDir, 0o755)
+	_ = os.WriteFile(filepath.Join(cfgDir, "config.yaml"), []byte("version: 1\ngmail:\n  background:\n    enabled: true\n    interval: 45m\n    on_boot_delay: 3m\n    mode: spam_clean\n"), 0o644)
+
 	var calls []string
 	e := testEnv(t, nil)
 	e.Home = home
+	e.C3po = "/home/u/.local/bin/mf"
 	e.Systemctl = func(args []string) (string, error) {
 		calls = append(calls, strings.Join(args, " "))
 		return "active\n", nil
@@ -141,23 +147,23 @@ func TestTimerUnitUsesC3PO(t *testing.T) {
 	if code := e.RunCode([]string{"timer", "install"}); code != 0 {
 		t.Fatalf("install %d %s", code, err.String())
 	}
-	body, readErr := os.ReadFile(filepath.Join(home, ".config", "systemd", "user", "gmail.service"))
-	if readErr != nil || !strings.Contains(string(body), "gmail spam clean") {
-		t.Fatalf("unit %s %v", body, readErr)
+	svcBody, readErr := os.ReadFile(filepath.Join(home, ".config", "systemd", "user", "mf-gmail.service"))
+	if readErr != nil || !strings.Contains(string(svcBody), "r2d2 gmail spam clean") {
+		t.Fatalf("service %s %v", svcBody, readErr)
 	}
-	unit := string(body)
-	for _, want := range []string{" notify heading ", " notify --urgency critical heading ", "Hourly spam clean failed"} {
-		if !strings.Contains(unit, want) {
-			t.Fatalf("unit missing %q\n%s", want, unit)
-		}
-	}
-	for _, gone := range []string{"notify()", "notify-send", "quickshell"} {
+	unit := string(svcBody)
+	for _, gone := range []string{"notify", "notify-send", "quickshell"} {
 		if strings.Contains(unit, gone) {
-			t.Fatalf("unit still has %q\n%s", gone, unit)
+			t.Fatalf("service must not use %q (top bar shows status instead)\n%s", gone, unit)
 		}
 	}
-	if strings.Join(calls, "|") != "daemon-reload|enable gmail.timer|restart gmail.timer" {
-		t.Fatalf("calls %v", calls)
+	timerBody, readErr := os.ReadFile(filepath.Join(home, ".config", "systemd", "user", "mf-gmail.timer"))
+	if readErr != nil || !strings.Contains(string(timerBody), "OnUnitActiveSec=45m") || !strings.Contains(string(timerBody), "OnBootSec=3m") {
+		t.Fatalf("timer %s %v", timerBody, readErr)
+	}
+	wantCalls := "disable --now gmail.timer gmail.service|daemon-reload|enable mf-gmail.timer|restart mf-gmail.timer"
+	if strings.Join(calls, "|") != wantCalls {
+		t.Fatalf("calls = %q, want %q", strings.Join(calls, "|"), wantCalls)
 	}
 }
 

@@ -59,6 +59,7 @@ type Options struct {
 	Crypt       CryptClient
 	GH          GHClient
 	SyncSkills  func() error
+	SyncL337    func() error
 	LookPath    func(string) (string, error)
 }
 
@@ -139,6 +140,16 @@ func Execute(opts Options) Report {
 	if opts.SyncSkills == nil {
 		opts.SyncSkills = skillstore.SyncDefault
 	}
+	if opts.SyncL337 == nil {
+		mfBin := opts.MFBin
+		opts.SyncL337 = func() error {
+			cmd := exec.Command(mfBin, "l337", "sync")
+			if out, err := cmd.CombinedOutput(); err != nil {
+				return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+			}
+			return nil
+		}
+	}
 
 	ensureBaseDirs(opts.Layout, &rep)
 	nebulaOK := hasCommand(opts.LookPath, "nebula")
@@ -147,6 +158,7 @@ func Execute(opts Options) Report {
 	}
 	if !opts.SkipRestore {
 		restoreConfigIfMissing(opts.Layout, opts.S3, nebulaOK, &rep)
+		syncL337IfReady(opts.SyncL337, nebulaOK, &rep)
 	}
 	mirrorGmailSignatures(opts.Layout)
 	ensureLooptab(opts.Layout, &rep)
@@ -238,4 +250,15 @@ func syncSkillsIfReady(look func(string) (string, error), syncFn func() error, n
 		return
 	}
 	rep.Actions = append(rep.Actions, "skills: synced public and private skills into ~/.agents/skills")
+}
+
+func syncL337IfReady(syncFn func() error, nebulaOK bool, rep *Report) {
+	if !nebulaOK || syncFn == nil {
+		return
+	}
+	if err := syncFn(); err != nil {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("l337 sync skipped: %v", err))
+		return
+	}
+	rep.Actions = append(rep.Actions, "l337: synced cross-agent memory with Nebula S3")
 }

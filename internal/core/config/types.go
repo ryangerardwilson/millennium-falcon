@@ -79,6 +79,39 @@ type ASTEnforcement struct {
 type GmailConfig struct {
 	DefaultPreset string                  `yaml:"default_preset,omitempty"`
 	Accounts      map[string]GmailAccount `yaml:"accounts,omitempty"`
+	Background    GmailBackgroundConfig   `yaml:"background,omitempty"`
+}
+
+// GmailBackgroundConfig configures the standalone mf-gmail systemd timer
+// (independent of Looptab).
+type GmailBackgroundConfig struct {
+	Enabled     *bool  `yaml:"enabled,omitempty"`
+	Interval    string `yaml:"interval,omitempty"`
+	OnCalendar  string `yaml:"on_calendar,omitempty"`
+	OnBootDelay string `yaml:"on_boot_delay,omitempty"`
+	Mode        string `yaml:"mode,omitempty"`
+}
+
+// Effective resolves defaults for GmailBackgroundConfig.
+func (g GmailBackgroundConfig) Effective() (enabled bool, interval, onCalendar, bootDelay, mode string) {
+	enabled = true
+	if g.Enabled != nil {
+		enabled = *g.Enabled
+	}
+	interval = g.Interval
+	if interval == "" {
+		interval = "1h"
+	}
+	onCalendar = g.OnCalendar
+	bootDelay = g.OnBootDelay
+	if bootDelay == "" {
+		bootDelay = "5m"
+	}
+	mode = g.Mode
+	if mode == "" {
+		mode = "spam_clean"
+	}
+	return enabled, interval, onCalendar, bootDelay, mode
 }
 
 // GmailAccount describes one Gmail preset without secrets.

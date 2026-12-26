@@ -292,8 +292,8 @@ activate_systemd_user_units() {
   [[ "${TM_INSTALL_ACTIVATE_SYSTEMD:-1}" == "1" ]] || return 0
   command -v systemctl >/dev/null 2>&1 || return 0
   systemctl --user daemon-reload >/dev/null 2>&1 || return 0
-  systemctl --user disable --now tm-restore.service tm-snapshot.timer c3po-snapshot.timer tesseract-restore.service tesseract-snapshot.timer tesseract-sleep-snapshot.service tesseract-display.service tesseract-clean.timer tesseract-slack.timer looptab.service genesys.timer genesys-home-snapshot.timer >/dev/null 2>&1 || true
-  rm -rf "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer" "$SYSTEMD_USER_DIR/c3po-snapshot.service" "$SYSTEMD_USER_DIR/c3po-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-restore.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-display.service" "$SYSTEMD_USER_DIR/tesseract-clean.service" "$SYSTEMD_USER_DIR/tesseract-clean.timer" "$SYSTEMD_USER_DIR/tesseract-slack.service" "$SYSTEMD_USER_DIR/tesseract-slack.timer" "$SYSTEMD_USER_DIR/looptab.service" "$SYSTEMD_USER_DIR/genesys.service" "$SYSTEMD_USER_DIR/genesys.timer" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service" "$SYSTEMD_USER_DIR/genesys-home-snapshot.timer" "$SYSTEMD_USER_DIR/genesys-alert@.service" "$SYSTEMD_USER_DIR/genesys.service.d" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service.d"
+  systemctl --user disable --now tm-restore.service tm-snapshot.timer c3po-snapshot.timer tesseract-restore.service tesseract-snapshot.timer tesseract-sleep-snapshot.service tesseract-display.service tesseract-clean.timer tesseract-slack.timer looptab.service genesys.timer genesys-home-snapshot.timer gmail.timer gmail.service >/dev/null 2>&1 || true
+  rm -rf "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer" "$SYSTEMD_USER_DIR/c3po-snapshot.service" "$SYSTEMD_USER_DIR/c3po-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-restore.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-display.service" "$SYSTEMD_USER_DIR/tesseract-clean.service" "$SYSTEMD_USER_DIR/tesseract-clean.timer" "$SYSTEMD_USER_DIR/tesseract-slack.service" "$SYSTEMD_USER_DIR/tesseract-slack.timer" "$SYSTEMD_USER_DIR/looptab.service" "$SYSTEMD_USER_DIR/genesys.service" "$SYSTEMD_USER_DIR/genesys.timer" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service" "$SYSTEMD_USER_DIR/genesys-home-snapshot.timer" "$SYSTEMD_USER_DIR/genesys-alert@.service" "$SYSTEMD_USER_DIR/genesys.service.d" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service.d" "$SYSTEMD_USER_DIR/gmail.service" "$SYSTEMD_USER_DIR/gmail.timer"
   systemctl --user enable mf-restore.service mf-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user reset-failed mf-restore.service mf-snapshot.service >/dev/null 2>&1 || true
   systemctl --user start mf-restore.service >/dev/null 2>&1 || true
@@ -306,6 +306,7 @@ activate_systemd_user_units() {
   systemctl --user start mf-clean.timer >/dev/null 2>&1 || true
   systemctl --user enable mf-looptab.service >/dev/null 2>&1 || true
   systemctl --user restart mf-looptab.service >/dev/null 2>&1 || true
+  "$HOME/.local/bin/mf" r2d2 gmail timer install >/dev/null 2>&1 || true
 }
 
 # installer_root is the directory this script runs from. In a checkout it

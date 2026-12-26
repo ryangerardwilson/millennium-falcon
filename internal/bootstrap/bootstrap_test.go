@@ -120,6 +120,7 @@ func TestFreshLaptopBootstrapLoadsAllCredentialsFromCryptWithZeroPostBootstrap(t
 
 	gh := &fakeGH{}
 	synced := false
+	l337Synced := false
 	rep := Execute(Options{
 		Layout:     paths.Resolve(home),
 		S3:         s3,
@@ -127,12 +128,13 @@ func TestFreshLaptopBootstrapLoadsAllCredentialsFromCryptWithZeroPostBootstrap(t
 		GH:         gh,
 		LookPath:   func(name string) (string, error) { return "/usr/bin/" + name, nil },
 		SyncSkills: func() error { synced = true; return nil },
+		SyncL337:   func() error { l337Synced = true; return nil },
 	})
 	if len(rep.Warnings) != 0 {
 		t.Fatalf("unexpected warnings: %v", rep.Warnings)
 	}
-	if s3.gets != 1 || !synced || gh.logins != 1 || gh.token != "ghp_fake_pat" {
-		t.Fatalf("gets=%d synced=%v gh=%+v", s3.gets, synced, gh)
+	if s3.gets != 1 || !synced || !l337Synced || gh.logins != 1 || gh.token != "ghp_fake_pat" {
+		t.Fatalf("gets=%d synced=%v l337=%v gh=%+v", s3.gets, synced, l337Synced, gh)
 	}
 
 	// Verify every single credential, SSH file, secret mirror, config, and harness file exists.
@@ -175,6 +177,7 @@ func TestFreshLaptopBootstrapLoadsAllCredentialsFromCryptWithZeroPostBootstrap(t
 		GH:         gh,
 		LookPath:   func(name string) (string, error) { return "/usr/bin/" + name, nil },
 		SyncSkills: func() error { return nil },
+		SyncL337:   func() error { return nil },
 	})
 	if s3.gets != 1 || crypt.gets != prevCryptGets || gh.logins != 1 || len(rep2.Warnings) != 0 {
 		t.Fatalf("second run not idempotent: s3=%d crypt=%d->%d gh=%d warns=%v", s3.gets, prevCryptGets, crypt.gets, gh.logins, rep2.Warnings)
