@@ -37,7 +37,7 @@ func run(args []string) int {
 			return r3xcli.Command(args[1:], os.Stdin, os.Stdout, os.Stderr)
 		case "l337":
 			return l337.Run(args[1:])
-		case "cockpit":
+		case "cockpit", "cp":
 			return cockpit.Run(args[1:], os.Stdout, os.Stderr)
 		}
 	}

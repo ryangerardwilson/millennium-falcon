@@ -45,7 +45,7 @@ func helpDoc() clihelp.Doc {
 		Name:    "mf cockpit",
 		Version: version.Version,
 		Summary: "Millennium Falcon operator terminal.",
-		Usage:   []string{"mf cockpit [screen] [args...]"},
+		Usage:   []string{"mf cockpit [screen] [args...]", "mf cp [screen] [args...]"},
 		Sections: []clihelp.Section{
 			{Title: "Screens", Rows: rows},
 			{

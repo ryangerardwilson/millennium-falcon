@@ -13,7 +13,6 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
 )
 
-
 const (
 	styleTitle  = "\x1b[1m"
 	styleActive = "\x1b[1;97m"
@@ -89,6 +88,7 @@ type model struct {
 	syncManual bool
 	syncCancel context.CancelFunc
 	retryEvery time.Duration
+	watchEvery time.Duration
 	// editor and workbook build the command that opens a document; run
 	// gives it the terminal and waits.
 	editor   func(path string) *exec.Cmd
@@ -112,7 +112,6 @@ func newModel() *model {
 	m.refreshPending()
 	return m
 }
-
 
 type pressed struct {
 	key string
@@ -229,7 +228,6 @@ func (m *model) settle() {
 		}
 	}
 }
-
 
 func (m *model) handleKey(key string) bool {
 	if m.field != fieldNone {
@@ -353,7 +351,6 @@ func (m *model) startMove() {
 	}
 	m.ask(fieldMove, "")
 }
-
 
 func (m *model) fieldKey(key string) {
 	switch key {
@@ -505,12 +502,30 @@ func (m *model) open(row entry) {
 		command = m.workbook
 	}
 	cmd := command(local)
-	if err := m.run(cmd); err != nil {
-		m.say(fmt.Sprintf("%s failed (%s); %s is unchanged", filepath.Base(cmd.Path), err, key), true)
+	saver := m.startLiveSave(key, dir, local, before, hasPending)
+	runErr := m.run(cmd)
+	live := saver.stop()
+	hasPending = live.hasPending
+	if runErr != nil {
+		m.refreshPending()
+		if live.uploaded {
+			m.focus = row.Name
+			m.reload()
+			m.say(fmt.Sprintf("%s failed (%s); earlier saves to %s were uploaded", filepath.Base(cmd.Path), runErr, key), true)
+			return
+		}
+		m.say(fmt.Sprintf("%s failed (%s); %s is unchanged", filepath.Base(cmd.Path), runErr, key), true)
 		return
 	}
 	after, afterErr := os.ReadFile(local)
-	if !hasPending && beforeErr == nil && afterErr == nil && bytes.Equal(before, after) {
+	if !hasPending && beforeErr == nil && afterErr == nil && bytes.Equal(live.lastUploaded, after) {
+		m.refreshPending()
+		if live.uploaded {
+			m.focus = row.Name
+			m.reload()
+			m.say("saved "+shown(key), false)
+			return
+		}
 		m.say("no change to "+shown(key), false)
 		return
 	}

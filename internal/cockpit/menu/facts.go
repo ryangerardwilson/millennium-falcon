@@ -211,3 +211,16 @@ func versionLines(f facts, width int) []string {
 	}
 	return lines
 }
+
+const (
+	styleMuted = "\x1b[90m"
+	styleReset = "\x1b[0m"
+)
+
+// pad is the indent that centers a block this wide in the terminal. Width 0 is an unknown terminal and gets none.
+func pad(width, block int) string {
+	if width <= block {
+		return ""
+	}
+	return strings.Repeat(" ", (width-block)/2)
+}

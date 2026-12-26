@@ -47,10 +47,11 @@ kept by a .dir marker that is never listed.
 
 Opening a document copies it into a temp file under the system temp dir.
 A .md opens in $VISUAL, then $EDITOR, then vim; a .xlsx opens in mf cockpit xl.
-When it exits 0 with changes, the file is put back to the same key. If
-saving fails (for example when offline), the edited copy is kept under
+Each write (:w) uploads changes to nebula while the editor stays open,
+and any final changes upload when the editor exits 0. If saving fails
+(for example when offline), the edited copy is kept under
 ~/.local/share/r2d2/docs/pending (or $XDG_DATA_HOME) and retried when
-online, on open, or with s. A non-zero exit leaves the document unchanged.
+online, on open, or with s. A non-zero exit skips the final upload.
 `
 
 // Run serves r2d2 docs. args are the arguments after the screen name.

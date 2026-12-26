@@ -19,7 +19,7 @@ func mainHelpDoc() clihelp.Doc {
 			{
 				Title: "Cockpit & Bots",
 				Rows: []clihelp.Row{
-					{Command: "cockpit [screen]", Summary: "Operator terminal (crusade, km, looptab, skills, health, docs, books, rec, l337, ...)"},
+					{Command: "cockpit|cp [screen]", Summary: "Operator terminal (crusade, km, looptab, skills, health, docs, books, rec, l337, ...)"},
 					{Command: "r2d2 <tool>", Summary: "Tooling bot (ast, clippy, deport, dirt, gcal, gmail, idealake, mess, notify, pass, slack, tunnel)"},
 					{Command: "k2so <cmd>", Summary: "Security harness (claude, codex, grok, agy, fork, harness)"},
 					{Command: "c3po", Summary: "ryangerardwilson.com website droid (copy management TUI)"},

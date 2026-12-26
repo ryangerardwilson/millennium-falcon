@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/quitcode"
+	"github.com/ryangerardwilson/millennium-falcon/internal/cockpit/screen"
 )
 
 func TestMenuMarksTheFirstScreen(t *testing.T) {
@@ -116,5 +117,22 @@ func TestAScreenQuitClosesTheMenu(t *testing.T) {
 	next, cmd := model{}.Update(cameBack{failed.Run()})
 	if cmd != nil || !strings.Contains(next.(model).status, "screen exited 1") {
 		t.Fatalf("cmd %v status %q", cmd, next.(model).status)
+	}
+}
+
+// plainScreenRows fails unless every screen row is exactly two spaces or "> " plus its line.
+func plainScreenRows(t *testing.T, view string) {
+	t.Helper()
+	lines := strings.Split(view, "\n")
+	for _, s := range screen.Screens {
+		found := false
+		for _, line := range lines {
+			if line == "  "+s.Line() || line == "> "+s.Line() {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("no plain row for %s\n%q", s.Name, view)
+		}
 	}
 }

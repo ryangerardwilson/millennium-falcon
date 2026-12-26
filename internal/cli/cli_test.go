@@ -20,7 +20,7 @@ func TestRunHelpDoesNotNeedTmux(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("unexpected code: %d stderr=%s", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "cockpit [screen]") || !strings.Contains(out.String(), "open <picker|browser|space>") {
+	if !strings.Contains(out.String(), "cockpit|cp [screen]") || !strings.Contains(out.String(), "open <picker|browser|space>") {
 		t.Fatalf("help missing command list:\n%s", out.String())
 	}
 }

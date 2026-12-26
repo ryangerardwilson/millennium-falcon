@@ -116,21 +116,15 @@ func TestTheFirstFrameHasOnlyTheR2d2Version(t *testing.T) {
 	}
 }
 
-func TestInitStartsTheDrawAndReadsTheFacts(t *testing.T) {
+func TestInitReadsTheFactsWithoutDroidAnimation(t *testing.T) {
 	fakeReaders(t, map[string]string{"nebula": "0.1.0"}, nil)
 	cmd := model{}.Init()
-	batch, ok := cmd().(tea.BatchMsg)
-	if !ok || len(batch) != 2 {
-		t.Fatalf("%T", cmd())
+	if cmd == nil {
+		t.Fatal("Init returned nil cmd")
 	}
-	var sawFacts bool
-	for _, c := range batch {
-		if msg, ok := c().(factsMsg); ok {
-			sawFacts = msg.nebula == "0.1.0"
-		}
-	}
-	if !sawFacts {
-		t.Fatal("Init did not read the facts")
+	msg, ok := cmd().(factsMsg)
+	if !ok || msg.nebula != "0.1.0" {
+		t.Fatalf("Init msg = %T %+v", cmd(), msg)
 	}
 }
 

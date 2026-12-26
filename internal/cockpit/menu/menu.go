@@ -20,8 +20,7 @@ type model struct {
 	help   bool
 	width  int
 	height int
-	shown int // droid lines revealed so far
-	facts facts
+	facts  facts
 }
 
 type cameBack struct{ err error }
@@ -34,21 +33,19 @@ func Run(stdout, stderr io.Writer) (int, bool) {
 	}
 	program := tea.NewProgram(model{}, tea.WithAltScreen(), tea.WithInput(os.Stdin), tea.WithOutput(stdout))
 	if _, err := program.Run(); err != nil {
-		fmt.Fprintf(stderr, "r2d2: %s\n", err.Error())
+		fmt.Fprintf(stderr, "cockpit: %s\n", err.Error())
 		return 1, true
 	}
 	return 0, true
 }
 
-// Init starts the droid's draw and reads the versions and hardware in the background.
-func (m model) Init() tea.Cmd { return tea.Batch(tickAfter(drawEvery), readFacts) }
+// Init reads the versions and hardware in the background.
+func (m model) Init() tea.Cmd { return readFacts }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		return m.key(msg)
-	case droidTick:
-		return m.ticked()
 	case factsMsg:
 		m.facts = facts(msg)
 		return m, nil
@@ -66,7 +63,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 }
 
-// key handles a key. It never starts a tick: the one in flight keeps the droid going.
+// key handles a key.
 func (m model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "?":
@@ -120,18 +117,14 @@ func cycled(cursor, delta, n int) int {
 
 func (m model) View() string {
 	if m.help {
-		return "r2d2\n\nj/k    move\nenter  open\nl      open\n?      shortcuts\nq      quit\n"
+		return "mf cockpit\n\nj/k    move\nenter  open\nl      open\n?      shortcuts\nq      quit\n"
 	}
 	rest := append(versionLines(m.facts, m.width), "")
 	rest = append(rest, m.screenRows()...)
 	if m.status != "" {
 		rest = append(rest, "", m.status)
 	}
-	art := droidLines(m.fitted(len(rest)), m.width)
-	if len(art) > 0 {
-		art = append(art, "")
-	}
-	return strings.Join(append(art, rest...), "\n") + "\n"
+	return strings.Join(rest, "\n") + "\n"
 }
 
 // screenRows are plain text, with no escape sequences, so the cursor mark is the only thing that changes.
@@ -145,15 +138,6 @@ func (m model) screenRows() []string {
 		rows[i] = mark + s.Line()
 	}
 	return rows
-}
-
-// fitted is how many droid lines to draw. When the height is known, lines drop from the bottom until the droid,
-// its blank line, the rest of the view, and the final newline fit.
-func (m model) fitted(rest int) int {
-	if m.height <= 0 {
-		return m.shown
-	}
-	return max(0, min(m.shown, m.height-rest-2))
 }
 
 func exitStatus(err error) string {
