@@ -1,8 +1,24 @@
 let warpUntil = 0;
 
 function triggerWarp() {
-  warpUntil = performance.now() + 1600;
+  warpUntil = performance.now() + 1700;
 }
+
+function valMap(x, fromMin, fromMax, toMin, toMax) {
+  const t = Math.max(0, Math.min(1, (x - fromMin) / (fromMax - fromMin)));
+  return toMin + t * (toMax - toMin);
+}
+
+// Track scroll state on <html> for header transition (inspired by edh.dev)
+const docRoot = document.documentElement;
+let scrollNorm = 0;
+function updateScrollState() {
+  const vh = Math.max(1, window.innerHeight);
+  scrollNorm = window.scrollY / vh;
+  docRoot.dataset.scroll = window.scrollY > 12 ? "true" : "false";
+}
+updateScrollState();
+window.addEventListener("scroll", updateScrollState, { passive: true });
 
 // 1. Crisp monochrome pixel-grid background starfield (strict grayscale)
 (() => {
@@ -73,13 +89,11 @@ function triggerWarp() {
   requestAnimationFrame(frame);
 })();
 
-// 2. Slick Three.js Bayer-dithered monochrome pixel-art Millennium Falcon + 4D Tesseract
+// 2. Full-Viewport Scroll-Choreographed Three.js Bayer-Dithered Pixel-Art Millennium Falcon + 4D Tesseract
 async function initPixelFalcon() {
   const canvas = document.getElementById("falconStage");
   if (!canvas) return;
-  const wrap = document.getElementById("falconStageWrap");
   const telem = document.getElementById("stageTelemetry");
-  if (wrap) wrap.addEventListener("click", triggerWarp);
 
   let THREE;
   try {
@@ -91,22 +105,22 @@ async function initPixelFalcon() {
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "high-performance" });
   } catch {
     if (telem) telem.textContent = "WEBGL UNAVAILABLE";
     return;
   }
   renderer.setPixelRatio(1);
-  renderer.setClearColor(0x060606, 1);
+  renderer.setClearColor(0x050505, 0);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x060606, 8, 26);
+  scene.fog = new THREE.Fog(0x050505, 9, 30);
 
-  const camera = new THREE.PerspectiveCamera(38, 16 / 10, 0.1, 60);
-  camera.position.set(0.3, 2.35, 6.2);
-  camera.lookAt(0, 0.05, 0);
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 80);
+  camera.position.set(0.2, 2.0, 5.4);
+  camera.lookAt(0, 0.2, 0);
 
-  // Ordered 4x4 Bayer dithering monochrome ShaderMaterial for razor-sharp 3D pixel art
+  // Ordered 4x4 Bayer dithering monochrome ShaderMaterial for crisp 3D pixel art
   function makeDitherMaterial(baseBrightness, contrast) {
     return new THREE.ShaderMaterial({
       uniforms: {
@@ -169,9 +183,9 @@ async function initPixelFalcon() {
     });
   }
 
-  const hullMat = makeDitherMaterial(0.16, 1.0);
+  const hullMat = makeDitherMaterial(0.18, 1.02);
   const darkMat = makeDitherMaterial(0.06, 0.92);
-  const brightMat = makeDitherMaterial(0.32, 1.12);
+  const brightMat = makeDitherMaterial(0.34, 1.14);
   const engineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const edgeMat = new THREE.LineBasicMaterial({ color: 0xe6e6e6, transparent: true, opacity: 0.78 });
   const wireFaintMat = new THREE.LineBasicMaterial({ color: 0x6e6e6e, transparent: true, opacity: 0.55 });
@@ -180,24 +194,25 @@ async function initPixelFalcon() {
     const mesh = new THREE.Mesh(geo, mat);
     parent.add(mesh);
     if (withEdges) {
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), edgeMat);
-      mesh.add(edges);
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), edgeMat));
     }
     return mesh;
   }
 
   // YT-1300 Millennium Falcon voxel/low-poly assembly
-  const ship = new THREE.Group();
-  scene.add(ship);
+  const rig = new THREE.Group();
+  rig.position.set(0, 0.95, 0);
+  scene.add(rig);
 
-  // Main saucer disc + stepped upper/lower deck
+  const ship = new THREE.Group();
+  rig.add(ship);
+
   addPixelMesh(ship, new THREE.CylinderGeometry(1.45, 1.52, 0.34, 16), hullMat);
   const upperDeck = addPixelMesh(ship, new THREE.CylinderGeometry(0.95, 1.28, 0.18, 12), brightMat);
   upperDeck.position.y = 0.24;
   const lowerDeck = addPixelMesh(ship, new THREE.CylinderGeometry(1.18, 0.85, 0.14, 12), darkMat);
   lowerDeck.position.y = -0.22;
 
-  // Twin forward mandibles with center notch
   for (const side of [-1, 1]) {
     const mandible = addPixelMesh(ship, new THREE.BoxGeometry(0.52, 0.24, 1.48), hullMat);
     mandible.position.set(side * 0.48, -0.01, -1.55);
@@ -207,14 +222,12 @@ async function initPixelFalcon() {
     tip.rotation.y = side * -0.14;
   }
 
-  // Side docking rings
   for (const side of [-1, 1]) {
     const dock = addPixelMesh(ship, new THREE.CylinderGeometry(0.24, 0.24, 0.36, 8), darkMat);
     dock.rotation.z = Math.PI / 2;
     dock.position.set(side * 1.56, 0, 0.05);
   }
 
-  // Starboard offset cockpit arm + cylindrical pod
   const arm = addPixelMesh(ship, new THREE.BoxGeometry(0.95, 0.2, 0.34), hullMat);
   arm.position.set(1.36, 0.04, -0.62);
   arm.rotation.y = 0.48;
@@ -225,7 +238,6 @@ async function initPixelFalcon() {
   canopy.rotation.x = -Math.PI / 2;
   canopy.position.set(1.78, 0.06, -1.85);
 
-  // Dorsal quad turret + rotating rectenna dish
   const turret = addPixelMesh(ship, new THREE.CylinderGeometry(0.26, 0.32, 0.16, 8), darkMat);
   turret.position.set(0, 0.38, 0.05);
   const dishPivot = new THREE.Group();
@@ -235,26 +247,23 @@ async function initPixelFalcon() {
   const dish = addPixelMesh(dishPivot, new THREE.BoxGeometry(0.46, 0.24, 0.08), brightMat);
   dish.position.set(0, 0.16, -0.05);
 
-  // Rear sublight engine glow strip (pure white grayscale)
   const engineStrip = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.14, 0.12), engineMat);
   engineStrip.position.set(0, 0, 1.46);
   ship.add(engineStrip);
 
-  // Orbiting 4D wireframe Tesseract halo behind the ship
+  // Orbiting 4D wireframe Tesseract halo
   const tesseract = new THREE.Group();
   tesseract.position.set(0, 0.1, -0.4);
-  scene.add(tesseract);
-  const outerBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4.3, 4.3, 4.3)), wireFaintMat);
-  const innerBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.35, 2.35, 2.35)), wireFaintMat);
-  tesseract.add(outerBox, innerBox);
-
-  // Connect inner & outer vertices for true tesseract silhouette
+  rig.add(tesseract);
+  tesseract.add(
+    new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4.4, 4.4, 4.4)), wireFaintMat),
+    new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.4, 2.4, 2.4)), wireFaintMat)
+  );
   const strutPos = [];
-  const signs = [-1, 1];
-  for (const sx of signs) {
-    for (const sy of signs) {
-      for (const sz of signs) {
-        strutPos.push(sx * 1.175, sy * 1.175, sz * 1.175, sx * 2.15, sy * 2.15, sz * 2.15);
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        strutPos.push(sx * 1.2, sy * 1.2, sz * 1.2, sx * 2.2, sy * 2.2, sz * 2.2);
       }
     }
   }
@@ -262,86 +271,112 @@ async function initPixelFalcon() {
   strutGeo.setAttribute("position", new THREE.Float32BufferAttribute(strutPos, 3));
   tesseract.add(new THREE.LineSegments(strutGeo, wireFaintMat));
 
-  // 3D monochrome voxel star-streaks
-  const starCount = 90;
-  const starGeo = new THREE.BoxGeometry(0.05, 0.05, 0.36);
+  // Monochrome voxel star-streaks
+  const starCount = 110;
+  const starGeo = new THREE.BoxGeometry(0.05, 0.05, 0.38);
   const starMat = new THREE.MeshBasicMaterial({ color: 0xb8b8b8 });
   const starField = new THREE.InstancedMesh(starGeo, starMat, starCount);
   const starData = Array.from({ length: starCount }, () => ({
-    x: (Math.random() - 0.5) * 14,
-    y: (Math.random() - 0.5) * 9,
-    z: -Math.random() * 22,
+    x: (Math.random() - 0.5) * 18,
+    y: (Math.random() - 0.5) * 12,
+    z: -Math.random() * 26,
     speed: 0.08 + Math.random() * 0.12,
   }));
   scene.add(starField);
 
-  const dummy = new THREE.Object3D();
-  let targetMX = 0, targetMY = 0, curMX = 0, curMY = 0;
+  // Click-and-drag orbit parallax (inspired by edh.dev's tactile drag) + gentle cursor drift
+  const parallax = { x: 0, y: 0 };
+  let dragStart = null;
+  let pointerX = 0, pointerY = 0;
 
-  window.addEventListener("pointermove", (e) => {
-    targetMX = (e.clientX / window.innerWidth - 0.5) * 2;
-    targetMY = (e.clientY / window.innerHeight - 0.5) * 2;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse") return;
+    dragStart = { x: e.clientX, y: e.clientY };
   }, { passive: true });
 
+  window.addEventListener("pointermove", (e) => {
+    pointerX = (e.clientX / window.innerWidth - 0.5) * 2;
+    pointerY = (e.clientY / window.innerHeight - 0.5) * 2;
+    if (dragStart && e.pointerType === "mouse") {
+      parallax.x = Math.max(-1.4, Math.min(1.4, parallax.x + (e.clientX - dragStart.x) / (window.innerWidth * 0.38)));
+      parallax.y = Math.max(-0.9, Math.min(0.9, parallax.y + (e.clientY - dragStart.y) / (window.innerHeight * 0.38)));
+      dragStart = { x: e.clientX, y: e.clientY };
+    }
+  }, { passive: true });
+
+  window.addEventListener("pointerup", () => { dragStart = null; }, { passive: true });
+
   function resizeStage() {
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(240, Math.floor(rect.width));
-    const cssH = Math.max(180, Math.floor(rect.height));
-    // Crisp 3x pixel-art downsampling
-    const pxW = Math.max(120, Math.floor(cssW / 3));
-    const pxH = Math.max(84, Math.floor(cssH / 3));
-    renderer.setSize(pxW, pxH, false);
-    camera.aspect = cssW / cssH;
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    // Crisp 3x pixel-art downsampling across the full viewport
+    renderer.setSize(Math.max(180, Math.floor(w / 3)), Math.max(110, Math.floor(h / 3)), false);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
-
   resizeStage();
   window.addEventListener("resize", resizeStage);
 
+  const dummy = new THREE.Object3D();
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let t = 0;
 
   function animate() {
     const now = performance.now();
     const warping = now < warpUntil;
-    t += reduced ? 0.004 : (warping ? 0.035 : 0.012);
+    t += reduced ? 0.004 : (warping ? 0.036 : 0.011);
 
-    curMX += (targetMX - curMX) * 0.06;
-    curMY += (targetMY - curMY) * 0.06;
+    // Scroll-driven camera pullback & opacity fade (signature edh.dev journey)
+    const zoom = valMap(scrollNorm, 0, 1.15, 0, 1);
+    const targetCamZ = valMap(zoom, 0, 1, 5.6, 11.2);
+    const targetCamY = valMap(zoom, 0, 1, 1.95, 3.6);
+    const targetCamX = (parallax.x * 1.8 + pointerX * 0.45) * valMap(zoom, 0, 1, 0.55, 1.1);
 
-    // Gentle banked cruising + subtle mouse orbit
-    ship.position.y = Math.sin(t * 1.4) * 0.14;
-    ship.rotation.y = Math.PI * 0.18 + Math.sin(t * 0.55) * 0.28 + curMX * 0.45;
-    ship.rotation.x = 0.08 + Math.cos(t * 0.8) * 0.06 + curMY * 0.22;
-    ship.rotation.z = -curMX * 0.26 + Math.sin(t * 0.7) * 0.07;
+    camera.position.x += (targetCamX - camera.position.x) * 0.07;
+    camera.position.y += ((targetCamY - parallax.y * 0.9 - pointerY * 0.25) - camera.position.y) * 0.07;
+    camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+    camera.lookAt(0, valMap(zoom, 0, 1, 0.55, 0.0), 0);
+
+    // Frame the Falcon cleanly in the upper bridge viewport, then pull back & sweep on scroll
+    rig.position.y = valMap(zoom, 0, 1, 1.35, -0.35) + Math.sin(t * 1.35) * 0.1;
+    rig.position.x = valMap(zoom, 0, 1, 0.0, 1.45);
+    ship.rotation.y = Math.PI * 0.16 + zoom * 0.95 + Math.sin(t * 0.5) * 0.22 + parallax.x * 0.5;
+    ship.rotation.x = 0.06 + zoom * 0.18 + Math.cos(t * 0.75) * 0.05 + parallax.y * 0.25;
+    ship.rotation.z = -parallax.x * 0.22 - pointerX * 0.12 + Math.sin(t * 0.65) * 0.06;
+
+    const fade = valMap(scrollNorm, 0.95, 1.65, 1, 0.16);
+    canvas.style.opacity = fade.toFixed(3);
+    canvas.style.pointerEvents = scrollNorm > 0.85 ? "none" : "auto";
 
     dishPivot.rotation.y = t * 1.6;
     const pulse = warping ? 1.0 : 0.65 + 0.35 * Math.sin(t * 6.0);
     const shade = Math.round(160 + pulse * 95);
     engineMat.color.setRGB(shade / 255, shade / 255, shade / 255);
-    engineStrip.scale.z = warping ? 3.2 : 1.0;
+    engineStrip.scale.z = warping ? 3.4 : 1.0;
 
-    tesseract.rotation.x = t * 0.35;
-    tesseract.rotation.y = -t * 0.48;
-    tesseract.rotation.z = t * 0.2;
+    const tessScale = valMap(zoom, 0, 1, 1.0, 1.35);
+    tesseract.scale.setScalar(tessScale);
+    tesseract.rotation.x = t * 0.32 + zoom * 0.7;
+    tesseract.rotation.y = -t * 0.44 - zoom * 0.9;
+    tesseract.rotation.z = t * 0.18;
 
     for (let i = 0; i < starCount; i++) {
       const s = starData[i];
-      s.z += warping ? s.speed * 14 : s.speed * (reduced ? 0.25 : 1.0);
-      if (s.z > 6) {
-        s.z = -18 - Math.random() * 6;
-        s.x = (Math.random() - 0.5) * 14;
-        s.y = (Math.random() - 0.5) * 9;
+      s.z += warping ? s.speed * 15 : s.speed * (reduced ? 0.25 : 1.0);
+      if (s.z > 7) {
+        s.z = -20 - Math.random() * 6;
+        s.x = (Math.random() - 0.5) * 18;
+        s.y = (Math.random() - 0.5) * 12;
       }
       dummy.position.set(s.x, s.y, s.z);
-      dummy.scale.set(1, 1, warping ? 9.5 : 1.0);
+      dummy.scale.set(1, 1, warping ? 10 : 1.0);
       dummy.updateMatrix();
       starField.setMatrixAt(i, dummy.matrix);
     }
     starField.instanceMatrix.needsUpdate = true;
 
     if (telem) {
-      telem.textContent = warping ? "HYPERSPACE 9.99" : "SUBLIGHT 0.50";
+      telem.textContent = warping ? "HYPERSPACE 9.99" : (zoom > 0.5 ? "ORBIT VIEW" : "SUBLIGHT 0.50");
     }
 
     renderer.render(scene, camera);
@@ -352,11 +387,254 @@ async function initPixelFalcon() {
 
 initPixelFalcon();
 
-// 3. Warp button
+// 3. Interactive Millennium Falcon UNIX Shell (inspired by edh.dev's terminal)
+(() => {
+  const out = document.getElementById("termOut");
+  const form = document.getElementById("termForm");
+  const input = document.getElementById("termInput");
+  const quick = document.getElementById("termQuick");
+  const dataEl = document.getElementById("bridgeData");
+  if (!out || !form || !input) return;
+
+  let bridge = { Home: { Crew: [], Socials: [] }, Featured: null, Releases: [] };
+  try {
+    if (dataEl) bridge = JSON.parse(dataEl.textContent || "{}");
+  } catch {}
+
+  let allLogsCache = null;
+  async function loadAllLogs() {
+    if (allLogsCache) return allLogsCache;
+    try {
+      const res = await fetch("/search.json");
+      allLogsCache = res.ok ? await res.json() : [];
+    } catch {
+      allLogsCache = [];
+    }
+    return allLogsCache;
+  }
+
+  function print(text, cls = "") {
+    const div = document.createElement("div");
+    div.className = "term-line" + (cls ? " " + cls : "");
+    div.textContent = text;
+    out.appendChild(div);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  function printLink(prefix, label, href) {
+    const div = document.createElement("div");
+    div.className = "term-line term-line-link";
+    const pre = document.createTextNode(prefix);
+    const a = document.createElement("a");
+    a.href = href;
+    a.textContent = label;
+    div.append(pre, a);
+    out.appendChild(div);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  function boot() {
+    print("YT-1300 CORE BOOT :: MILLENNIUM FALCON OS", "term-line-cmd");
+    print("C-3PO HOLONET SHELL READY // STRICT MONOCHROME", "term-line-dim");
+    if (bridge.Featured) {
+      printLink("LATEST LOG -> ", `${bridge.Featured.stardate} :: ${bridge.Featured.title}`, `/logs/${bridge.Featured.slug}`);
+    } else {
+      print("STATUS: STANDBY FOR NEXT 05:00 IST TRANSMISSION", "term-line-dim");
+    }
+    print("Type `help`, `ls`, `latest`, `crew`, `about`, `warp`, or scroll down.", "term-line-dim");
+  }
+
+  const history = [];
+  let histIdx = 0;
+
+  async function runCommand(raw) {
+    const cmdline = raw.trim();
+    if (!cmdline) return;
+    history.push(cmdline);
+    histIdx = history.length;
+    print(`mf@falcon:~$ ${cmdline}`, "term-line-cmd");
+
+    const parts = cmdline.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const arg = parts.slice(1).join(" ").trim();
+
+    switch (cmd) {
+      case "help":
+      case "?":
+        print("COMMANDS:");
+        print("  ls [logs|crew]     list virtual ship filesystem");
+        print("  latest             inspect latest daily release note");
+        print("  cat dossier.md     read Captain's Dossier");
+        print("  crew [droid]       inspect C-3PO, R2-D2, K-2SO, L3-37, R3-X");
+        print("  grep <term>        search all published release notes");
+        print("  open <slug|logs>   navigate directly to a log or page");
+        print("  warp               engage Three.js hyperspace jump");
+        print("  clear              clear terminal buffer");
+        break;
+
+      case "clear":
+        out.innerHTML = "";
+        break;
+
+      case "warp":
+        triggerWarp();
+        print(">> HYPERDRIVE ENGAGED :: PUNCHING IT TO 9.99", "term-line-cmd");
+        break;
+
+      case "ls": {
+        const sub = arg.toLowerCase().replace(/\/$/, "");
+        if (!sub || sub === ".") {
+          print("logs/   crew/   dossier.md   manifest.txt   rss.xml");
+          break;
+        }
+        if (sub === "logs") {
+          const logs = await loadAllLogs();
+          if (!logs.length) {
+            print("(no published logs yet — next C-3PO run at 05:00 IST)", "term-line-dim");
+          } else {
+            logs.slice(0, 10).forEach((l) => printLink(`${l.stardate}  `, l.slug, `/logs/${l.slug}`));
+          }
+          break;
+        }
+        if (sub === "crew") {
+          const crew = (bridge.Home && bridge.Home.crew) || [];
+          print(crew.map((c) => c.code.toLowerCase()).join("   ") || "c-3po   r2-d2   k-2so   l3-37   r3-x");
+          break;
+        }
+        print(`ls: cannot access '${arg}': No such file or directory`, "term-line-dim");
+        break;
+      }
+
+      case "latest": {
+        const logs = await loadAllLogs();
+        const top = logs[0] || bridge.Featured;
+        if (!top) {
+          print("No transmissions yet. Next scheduled C-3PO run: 05:00 IST.", "term-line-dim");
+          break;
+        }
+        print(`${top.stardate} | ${top.minutes} min read`, "term-line-dim");
+        print(top.title, "term-line-cmd");
+        if (top.subtitle || top.excerpt) print(top.subtitle || top.excerpt);
+        printLink("-> READ: ", `/logs/${top.slug}`, `/logs/${top.slug}`);
+        break;
+      }
+
+      case "about":
+      case "whoami":
+        print((bridge.Home && bridge.Home.about_text) || "Ryan Gerard Wilson — growing codebases tastefully with agents.");
+        printLink("-> FULL DOSSIER: ", "/about", "/about");
+        break;
+
+      case "crew": {
+        const crew = (bridge.Home && bridge.Home.crew) || [];
+        const filter = arg.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const matched = filter ? crew.filter((c) => c.code.toLowerCase().replace(/[^a-z0-9]/g, "").includes(filter)) : crew;
+        if (!matched.length) {
+          print(`unknown droid: ${arg}`, "term-line-dim");
+          break;
+        }
+        for (const c of matched) {
+          print(`${c.code} [${c.role}]`, "term-line-cmd");
+          print(`  ${c.summary}`, "term-line-dim");
+        }
+        break;
+      }
+
+      case "cat": {
+        const target = arg.toLowerCase();
+        if (target === "dossier.md" || target === "about" || target === "about.md") {
+          await runCommand("about");
+          break;
+        }
+        if (target === "manifest.txt") {
+          await runCommand("crew");
+          break;
+        }
+        if (target.startsWith("crew/")) {
+          await runCommand("crew " + target.slice(5));
+          break;
+        }
+        print(`cat: ${arg || "<file>"}: try 'cat dossier.md' or 'cat manifest.txt'`, "term-line-dim");
+        break;
+      }
+
+      case "grep":
+      case "search": {
+        if (!arg) {
+          print("usage: grep <keyword>", "term-line-dim");
+          break;
+        }
+        const logs = await loadAllLogs();
+        const q = arg.toLowerCase();
+        const hits = logs.filter((e) => [e.title, e.subtitle, e.excerpt, ...(e.tags || []), ...(e.repos || [])].join(" ").toLowerCase().includes(q));
+        if (!hits.length) {
+          print(`0 matches for '${arg}'`, "term-line-dim");
+          break;
+        }
+        hits.slice(0, 8).forEach((h) => printLink(`${h.stardate}  `, h.title, `/logs/${h.slug}`));
+        break;
+      }
+
+      case "open":
+      case "cd": {
+        const t = arg.toLowerCase().replace(/^\//, "");
+        if (t === "logs" || t === "archive") { window.location.href = "/logs"; break; }
+        if (t === "about" || t === "dossier") { window.location.href = "/about"; break; }
+        if (t === "rss" || t === "rss.xml") { window.location.href = "/rss.xml"; break; }
+        if (t) { window.location.href = "/logs/" + t.replace(/^logs\//, ""); break; }
+        print("usage: open logs | open dossier | open <slug>", "term-line-dim");
+        break;
+      }
+
+      default:
+        print(`command not found: ${cmd} (type 'help')`, "term-line-dim");
+    }
+  }
+
+  boot();
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = input.value;
+    input.value = "";
+    runCommand(val);
+  });
+
+  out.addEventListener("click", () => input.focus());
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" && history.length > 0) {
+      e.preventDefault();
+      histIdx = Math.max(0, histIdx - 1);
+      input.value = history[histIdx] || "";
+    } else if (e.key === "ArrowDown" && history.length > 0) {
+      e.preventDefault();
+      histIdx = Math.min(history.length, histIdx + 1);
+      input.value = history[histIdx] || "";
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      const cmds = ["help", "ls", "latest", "crew", "about", "cat dossier.md", "cat manifest.txt", "grep ", "open logs", "warp", "clear"];
+      const match = cmds.find((c) => c.startsWith(input.value.toLowerCase()));
+      if (match) input.value = match;
+    }
+  });
+
+  if (quick) {
+    quick.addEventListener("click", (e) => {
+      const btn = e.target.closest(".crt-chip");
+      if (!btn) return;
+      const cmd = btn.dataset.cmd || "";
+      if (cmd) runCommand(cmd);
+      input.focus();
+    });
+  }
+})();
+
+// 4. Warp button
 const warpBtn = document.getElementById("warpBtn");
 if (warpBtn) warpBtn.addEventListener("click", triggerWarp);
 
-// 4. Reading progress bar
+// 5. Reading progress bar
 const bar = document.getElementById("readingBar");
 if (bar) {
   const updateBar = () => {
@@ -369,7 +647,7 @@ if (bar) {
   updateBar();
 }
 
-// 5. Copy buttons for code blocks
+// 6. Copy buttons for code blocks
 document.querySelectorAll(".code-block").forEach((block) => {
   const code = block.querySelector("pre code");
   if (!code) return;
@@ -389,7 +667,7 @@ document.querySelectorAll(".code-block").forEach((block) => {
   block.appendChild(btn);
 });
 
-// 6. Archive live search + tag filter
+// 7. Archive live search + tag filter
 const archiveSearch = document.getElementById("archiveSearch");
 const archiveList = document.getElementById("archiveList");
 const emptyFilter = document.getElementById("emptyFilter");
@@ -421,7 +699,7 @@ if (archiveList) {
   }
 }
 
-// 7. Holonet scanner modal (/)
+// 8. Holonet scanner modal (/)
 const modal = document.getElementById("scanModal");
 const openScan = document.getElementById("openScan");
 const scanInput = document.getElementById("scanInput");

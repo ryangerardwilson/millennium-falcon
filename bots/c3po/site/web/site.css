@@ -1,8 +1,8 @@
 :root {
   --bg: #050505;
-  --bg-elev: rgba(12, 12, 12, 0.88);
-  --bg-card: rgba(14, 14, 14, 0.86);
-  --bg-well: #0a0a0a;
+  --bg-elev: rgba(10, 10, 10, 0.88);
+  --bg-card: rgba(12, 12, 12, 0.90);
+  --bg-well: #090909;
   --border: rgba(255, 255, 255, 0.16);
   --border-strong: rgba(255, 255, 255, 0.42);
   --border-bright: #ffffff;
@@ -10,11 +10,11 @@
   --ink-bright: #ffffff;
   --ink-dim: #a3a3a3;
   --ink-faint: #6e6e6e;
-  --surface-hover: rgba(255, 255, 255, 0.07);
+  --surface-hover: rgba(255, 255, 255, 0.08);
   --surface-tint: rgba(255, 255, 255, 0.04);
   --font-term: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius: 2px;
-  --max: 1060px;
+  --max: 1120px;
 }
 
 * { box-sizing: border-box; }
@@ -49,16 +49,34 @@ button, input, textarea, select, code, pre, kbd {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: -2;
+  z-index: -3;
   pointer-events: none;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
+/* Full-bleed Three.js pixel-art Millennium Falcon stage (scroll-choreographed like edh.dev) */
+.webgl-stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  display: block;
+  cursor: grab;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transition: opacity 0.12s linear;
+}
+
+.webgl-stage:active {
+  cursor: grabbing;
+}
+
 .scanline {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 15;
   pointer-events: none;
   background: repeating-linear-gradient(
     to bottom,
@@ -95,10 +113,16 @@ a {
   position: sticky;
   top: 0;
   z-index: 40;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  background: rgba(5, 5, 5, 0.88);
-  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  background: rgba(5, 5, 5, 0.62);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+html[data-scroll="true"] .site-header {
+  background: rgba(5, 5, 5, 0.94);
+  border-bottom-color: var(--border-strong);
 }
 
 .header-inner {
@@ -106,13 +130,13 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-height: 62px;
+  min-height: 58px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.68rem;
 }
 
 .falcon-mark {
@@ -123,18 +147,18 @@ a {
 .brand-stack {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  line-height: 1.18;
 }
 
 .brand-name {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--ink-bright);
 }
 
 .brand-code {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   letter-spacing: 0.14em;
   color: var(--ink-dim);
 }
@@ -148,9 +172,9 @@ a {
 
 .nav-link,
 .nav-btn {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   letter-spacing: 0.04em;
-  padding: 0.36rem 0.62rem;
+  padding: 0.34rem 0.6rem;
   border-radius: var(--radius);
   color: var(--ink-dim);
   border: 1px solid transparent;
@@ -184,34 +208,47 @@ a {
   color: #050505;
 }
 
-/* Main */
-.main-content {
-  flex: 1;
-  padding-top: 2.8rem;
-  padding-bottom: 4.5rem;
+/* Full-viewport Bridge Stage (first 100vh over the live 3D Falcon canvas) */
+.bridge-stage {
+  position: relative;
+  z-index: 10;
+  min-height: calc(100vh - 58px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2rem 0 1.35rem;
+  pointer-events: none;
 }
 
-/* Hero + Three.js pixel-art viewport */
-.hero {
+.bridge-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  gap: 2.2rem;
-  align-items: center;
-  padding-bottom: 3rem;
-  border-bottom: 1px solid var(--border);
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 1.8rem;
+  align-items: end;
+  margin-top: auto;
+  margin-bottom: 0;
+  padding-top: 30vh;
+}
+
+.bridge-hud {
+  pointer-events: auto;
+  background: rgba(5, 5, 5, 0.74);
+  border: 1px solid var(--border-strong);
+  padding: 1.5rem 1.6rem;
+  backdrop-filter: blur(4px);
 }
 
 .telemetry {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   letter-spacing: 0.12em;
   color: var(--ink);
-  padding: 0.32rem 0.68rem;
+  padding: 0.28rem 0.62rem;
   border: 1px solid var(--border-strong);
   background: var(--surface-tint);
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.05rem;
 }
 
 .beacon-dot {
@@ -228,25 +265,37 @@ a {
 }
 
 .hero-title {
-  margin: 0 0 1.05rem;
-  font-size: clamp(1.55rem, 3.1vw, 2.3rem);
+  margin: 0 0 0.95rem;
+  font-size: clamp(1.35rem, 2.55vw, 1.95rem);
   font-weight: 700;
-  line-height: 1.22;
+  line-height: 1.25;
   letter-spacing: -0.02em;
   color: var(--ink-bright);
 }
 
 .hero-lede {
-  margin: 0 0 1.6rem;
-  font-size: 0.92rem;
-  line-height: 1.72;
+  margin: 0 0 1.15rem;
+  font-size: 0.84rem;
+  line-height: 1.68;
   color: var(--ink-dim);
-  max-width: 58ch;
+}
+
+.stage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  padding: 0.5rem 0;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  margin-bottom: 1.15rem;
 }
 
 .hero-actions {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.7rem;
   flex-wrap: wrap;
 }
 
@@ -254,10 +303,10 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  padding: 0.65rem 1.05rem;
+  padding: 0.58rem 0.95rem;
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
@@ -285,53 +334,182 @@ a {
   background: var(--surface-hover);
 }
 
-/* Three.js pixel art frame */
-.pixel-viewport {
+/* Interactive Retro CRT Terminal HUD */
+.crt-shell {
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
+  background: rgba(6, 6, 6, 0.88);
   border: 1px solid var(--border-strong);
-  background: #080808;
-  cursor: crosshair;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 48px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(5px);
 }
 
-.viewport-bar,
-.viewport-foot {
+.crt-titlebar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.42rem 0.72rem;
+  padding: 0.45rem 0.75rem;
   font-size: 0.68rem;
   letter-spacing: 0.1em;
+  color: var(--ink-bright);
+  background: #111111;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.crt-hint {
   color: var(--ink-dim);
-  background: #0c0c0c;
+  font-size: 0.64rem;
 }
 
-.viewport-bar {
-  border-bottom: 1px solid var(--border);
+.crt-screen {
+  height: 292px;
+  overflow-y: auto;
+  padding: 0.8rem 0.9rem;
+  font-size: 0.78rem;
+  line-height: 1.56;
   color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+  outline: none;
 }
 
-.viewport-foot {
+.term-line {
+  margin: 0 0 0.25rem;
+}
+
+.term-line-cmd {
+  color: var(--ink-bright);
+  font-weight: 600;
+}
+
+.term-line-dim {
+  color: var(--ink-dim);
+}
+
+.term-line-link a {
+  color: var(--ink-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.crt-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
   border-top: 1px solid var(--border);
+  background: #0b0b0b;
+}
+
+.crt-prompt-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-bright);
+  flex-shrink: 0;
+}
+
+.crt-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink-bright);
+  font-size: 0.78rem;
+  caret-color: #ffffff;
+}
+
+.crt-input::placeholder {
   color: var(--ink-faint);
 }
 
-#falconStage {
-  display: block;
-  width: 100%;
-  height: 310px;
-  background: #060606;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+.crt-quickbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.48rem 0.75rem;
+  border-top: 1px solid var(--border);
+  background: #080808;
+}
+
+.crt-chip {
+  font-size: 0.68rem;
+  padding: 0.16rem 0.48rem;
+  border: 1px solid var(--border);
+  background: #101010;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+
+.crt-chip:hover {
+  color: #050505;
+  background: var(--ink-bright);
+  border-color: var(--ink-bright);
+}
+
+/* Scroll cue & choreography spacer */
+.scroll-cue {
+  pointer-events: auto;
+  align-self: center;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  background: rgba(5, 5, 5, 0.75);
+  margin-top: 1.5rem;
+  transition: opacity 0.25s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.scroll-cue:hover {
+  color: var(--ink-bright);
+  border-color: var(--ink-bright);
+}
+
+html[data-scroll="true"] .scroll-cue {
+  opacity: 0.25;
+}
+
+.scroll-arrow {
+  animation: bob 1.4s steps(2, start) infinite;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+.scroll-spacer {
+  height: 46vh;
+  pointer-events: none;
+}
+
+/* Main editorial content */
+.main-content {
+  position: relative;
+  z-index: 12;
+  flex: 1;
+  padding-top: 2.6rem;
+  padding-bottom: 4.5rem;
+}
+
+.stream-content {
+  padding-top: 1rem;
 }
 
 /* Sections */
 .section {
-  margin-top: 3rem;
+  margin-top: 2.8rem;
+}
+
+.section-first {
+  margin-top: 0;
 }
 
 .section-head {
@@ -377,6 +555,7 @@ a {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  backdrop-filter: blur(4px);
 }
 
 .featured-card {
@@ -883,6 +1062,8 @@ a {
 
 /* Footer */
 .site-footer {
+  position: relative;
+  z-index: 12;
   border-top: 1px solid var(--border);
   background: #060606;
 }
@@ -1000,12 +1181,17 @@ a {
   color: var(--ink-dim);
 }
 
-@media (max-width: 860px) {
-  .hero {
+@media (max-width: 900px) {
+  .bridge-grid {
     grid-template-columns: 1fr;
+    gap: 1.2rem;
+    padding-top: 1rem;
   }
-  #falconStage {
-    height: 260px;
+  .crt-screen {
+    height: 220px;
+  }
+  .scroll-spacer {
+    height: 20vh;
   }
 }
 

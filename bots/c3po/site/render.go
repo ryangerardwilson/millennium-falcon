@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"html/template"
 	"net/http"
 	"strings"
@@ -30,6 +31,15 @@ func parseTemplatesMedia(mediaSrc func(string) string) (*template.Template, erro
 		"mediaSrc": mediaSrc,
 		"excerpt":  excerpt,
 		"join":     strings.Join,
+		"toJSON": func(v any) template.JS {
+			raw, err := json.Marshal(v)
+			if err != nil {
+				return template.JS("{}")
+			}
+			// Escape </script> defensively when embedded in JSON script tag.
+			safe := strings.ReplaceAll(string(raw), "</", "<\\/")
+			return template.JS(safe)
+		},
 		"formatDay": func(t *time.Time, fallback string) string {
 			if t != nil {
 				return t.UTC().Format("Jan 2, 2006")
