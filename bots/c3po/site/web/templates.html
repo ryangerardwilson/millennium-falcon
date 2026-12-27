@@ -89,31 +89,13 @@
   </div>
 
   <div class="shell bridge-intro">
-    <div class="intro-block">
-      <div class="intro-kicker">RYAN GERARD WILSON :: SHIP'S LOG</div>
-      <h1 class="hero-title">{{.Home.Hero}}</h1>
-      <p class="hero-sub">Daily engineering release notes distilled from real <code>main</code> commits and OpenSpec designs.</p>
-    </div>
-    <a class="scroll-cue" href="#dossier" aria-label="Scroll down">
-      <span>SCROLL</span>
-      <span class="scroll-arrow">v</span>
-    </a>
-  </div>
-</section>
-
-<main class="shell main-content stream-content">
-  <!-- CHAPTER 1: Captain's Dossier (portrait + crisp bio) -->
-  <section class="chapter reveal" id="dossier">
-    <div class="chapter-head">
-      <span class="eyebrow">01 // CAPTAIN'S DOSSIER</span>
-      <a class="section-link" href="/about">full_dossier -&gt;</a>
-    </div>
-    <div class="dossier-card">
+    <div class="intro-dossier" id="dossier">
       {{if .Home.Portrait}}
-      <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait" loading="lazy">
+      <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait portrait-hero">
       {{end}}
-      <div class="dossier-copy">
-        <p class="dossier-text">Former IP &amp; tech lawyer turned ML &amp; systems engineer. Building invariant-driven software with coding agents.</p>
+      <div class="intro-copy">
+        <div class="intro-kicker">CAPTAIN'S DOSSIER :: {{.Home.BrandFull}}</div>
+        <p class="hero-bio">Former IP &amp; tech lawyer turned ML &amp; systems engineer. Building invariant-driven software with coding agents.</p>
         <div class="dossier-links">
           <a class="read-cta" href="/about">&gt; read_dossier -&gt;</a>
           {{range .Home.Socials}}
@@ -122,14 +104,26 @@
         </div>
       </div>
     </div>
-  </section>
+    <a class="scroll-cue" href="#stream" aria-label="Scroll down to Ship's Log">
+      <span>SCROLL</span>
+      <span class="scroll-arrow">v</span>
+    </a>
+  </div>
+</section>
 
-  <!-- CHAPTER 2: Ship's Log (Latest + light scannable index) -->
+<main class="shell main-content stream-content">
+  <!-- CHAPTER 1: Ship's Log (Mission + Latest + light scannable index) -->
   <section class="chapter reveal" id="stream">
     <div class="chapter-head">
-      <span class="eyebrow">02 // SHIP'S LOG</span>
+      <span class="eyebrow">01 // SHIP'S LOG</span>
       <a class="section-link" href="/logs">all_logs -&gt;</a>
     </div>
+    <div class="log-mission">
+      <div class="intro-kicker">RYAN GERARD WILSON :: SHIP'S LOG</div>
+      <h1 class="hero-title">{{.Home.Hero}}</h1>
+      <p class="hero-sub">Daily engineering release notes distilled from real <code>main</code> commits and OpenSpec designs.</p>
+    </div>
+
     {{if .Featured}}
     <article class="featured-card">
       <div class="meta-row">
@@ -173,7 +167,7 @@
   <!-- CHAPTER 3: Interactive Ship's Terminal (compact, focused) -->
   <section class="chapter reveal" id="terminal">
     <div class="chapter-head">
-      <span class="eyebrow">03 // HOLONET TERMINAL</span>
+      <span class="eyebrow">02 // HOLONET TERMINAL</span>
       <span class="eyebrow-muted">INTERACTIVE SHELL</span>
     </div>
     <div class="crt-shell" id="bridgeTerm" aria-label="Interactive Millennium Falcon Ship Terminal">
@@ -202,7 +196,7 @@
   {{if .Home.Crew}}
   <section class="chapter reveal" id="crew">
     <div class="chapter-head">
-      <span class="eyebrow">04 // SHIP'S CREW</span>
+      <span class="eyebrow">03 // SHIP'S CREW</span>
       <span class="eyebrow-muted">5 DROIDS</span>
     </div>
     <div class="crew-compact">

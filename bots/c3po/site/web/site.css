@@ -262,14 +262,35 @@ html[data-scroll="true"] .site-header {
   padding-top: 52vh;
 }
 
-.intro-block {
+.intro-dossier {
   pointer-events: auto;
-  max-width: 580px;
-  background: linear-gradient(180deg, rgba(5, 5, 5, 0.35), rgba(5, 5, 5, 0.84));
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 1.15rem;
+  align-items: center;
+  max-width: 620px;
+  background: linear-gradient(180deg, rgba(5, 5, 5, 0.45), rgba(5, 5, 5, 0.88));
   border-left: 2px solid var(--ink-bright);
-  padding: 0.85rem 1.25rem;
-  backdrop-filter: blur(3px);
+  padding: 0.9rem 1.2rem;
+  backdrop-filter: blur(4px);
 }
+
+.portrait-hero {
+  width: 88px;
+  height: 88px;
+}
+
+.hero-bio {
+  margin: 0 0 0.7rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ink-bright);
+}
+
+.log-mission {
+  margin-bottom: 1.5rem;
+}
+
 
 .intro-kicker {
   font-size: 0.7rem;
