@@ -94,7 +94,7 @@
       <h1 class="hero-title">{{.Home.Hero}}</h1>
       <p class="hero-sub">Daily engineering release notes distilled from real <code>main</code> commits and OpenSpec designs.</p>
     </div>
-    <a class="scroll-cue" href="#terminal" aria-label="Scroll down">
+    <a class="scroll-cue" href="#dossier" aria-label="Scroll down">
       <span>SCROLL</span>
       <span class="scroll-arrow">v</span>
     </a>
@@ -102,30 +102,24 @@
 </section>
 
 <main class="shell main-content stream-content">
-  <!-- CHAPTER 1: Interactive Ship's Terminal (compact, focused) -->
-  <section class="chapter reveal" id="terminal">
+  <!-- CHAPTER 1: Captain's Dossier (portrait + crisp bio) -->
+  <section class="chapter reveal" id="dossier">
     <div class="chapter-head">
-      <span class="eyebrow">01 // HOLONET TERMINAL</span>
-      <span class="eyebrow-muted">INTERACTIVE SHELL</span>
+      <span class="eyebrow">01 // CAPTAIN'S DOSSIER</span>
+      <a class="section-link" href="/about">full_dossier -&gt;</a>
     </div>
-    <div class="crt-shell" id="bridgeTerm" aria-label="Interactive Millennium Falcon Ship Terminal">
-      <div class="crt-titlebar">
-        <span>MF-TERM // C-3PO</span>
-        <span class="crt-hint">TYPE `help` OR CLICK A CMD</span>
-      </div>
-      <div class="crt-screen" id="termOut" tabindex="0"></div>
-      <form class="crt-prompt-row" id="termForm" autocomplete="off">
-        <label class="crt-prompt-label" for="termInput">mf@falcon:~$</label>
-        <input type="text" id="termInput" class="crt-input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help | ls | latest | crew | warp">
-      </form>
-      <div class="crt-quickbar" id="termQuick">
-        <button type="button" class="crt-chip" data-cmd="help">help</button>
-        <button type="button" class="crt-chip" data-cmd="ls">ls</button>
-        <button type="button" class="crt-chip" data-cmd="latest">latest</button>
-        <button type="button" class="crt-chip" data-cmd="crew">crew</button>
-        <button type="button" class="crt-chip" data-cmd="about">about</button>
-        <button type="button" class="crt-chip" data-cmd="warp">warp</button>
-        <button type="button" class="crt-chip" data-cmd="clear">clear</button>
+    <div class="dossier-card">
+      {{if .Home.Portrait}}
+      <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait" loading="lazy">
+      {{end}}
+      <div class="dossier-copy">
+        <p class="dossier-text">Former IP &amp; tech lawyer turned ML &amp; systems engineer. Building invariant-driven software with coding agents.</p>
+        <div class="dossier-links">
+          <a class="read-cta" href="/about">&gt; read_dossier -&gt;</a>
+          {{range .Home.Socials}}
+            <a class="social-pill" href="{{.URL}}" target="_blank" rel="noopener noreferrer">[{{.Label}}]</a>
+          {{end}}
+        </div>
       </div>
     </div>
   </section>
@@ -176,11 +170,39 @@
     {{end}}
   </section>
 
-  <!-- CHAPTER 3: Compact Crew Manifest (scannable, low text) -->
+  <!-- CHAPTER 3: Interactive Ship's Terminal (compact, focused) -->
+  <section class="chapter reveal" id="terminal">
+    <div class="chapter-head">
+      <span class="eyebrow">03 // HOLONET TERMINAL</span>
+      <span class="eyebrow-muted">INTERACTIVE SHELL</span>
+    </div>
+    <div class="crt-shell" id="bridgeTerm" aria-label="Interactive Millennium Falcon Ship Terminal">
+      <div class="crt-titlebar">
+        <span>MF-TERM // C-3PO</span>
+        <span class="crt-hint">TYPE `help` OR CLICK A CMD</span>
+      </div>
+      <div class="crt-screen" id="termOut" tabindex="0"></div>
+      <form class="crt-prompt-row" id="termForm" autocomplete="off">
+        <label class="crt-prompt-label" for="termInput">mf@falcon:~$</label>
+        <input type="text" id="termInput" class="crt-input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help | ls | latest | crew | warp">
+      </form>
+      <div class="crt-quickbar" id="termQuick">
+        <button type="button" class="crt-chip" data-cmd="help">help</button>
+        <button type="button" class="crt-chip" data-cmd="ls">ls</button>
+        <button type="button" class="crt-chip" data-cmd="latest">latest</button>
+        <button type="button" class="crt-chip" data-cmd="crew">crew</button>
+        <button type="button" class="crt-chip" data-cmd="about">about</button>
+        <button type="button" class="crt-chip" data-cmd="warp">warp</button>
+        <button type="button" class="crt-chip" data-cmd="clear">clear</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAPTER 4: Compact Crew Manifest (scannable, low text) -->
   {{if .Home.Crew}}
   <section class="chapter reveal" id="crew">
     <div class="chapter-head">
-      <span class="eyebrow">03 // SHIP'S CREW</span>
+      <span class="eyebrow">04 // SHIP'S CREW</span>
       <span class="eyebrow-muted">5 DROIDS</span>
     </div>
     <div class="crew-compact">
@@ -194,27 +216,6 @@
   </section>
   {{end}}
 
-  <!-- CHAPTER 4: Captain's Dossier (portrait + crisp bio) -->
-  <section class="chapter reveal" id="dossier">
-    <div class="chapter-head">
-      <span class="eyebrow">04 // CAPTAIN'S DOSSIER</span>
-      <a class="section-link" href="/about">full_dossier -&gt;</a>
-    </div>
-    <div class="dossier-card">
-      {{if .Home.Portrait}}
-      <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait" loading="lazy">
-      {{end}}
-      <div class="dossier-copy">
-        <p class="dossier-text">Former IP &amp; tech lawyer turned ML &amp; systems engineer. Building invariant-driven software with coding agents.</p>
-        <div class="dossier-links">
-          <a class="read-cta" href="/about">&gt; read_dossier -&gt;</a>
-          {{range .Home.Socials}}
-            <a class="social-pill" href="{{.URL}}" target="_blank" rel="noopener noreferrer">[{{.Label}}]</a>
-          {{end}}
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
 
 <script id="bridgeData" type="application/json">{{toJSON .}}</script>
