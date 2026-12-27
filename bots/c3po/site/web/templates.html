@@ -50,7 +50,7 @@
     <div class="shell footer-inner">
       <div class="footer-left">
         <span class="beacon-dot"></span>
-        <span>{{.Home.FooterName}} :: transmitted from millennium-falcon by c3po</span>
+        <span>{{.Home.FooterName}} :: millennium-falcon // c3po</span>
       </div>
       <div class="footer-links">
         {{range .Home.Socials}}
@@ -81,31 +81,36 @@
 {{define "page-home"}}
 {{template "head" .}}
 
+<!-- ABOVE THE FOLD: Wide-open Three.js pixel-art Falcon + calm minimal intro -->
 <section class="bridge-stage" id="bridge">
-  <div class="shell bridge-grid">
-    <div class="bridge-hud">
-      <div class="telemetry">
-        <span class="beacon-dot"></span>
-        <span>{{.Home.Beacon}}</span>
-      </div>
-      <h1 class="hero-title">{{.Home.Hero}}</h1>
-      <p class="hero-lede">{{.Home.Lede}}</p>
-      <div class="stage-meta">
-        <span>SHIP: YT-1300 // BAYER-PIXEL-3D</span>
-        <span class="meta-sep">|</span>
-        <span id="stageTelemetry">SUBLIGHT 0.50</span>
-        <span class="meta-sep">|</span>
-        <span>DRAG TO ORBIT</span>
-      </div>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#stream">&gt; scroll_ships_log</a>
-        <a class="btn btn-ghost" href="/logs">&gt; open_archive</a>
-      </div>
-    </div>
+  <div class="shell bridge-top-status">
+    <span class="telemetry-lite"><span class="beacon-dot"></span> YT-1300 // <span id="stageTelemetry">SUBLIGHT 0.50</span></span>
+    <span class="telemetry-lite telemetry-muted">DRAG TO ORBIT</span>
+  </div>
 
+  <div class="shell bridge-intro">
+    <div class="intro-block">
+      <div class="intro-kicker">RYAN GERARD WILSON :: SHIP'S LOG</div>
+      <h1 class="hero-title">{{.Home.Hero}}</h1>
+      <p class="hero-sub">Daily engineering release notes distilled from real <code>main</code> commits and OpenSpec designs.</p>
+    </div>
+    <a class="scroll-cue" href="#terminal" aria-label="Scroll down">
+      <span>SCROLL</span>
+      <span class="scroll-arrow">v</span>
+    </a>
+  </div>
+</section>
+
+<main class="shell main-content stream-content">
+  <!-- CHAPTER 1: Interactive Ship's Terminal (compact, focused) -->
+  <section class="chapter reveal" id="terminal">
+    <div class="chapter-head">
+      <span class="eyebrow">01 // HOLONET TERMINAL</span>
+      <span class="eyebrow-muted">INTERACTIVE SHELL</span>
+    </div>
     <div class="crt-shell" id="bridgeTerm" aria-label="Interactive Millennium Falcon Ship Terminal">
       <div class="crt-titlebar">
-        <span>MF-TERM // C-3PO HOLONET SHELL</span>
+        <span>MF-TERM // C-3PO</span>
         <span class="crt-hint">TYPE `help` OR CLICK A CMD</span>
       </div>
       <div class="crt-screen" id="termOut" tabindex="0"></div>
@@ -123,105 +128,84 @@
         <button type="button" class="crt-chip" data-cmd="clear">clear</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <a class="scroll-cue" href="#stream" aria-label="Scroll down to read the Ship's Log">
-    <span>SCROLL TO PULL OUT OF COCKPIT &amp; READ SHIP'S LOG</span>
-    <span class="scroll-arrow">v</span>
-  </a>
-</section>
-
-<div class="scroll-spacer" aria-hidden="true"></div>
-
-<main class="shell main-content stream-content" id="stream">
-  {{if .Featured}}
-  <section class="section section-first">
-    <div class="section-head">
-      <span class="eyebrow">// LATEST TRANSMISSION</span>
+  <!-- CHAPTER 2: Ship's Log (Latest + light scannable index) -->
+  <section class="chapter reveal" id="stream">
+    <div class="chapter-head">
+      <span class="eyebrow">02 // SHIP'S LOG</span>
       <a class="section-link" href="/logs">all_logs -&gt;</a>
     </div>
+    {{if .Featured}}
     <article class="featured-card">
       <div class="meta-row">
         <span class="stardate">{{.Featured.Stardate}}</span>
         <span class="meta-sep">|</span>
         <time datetime="{{isoDate .Featured.PublishedAt .Featured.DateKey}}">{{formatDay .Featured.PublishedAt .Featured.DateKey}}</time>
         <span class="meta-sep">|</span>
-        <span>{{.Featured.Minutes}} min read</span>
+        <span>{{.Featured.Minutes}}m</span>
       </div>
       <h2 class="featured-title"><a href="/logs/{{.Featured.Slug}}">{{.Featured.Title}}</a></h2>
-      <p class="featured-sub">{{if .Featured.Subtitle}}{{.Featured.Subtitle}}{{else}}{{excerpt .Featured.Body}}{{end}}</p>
-      <div class="chip-row">
-        {{range .Featured.Tags}}<span class="chip chip-tag">#{{.}}</span>{{end}}
-        {{range .Featured.Repos}}<span class="chip chip-repo">{{.}}</span>{{end}}
+      {{if .Featured.Subtitle}}<p class="featured-sub">{{.Featured.Subtitle}}</p>{{end}}
+      <div class="featured-foot">
+        <div class="chip-row chip-row-tight">
+          {{range .Featured.Tags}}<span class="chip chip-tag">#{{.}}</span>{{end}}
+        </div>
+        <a class="read-cta" href="/logs/{{.Featured.Slug}}">&gt; read -&gt;</a>
       </div>
-      <a class="read-cta" href="/logs/{{.Featured.Slug}}">&gt; open_transmission -&gt;</a>
     </article>
-  </section>
-  {{else}}
-  <section class="section section-first">
+    {{if .Releases}}
+    <div class="compact-log-list">
+      {{range $i, $r := .Releases}}
+        {{if lt $i 4}}
+        <a class="compact-log-row" href="/logs/{{$r.Slug}}">
+          <span class="stardate">{{$r.Stardate}}</span>
+          <span class="compact-log-title">{{$r.Title}}</span>
+          <span class="compact-log-mins">{{$r.Minutes}}m</span>
+        </a>
+        {{end}}
+      {{end}}
+    </div>
+    {{end}}
+    {{else}}
     <div class="empty-card">
       <div class="stardate">STANDBY :: 05:00 IST</div>
-      <h2>Subspace channel open.</h2>
-      <p>C-3PO's daily engineering release notes land here every morning at 05:00 IST after studying what actually shipped to <code>main</code> over the previous 24 hours.</p>
+      <h2>Next transmission scheduled at 05:00 IST.</h2>
+      <p>C-3PO reads daily <code>main</code> commits and OpenSpec designs to publish one focused engineering note.</p>
     </div>
+    {{end}}
   </section>
-  {{end}}
 
-  {{if .Releases}}
-  <section class="section">
-    <div class="section-head">
-      <span class="eyebrow">// RECENT TRANSMISSIONS</span>
-      <a class="section-link" href="/logs">full_archive -&gt;</a>
-    </div>
-    <div class="log-grid">
-      {{range .Releases}}
-      <article class="log-card">
-        <div class="meta-row">
-          <span class="stardate">{{.Stardate}}</span>
-          <span class="meta-sep">|</span>
-          <span>{{.Minutes}}m</span>
-        </div>
-        <h3 class="log-card-title"><a href="/logs/{{.Slug}}">{{.Title}}</a></h3>
-        <p class="log-card-sub">{{if .Subtitle}}{{.Subtitle}}{{else}}{{excerpt .Body}}{{end}}</p>
-        {{if .Tags}}
-        <div class="chip-row">
-          {{range .Tags}}<span class="chip chip-tag">#{{.}}</span>{{end}}
-        </div>
-        {{end}}
-      </article>
-      {{end}}
-    </div>
-  </section>
-  {{end}}
-
+  <!-- CHAPTER 3: Compact Crew Manifest (scannable, low text) -->
   {{if .Home.Crew}}
-  <section class="section">
-    <div class="section-head">
-      <span class="eyebrow">// SHIP'S CREW :: MANIFEST</span>
-      <span class="eyebrow-muted">5 DROIDS // 1 MONOREPO</span>
+  <section class="chapter reveal" id="crew">
+    <div class="chapter-head">
+      <span class="eyebrow">03 // SHIP'S CREW</span>
+      <span class="eyebrow-muted">5 DROIDS</span>
     </div>
-    <div class="crew-grid">
+    <div class="crew-compact">
       {{range .Home.Crew}}
-      <div class="crew-card">
-        <div class="crew-code">{{.Code}}</div>
-        <div class="crew-role">{{.Role}}</div>
-        <p class="crew-summary">{{.Summary}}</p>
+      <div class="crew-row">
+        <span class="crew-code">{{.Code}}</span>
+        <span class="crew-role-inline">{{.Role}}</span>
       </div>
       {{end}}
     </div>
   </section>
   {{end}}
 
-  <section class="section dossier-band">
+  <!-- CHAPTER 4: Captain's Dossier (portrait + crisp bio) -->
+  <section class="chapter reveal" id="dossier">
+    <div class="chapter-head">
+      <span class="eyebrow">04 // CAPTAIN'S DOSSIER</span>
+      <a class="section-link" href="/about">full_dossier -&gt;</a>
+    </div>
     <div class="dossier-card">
       {{if .Home.Portrait}}
-      <div class="portrait-wrap">
-        <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait" loading="lazy">
-      </div>
+      <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait" loading="lazy">
       {{end}}
       <div class="dossier-copy">
-        <span class="eyebrow">// {{.Home.AboutHeading}}</span>
-        <p class="dossier-text">{{.Home.AboutText}}</p>
+        <p class="dossier-text">Former IP &amp; tech lawyer turned ML &amp; systems engineer. Building invariant-driven software with coding agents.</p>
         <div class="dossier-links">
           <a class="read-cta" href="/about">&gt; read_dossier -&gt;</a>
           {{range .Home.Socials}}

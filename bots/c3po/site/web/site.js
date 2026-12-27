@@ -326,27 +326,27 @@ async function initPixelFalcon() {
     const warping = now < warpUntil;
     t += reduced ? 0.004 : (warping ? 0.036 : 0.011);
 
-    // Scroll-driven camera pullback & opacity fade (signature edh.dev journey)
-    const zoom = valMap(scrollNorm, 0, 1.15, 0, 1);
-    const targetCamZ = valMap(zoom, 0, 1, 5.6, 11.2);
-    const targetCamY = valMap(zoom, 0, 1, 1.95, 3.6);
-    const targetCamX = (parallax.x * 1.8 + pointerX * 0.45) * valMap(zoom, 0, 1, 0.55, 1.1);
+    // Scroll-driven camera pullback & opacity fade (hero showcases Falcon prominently, then pulls back calmly)
+    const zoom = valMap(scrollNorm, 0, 1.0, 0, 1);
+    const targetCamZ = valMap(zoom, 0, 1, 4.75, 10.6);
+    const targetCamY = valMap(zoom, 0, 1, 1.6, 3.4);
+    const targetCamX = (parallax.x * 1.9 + pointerX * 0.45) * valMap(zoom, 0, 1, 0.6, 1.05);
 
     camera.position.x += (targetCamX - camera.position.x) * 0.07;
     camera.position.y += ((targetCamY - parallax.y * 0.9 - pointerY * 0.25) - camera.position.y) * 0.07;
     camera.position.z += (targetCamZ - camera.position.z) * 0.08;
-    camera.lookAt(0, valMap(zoom, 0, 1, 0.55, 0.0), 0);
+    camera.lookAt(0, valMap(zoom, 0, 1, 0.35, 0.0), 0);
 
-    // Frame the Falcon cleanly in the upper bridge viewport, then pull back & sweep on scroll
-    rig.position.y = valMap(zoom, 0, 1, 1.35, -0.35) + Math.sin(t * 1.35) * 0.1;
-    rig.position.x = valMap(zoom, 0, 1, 0.0, 1.45);
-    ship.rotation.y = Math.PI * 0.16 + zoom * 0.95 + Math.sin(t * 0.5) * 0.22 + parallax.x * 0.5;
+    // Center the Falcon prominently in the open upper 65% of the arrival viewport, then sweep calmly as chapters rise
+    rig.position.y = valMap(zoom, 0, 1, 0.72, -0.35) + Math.sin(t * 1.35) * 0.11;
+    rig.position.x = valMap(zoom, 0, 1, 0.0, 1.65);
+    ship.rotation.y = Math.PI * 0.16 + zoom * 1.05 + Math.sin(t * 0.5) * 0.24 + parallax.x * 0.55;
     ship.rotation.x = 0.06 + zoom * 0.18 + Math.cos(t * 0.75) * 0.05 + parallax.y * 0.25;
-    ship.rotation.z = -parallax.x * 0.22 - pointerX * 0.12 + Math.sin(t * 0.65) * 0.06;
+    ship.rotation.z = -parallax.x * 0.24 - pointerX * 0.12 + Math.sin(t * 0.65) * 0.06;
 
-    const fade = valMap(scrollNorm, 0.95, 1.65, 1, 0.16);
+    const fade = valMap(scrollNorm, 0.65, 1.35, 1, 0.14);
     canvas.style.opacity = fade.toFixed(3);
-    canvas.style.pointerEvents = scrollNorm > 0.85 ? "none" : "auto";
+    canvas.style.pointerEvents = scrollNorm > 0.6 ? "none" : "auto";
 
     dishPivot.rotation.y = t * 1.6;
     const pulse = warping ? 1.0 : 0.65 + 0.35 * Math.sin(t * 6.0);
@@ -781,3 +781,23 @@ document.addEventListener("keydown", (e) => {
     openModal();
   }
 });
+
+
+// 9. Calm scroll-reveal for paced landing chapters
+(() => {
+  const els = document.querySelectorAll(".reveal");
+  if (!els.length) return;
+  if (!("IntersectionObserver" in window)) {
+    els.forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("is-visible");
+        io.unobserve(entry.target);
+      }
+    }
+  }, { threshold: 0.12 });
+  els.forEach((el) => io.observe(el));
+})();
