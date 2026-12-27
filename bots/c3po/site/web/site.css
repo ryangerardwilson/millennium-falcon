@@ -733,11 +733,36 @@ html[data-scroll="true"] .scroll-cue {
 }
 
 .portrait-lg {
-
   width: 184px;
   height: 184px;
   margin-bottom: 1.6rem;
 }
+
+.portrait-atari {
+  display: block;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: #050505;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.portrait-atari.portrait-hero {
+  width: 92px;
+  height: 92px;
+}
+
+.portrait-atari.portrait-lg {
+  width: 184px;
+  height: 184px;
+  margin-bottom: 1.6rem;
+}
+
+.portrait.is-atari-ready {
+  display: none;
+}
+
 
 .dossier-text {
   margin: 0 0 0.9rem;
