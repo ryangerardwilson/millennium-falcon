@@ -89,7 +89,7 @@ Agents do not get raw blind file overwrites in enforced repositories. A `PreTool
 - **Deterministic privacy boundary**: All private repositories are automatically abstracted to general architectural lessons; a deterministic redaction gate blocks any leaked private repo/org name or token pattern and triggers an auto-repair pass before refusing publication.
 - **Zero-CMS Go website**: `bots/c3po/site/` serves a strict grayscale, terminal-typography site featuring a Bayer-dithered Three.js pixel-art spacecraft + 4D tesseract with scroll-driven camera choreography, a continuously animated Atari-style pixelated portrait, an interactive browser terminal, and jitter-free `rAF` `j`/`k` scrolling—all guarded by automated Go tests that reject non-grayscale colors or leaked internal jargon.
 
-### 5. Tesseract Desktop Shell, Bar Telemetry & Power Awareness
+### 5. Desktop Shell, Bar Telemetry & Power Awareness
 - **Custom Quickshell + Hyprland layer**: 4D rotating tesseract animated background, screensaver, and workspace-switch transitions (`Super+Shift+H/L`), plus a unified tabbable radial HUD (`Super+T`, `Ctrl+H/L`) for tmux sessions and apps.
 - **Live agent & background telemetry**: The top bar renders one spinning diamond per active agent, one waiting diamond per *actually finished* unseen agent (never inflating across idle panes), and live elapsed timers for background jobs (`[l337 dream:...]`, `[gmail clean:...]`, `[c3po release:...]`) with zero noisy toast spam.
 - **Battery intelligence**: Animations automatically pause on battery (or manually via `mf powersaver on|off`), and a red-alert Hyprland shader activates automatically below 10% battery.
