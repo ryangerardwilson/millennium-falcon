@@ -16,14 +16,18 @@ type config struct {
 }
 
 func loadConfig() (config, error) {
-	path := os.Getenv("SITE_CONFIG")
-	if path == "" {
-		path = "config.env"
+	candidates := []string{"config.env", "../config.env", "../../config.env"}
+	if path := strings.TrimSpace(os.Getenv("SITE_CONFIG")); path != "" {
+		candidates = []string{path}
 	}
 	vals := map[string]string{}
-	if raw, err := os.ReadFile(path); err == nil {
-		vals = parseEnv(string(raw))
+	for _, p := range candidates {
+		if raw, err := os.ReadFile(p); err == nil {
+			vals = parseEnv(string(raw))
+			break
+		}
 	}
+
 	cfg := config{
 		Host:        first(os.Getenv("HOST"), vals["HOST"], "127.0.0.1"),
 		Port:        first(os.Getenv("PORT"), vals["PORT"], "8080"),
