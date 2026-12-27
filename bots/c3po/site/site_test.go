@@ -158,7 +158,7 @@ func TestPublicPagesUsePlainEnglishWithoutInternalCodenames(t *testing.T) {
 	}
 	home := seedHome()
 	page := seedPages()[0]
-	jargon := []string{"c-3po", "c3po", "r2-d2", "k-2so", "l3-37", "r3-x", "millennium falcon", "holonet", "yt-1300", "subspace", "captain's dossier", "ship's log", "ship's crew"}
+	jargon := []string{"c-3po", "c3po", "r2-d2", "k-2so", "l3-37", "r3-x", "holonet", "yt-1300", "subspace", "captain's dossier", "ship's log", "ship's crew"}
 	for _, tc := range []struct {
 		name string
 		data viewData

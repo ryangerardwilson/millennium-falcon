@@ -5,12 +5,12 @@ func seedHome() Home {
 		BrandFull:       "RYAN GERARD WILSON",
 		BrandShort:      "SOFTWARE & AI SYSTEMS",
 		MetaTitle:       "Ryan Gerard Wilson — Engineering Notes",
-		MetaDescription: "I shepherd coding agents from a bespoke Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.",
+		MetaDescription: "I shepherd coding agents from Millennium Falcon, my open-source Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.",
 		Beacon:          "DAILY ENGINEERING RELEASE NOTES",
 		Hero:            "Growing codebases with agents, not churning them from a factory.",
 		Lede:            "Every morning at 05:00 IST, an automated publishing pipeline studies the real code and design specs I pushed to main over the last 24 hours and writes one deep dive into the problem solved and the design behind it.",
 		AboutHeading:    "About Me",
-		AboutText:       "I shepherd coding agents from a bespoke Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.",
+		AboutText:       "I shepherd coding agents from Millennium Falcon, my open-source Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.",
 		FooterName:      "Ryan Gerard Wilson",
 		Portrait:        "/media/portrait.jpg",
 		Socials: []Social{
@@ -33,7 +33,7 @@ func seedPages() []Page {
 		{
 			Slug:  "about",
 			Title: "About Me",
-			Body: `I am a software and machine learning engineer working out of a bespoke Linux workstation built around keyboard-first tooling and multi-agent workflows.
+			Body: `I am a software and machine learning engineer shepherding coding agents from [Millennium Falcon](https://github.com/ryangerardwilson/millennium-falcon), my open-source Linux workstation built around keyboard-first tooling and multi-agent workflows.
 
 Most agent-generated software looks like it rolled off a factory floor: verbose, inconsistent, duplicated state, and quietly eroding boundaries. I spend my time on the opposite craft — **shepherding coding agents to grow clean, durable codebases with taste**.
 

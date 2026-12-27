@@ -114,7 +114,7 @@ func addMissing(tx *gorm.DB, model any) error {
 
 func (s *server) seed(ctx context.Context) error {
 	var n int64
-	if err := s.db.WithContext(ctx).Model(&settingRow{}).Where("key = ?", "shepherd_bio_v3").Count(&n).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&settingRow{}).Where("key = ?", "mf_link_v4").Count(&n).Error; err != nil {
 		return err
 	}
 	if n > 0 {
@@ -136,7 +136,7 @@ func (s *server) seed(ctx context.Context) error {
 		_ = s.savePage(ctx, p)
 	}
 	return s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&settingRow{
-		Key:   "shepherd_bio_v3",
+		Key:   "mf_link_v4",
 		Value: time.Now().UTC().Format(time.RFC3339),
 	}).Error
 }
