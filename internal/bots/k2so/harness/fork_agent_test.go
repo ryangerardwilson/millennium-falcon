@@ -633,3 +633,24 @@ func TestAgyTrustArgsMergesExistingAndRespectsExplicitSettings(t *testing.T) {
 		t.Fatalf("explicit --settings altered: %q", keep)
 	}
 }
+
+func TestCleanForkDirFallsBackToHomeOnBrokenGitfile(t *testing.T) {
+	home := t.TempDir()
+	orphan := filepath.Join(home, "old-worktree")
+	if err := os.MkdirAll(orphan, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(orphan, ".git"), []byte("gitdir: /nonexistent/retired/.git/worktrees/w1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := cleanForkDir(orphan, home); got != home {
+		t.Fatalf("cleanForkDir(orphan) = %q, want %q", got, home)
+	}
+	plain := filepath.Join(home, "plain-dir")
+	if err := os.MkdirAll(plain, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := cleanForkDir(plain, home); got != plain {
+		t.Fatalf("cleanForkDir(plain) = %q, want %q", got, plain)
+	}
+}

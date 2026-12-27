@@ -190,10 +190,10 @@ func detailFor(target, detail string) string {
 func (p publishSteps) refuse(stderr io.Writer, detail, guard, why string) {
 	for _, id := range p.ids() {
 		if err := refuseStep(id[0], p.op, detailFor(id[1], detail), guard, why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 	}
-	fmt.Fprintf(stderr, "c3po: %s refused: %s\n", or(p.name, p.op), why)
+	fmt.Fprintf(stderr, "k2so: %s refused: %s\n", or(p.name, p.op), why)
 }
 
 func (p publishSteps) executed(stderr io.Writer, detail, branch string) {
@@ -203,7 +203,7 @@ func (p publishSteps) executed(stderr io.Writer, detail, branch string) {
 func (p publishSteps) executedWith(stderr io.Writer, detail string, checks []Check) {
 	for _, id := range p.ids() {
 		if err := recordStep(id[0], p.op, "executed", detailFor(id[1], detail), checks); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 	}
 }

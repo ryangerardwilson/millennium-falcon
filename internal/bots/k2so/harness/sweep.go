@@ -35,10 +35,10 @@ type sweptSession struct {
 func (b *Broker) sweep(stderr io.Writer) {
 	n, err := b.sweepDefunct(now() - unusedSeconds)
 	if n > 0 {
-		fmt.Fprintf(stderr, "c3po: removed %d ended harness paths unused for %d days\n", n, unusedDays)
+		fmt.Fprintf(stderr, "k2so: removed %d ended harness paths unused for %d days\n", n, unusedDays)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po: cleanup:", err)
+		fmt.Fprintln(stderr, "k2so: cleanup:", err)
 	}
 }
 

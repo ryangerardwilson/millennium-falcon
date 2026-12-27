@@ -43,14 +43,14 @@ func peerCommand(args []string, stdout, stderr io.Writer) int {
 		}
 		id, err := openPeer(kind)
 		if err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		fmt.Fprintln(stdout, id)
 		return 0
 	case len(args) == 2 && args[0] == "close":
 		if err := sqlxdb.Exec(fmt.Sprintf("UPDATE harness_peer SET closed_at = %d WHERE id = %s AND closed_at IS NULL", now(), q(args[1]))); err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		return 0
@@ -68,7 +68,7 @@ func peerCommand(args []string, stdout, stderr io.Writer) int {
 			"COALESCE((SELECT s.id FROM harness_session s WHERE s.peer_id = p.id AND s.ended_at IS NULL), '') AS session "+
 			"FROM harness_peer p ORDER BY p.opened_at, p.id", &rows)
 		if err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		for _, r := range rows {
@@ -160,7 +160,7 @@ func (b *Broker) bind(s *Session, stderr io.Writer) string {
 		return err.Error()
 	}
 	s.PeerID = peer
-	fmt.Fprintf(stderr, "c3po: session %s now runs as peer %s\n", s.ID, peer)
+	fmt.Fprintf(stderr, "k2so: session %s now runs as peer %s\n", s.ID, peer)
 	return ""
 }
 
@@ -223,10 +223,10 @@ func answers(sock string) bool {
 // PeerStatus is one open peer as tesseract's peer view shows it. Every
 // field is derived.
 type PeerStatus struct {
-	Peer        string `json:"peer"`
-	Kind        string `json:"kind"`
-	Session     string `json:"session"`
-	Agent       string `json:"agent"`
+	Peer    string `json:"peer"`
+	Kind    string `json:"kind"`
+	Session string `json:"session"`
+	Agent   string `json:"agent"`
 	// Version is the harness the open Session started with; Stale is true
 	// when that is not the running c3po's.
 	Version string `json:"harness_version"`
@@ -274,7 +274,7 @@ func staleCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	rows, err := staleSessions()
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	if len(args) == 1 {
@@ -291,7 +291,7 @@ func staleCommand(args []string, stdout, stderr io.Writer) int {
 
 func encodeJSON(stdout, stderr io.Writer, v any) int {
 	if err := json.NewEncoder(stdout).Encode(v); err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	return 0
@@ -300,7 +300,7 @@ func encodeJSON(stdout, stderr io.Writer, v any) int {
 func peerStatusCommand(asJSON bool, stdout, stderr io.Writer) int {
 	rows, err := peerStatuses()
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	if asJSON {
@@ -308,7 +308,7 @@ func peerStatusCommand(asJSON bool, stdout, stderr io.Writer) int {
 			rows = []PeerStatus{}
 		}
 		if err := json.NewEncoder(stdout).Encode(rows); err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		return 0

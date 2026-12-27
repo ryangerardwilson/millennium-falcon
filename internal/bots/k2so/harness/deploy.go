@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/clippy"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/clippy"
 )
 
 // A broker operation is executed only when it names its lever: verified,
@@ -205,12 +205,12 @@ func operatorApply(command string, args []string, stderr io.Writer, apply func(b
 	}
 	id, hash, err := parseApply(command, args)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 2
 	}
 	b, err := NewBroker()
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	return apply(b, id, hash)
@@ -254,8 +254,8 @@ func (b *Broker) copyApplyLine(line string, stderr io.Writer) {
 		err = clippy.WLCopy{Bin: bin, Env: env}.Copy(line, nil)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: the apply line was not copied: %v\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: the apply line was not copied: %v\n", err)
 		return
 	}
-	fmt.Fprintln(stderr, "c3po: broker: the apply line is on the clipboard")
+	fmt.Fprintln(stderr, "k2so: broker: the apply line is on the clipboard")
 }

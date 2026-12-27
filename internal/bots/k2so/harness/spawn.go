@@ -56,19 +56,19 @@ func parseSpawn(args []string) (spawnRequest, error) {
 func (b *Broker) spawn(parent *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	r, err := parseSpawn(req.Args)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 2
 	}
 	p, ok := b.Config.Profile(r.agent, b.Host.Home)
 	if !ok {
-		fmt.Fprintf(stderr, "c3po: unknown agent %q\n", r.agent)
+		fmt.Fprintf(stderr, "k2so: unknown agent %q\n", r.agent)
 		return 2
 	}
 	if guard, why := b.spawnRefusal(parent, p, r); guard != "" {
 		if err := refuseStep(parent.ID, "spawn", r.agent, guard, why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
-		fmt.Fprintf(stderr, "c3po: spawn refused: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: spawn refused: %s\n", why)
 		return 1
 	}
 	child, err := b.open(openSpec{Profile: p, Parent: parent, Extra: r.writable, Pane: parent.Pane})
@@ -83,21 +83,21 @@ func (b *Broker) spawn(parent *Session, req brokerwire.Request, stdout, stderr i
 			[]Check{{Name: "spawn_limit", Result: "allowed"}, {Name: "spawn_scope", Result: "allowed"}})
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: spawn: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: spawn: %s\n", err)
 		return 1
 	}
 	if err := b.trustAgentFolders(p.Name, []string{child.Worktree}); err != nil {
-		fmt.Fprintf(stderr, "c3po: folder trust: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: folder trust: %s\n", err)
 		if _, cerr := b.close(child); cerr != nil {
-			fmt.Fprintf(stderr, "c3po: close %s: %s\n", child.ID, cerr)
+			fmt.Fprintf(stderr, "k2so: close %s: %s\n", child.ID, cerr)
 		}
 		return 1
 	}
-	fmt.Fprintf(stderr, "c3po: child session %s in %s\n", child.ID, child.Worktree)
+	fmt.Fprintf(stderr, "k2so: child session %s in %s\n", child.ID, child.Worktree)
 	code := b.runAgent(child, child.Worktree, r.args, nil, stdout, stderr)
 	closed, err := b.close(child)
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: close %s: %s\n", child.ID, err)
+		fmt.Fprintf(stderr, "k2so: close %s: %s\n", child.ID, err)
 	}
 	report(stderr, child, closed)
 	return code

@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -56,7 +57,7 @@ func Fork(args []string, stdout, stderr io.Writer) int {
 	}
 	b, err := NewBroker()
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	l := Launcher{Broker: b, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr}
@@ -95,9 +96,74 @@ func (l Launcher) Fork(args []string) int {
 	if checkOnly {
 		return 0
 	}
-	l.Dir = src.repo
 	l.prepare = src.prepare
-	return l.Start(src.agent, src.args)
+	if _, err := repoRoot(src.repo); err == nil {
+		l.Dir = src.repo
+		return l.Start(src.agent, src.args)
+	}
+	callerDir := l.Dir
+	if callerDir == "" {
+		callerDir, _ = os.Getwd()
+	}
+	if callerDir != "" {
+		if root, err := repoRoot(callerDir); err == nil {
+			l.Dir = root
+			return l.Start(src.agent, src.args)
+		}
+	}
+	return l.forkDirect(src)
+}
+
+// forkDirect launches a forked agent directly when neither the source pane's
+// directory nor the caller's pane sits in a valid git repository (for example,
+// a pane running in $HOME or an orphaned legacy worktree whose parent .git was
+// retired).
+func (l Launcher) forkDirect(src forkStart) int {
+	b := l.Broker
+	b.Env = withAccount(src.agent, b.Env)
+	p, ok := b.Config.Profile(src.agent, b.Host.Home)
+	if !ok {
+		fmt.Fprintf(l.Stderr, "k2so: unknown agent %q\n", src.agent)
+		return 2
+	}
+	dir := cleanForkDir(src.repo, b.Host.Home)
+	if err := b.trustAgentFolders(p.Name, []string{dir}); err != nil {
+		fmt.Fprintln(l.Stderr, "k2so: folder trust:", err)
+		return 1
+	}
+	if err := l.prepareIn(dir); err != nil {
+		fmt.Fprintln(l.Stderr, "k2so: fork:", err)
+		return 1
+	}
+	bin, err := agentBinary(p.Binary, os.Getenv("PATH"))
+	if err != nil {
+		fmt.Fprintln(l.Stderr, "k2so:", err)
+		return 127
+	}
+	agentArgs := agentTrustArgs(p, b.Host.Home, []string{dir}, src.args)
+	cmd := exec.Command(bin, agentArgs...)
+	cmd.Dir = dir
+	cmd.Env = b.Env
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = l.Stdin, l.Stdout, l.Stderr
+	return runForeground(cmd, l.Stderr)
+}
+
+// cleanForkDir returns dir when it is a usable non-broken directory, or home
+// when dir is missing or contains a dangling .git gitfile from a retired repo.
+func cleanForkDir(dir, home string) string {
+	if dir == "" {
+		return home
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return home
+	}
+	gitFile := filepath.Join(dir, ".git")
+	if info, err := os.Stat(gitFile); err == nil && !info.IsDir() {
+		if _, rerr := repoRoot(dir); rerr != nil {
+			return home
+		}
+	}
+	return dir
 }
 
 // parseForkArgs reads [--check] <session> <position> [<agent>], or says why not.

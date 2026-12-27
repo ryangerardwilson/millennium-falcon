@@ -84,7 +84,7 @@ func TestAnUnsealedSandboxDoesNotStart(t *testing.T) {
 	}
 	for _, c := range cases {
 		out, code := run(c.locked, c.sealed)
-		if code != 1 || !strings.Contains(out, "c3po: sandbox:") {
+		if code != 1 || !strings.Contains(out, "k2so: sandbox:") {
 			t.Fatalf("locked %s sealed %v: exit %d\n%s", c.locked, c.sealed, code, out)
 		}
 		if _, err := os.Stat(marker); !os.IsNotExist(err) {

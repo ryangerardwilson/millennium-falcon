@@ -62,9 +62,9 @@ func (b *Broker) launcher(s *Session, req brokerwire.Request, stdout, stderr io.
 	rel, err := b.Config.launcherPath()
 	detail := "stage launcher " + rel
 	refuse := func(why string) int {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", why)
 		if err := refuseStep(s.ID, "run", detail, "launcher", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return 2
 	}
@@ -101,7 +101,7 @@ func (b *Broker) launcher(s *Session, req brokerwire.Request, stdout, stderr io.
 	}
 	checks := []Check{{Name: "launcher", Result: "allowed"}, {Name: "stage", Result: "passed", Detail: pending}, lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	hash := stageHash(body)
 	apply := fmt.Sprintf("k2so harness launcher apply --session %s --expect-hash %s", s.ID, hash)
@@ -133,7 +133,7 @@ func (b *Broker) launcherApply(id, hash string, stdout, stderr io.Writer) int {
 	refuse := func(why string) int {
 		fmt.Fprintln(stderr, "k2so harness launcher apply:", why)
 		if err := refuseStep(s.ID, "run", detail, "launcher", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: record: %s\n", err)
 		}
 		return 1
 	}
@@ -154,7 +154,7 @@ func (b *Broker) launcherApply(id, hash string, stdout, stderr io.Writer) int {
 	}
 	checks := []Check{{Name: "launcher", Result: "allowed"}, {Name: "write", Result: "passed", Detail: live}, lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: record: %s\n", err)
 	}
 	fmt.Fprintln(stdout, live)
 	return 0

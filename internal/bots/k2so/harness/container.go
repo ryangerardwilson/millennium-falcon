@@ -29,11 +29,11 @@ func containerCommand(name string, args []string, stdout, stderr io.Writer) int 
 	}
 	bin, err := agentBinary(name, os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	err = syscall.Exec(bin, append([]string{name}, args...), os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
 
@@ -46,22 +46,22 @@ func containerCommand(name string, args []string, stdout, stderr io.Writer) int 
 // ran the operator's CLI as their terminal would.
 func (b *Broker) container(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	if len(req.Args) == 0 || !slices.Contains(containerCLIs, req.Args[0]) {
-		fmt.Fprintf(stderr, "c3po: broker: container runs only %s\n", strings.Join(containerCLIs, ", "))
+		fmt.Fprintf(stderr, "k2so: broker: container runs only %s\n", strings.Join(containerCLIs, ", "))
 		return 2
 	}
 	name, argv := req.Args[0], req.Args[1:]
 	detail := strings.Join(req.Args, " ")
 	code, err := b.runOperator(name, argv, s.requestDir(req.Dir), stdout, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", err)
 		if err := refuseStep(s.ID, "run", detail, "container", err.Error()); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return 127
 	}
 	checks := []Check{{Name: "container", Result: "allowed"}, exitCheck(code), lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

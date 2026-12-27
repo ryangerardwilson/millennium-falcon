@@ -100,16 +100,16 @@ func (b *Broker) applyTheme(s *Session, req brokerwire.Request, dir string, refu
 		restore := Check{Name: "restore", Result: "passed"}
 		if err := restoreTheme(before); err != nil {
 			restore = Check{Name: "restore", Result: "failed", Detail: err.Error()}
-			fmt.Fprintf(stderr, "c3po: broker: tesseract apply theme exited %d and the previous theme was not put back: %v; the backup is kept in %s\n", code, err, backups)
+			fmt.Fprintf(stderr, "k2so: broker: tesseract apply theme exited %d and the previous theme was not put back: %v; the backup is kept in %s\n", code, err, backups)
 		} else {
-			fmt.Fprintf(stderr, "c3po: broker: tesseract apply theme exited %d; the previous theme is left in %s and %s\n", code, installed, current)
+			fmt.Fprintf(stderr, "k2so: broker: tesseract apply theme exited %d; the previous theme is left in %s and %s\n", code, installed, current)
 		}
 		checks = append(checks, restore)
 	} else {
 		fmt.Fprintf(stdout, "applied tesseract theme from %s, sha256 %s; the backup is kept in %s, the diff in %s\n", src, hash, backups, filepath.Join(dir, themeDiff))
 	}
 	if err := recordStep(s.ID, "run", "executed", detail, append(checks, lever(leverReversible))); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

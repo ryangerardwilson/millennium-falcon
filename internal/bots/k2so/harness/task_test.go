@@ -214,7 +214,7 @@ func TestATaskOpensASessionOnTheOtherRepo(t *testing.T) {
 	if s.Repo != real || s.Base != first || s.Parent != "" || s.Task == requester.TaskID || s.RequestedBy != requester.ID || s.Ended == 0 {
 		t.Fatalf("task session %+v of %+v", s, requester)
 	}
-	if !strings.Contains(errb.String(), "c3po: task session "+s.ID+" in "+s.Worktree+" on branch "+s.Branch) || s.Branch != "c3po/"+s.ID {
+	if !strings.Contains(errb.String(), "k2so: task session "+s.ID+" in "+s.Worktree+" on branch "+s.Branch) || s.Branch != "c3po/"+s.ID {
 		t.Fatalf("no task line: %s", errb.String())
 	}
 	if !strings.Contains(out.String(), "agent-ran in "+s.Worktree) {
@@ -367,7 +367,7 @@ func TestAReadOnlyTaskCannotWrite(t *testing.T) {
 			t.Fatalf("read-only task %d: %s %s", r.code, r.out, r.err)
 		}
 		for _, op := range []string{"patch", "create", "append", "delete", "move", "apply", "merge"} {
-			if !strings.Contains(r.out, op+"=1") || !strings.Contains(r.err, "c3po: "+op+" refused: ") {
+			if !strings.Contains(r.out, op+"=1") || !strings.Contains(r.err, "k2so: "+op+" refused: ") {
 				t.Fatalf("%s was not refused: %s %s", op, r.out, r.err)
 			}
 		}

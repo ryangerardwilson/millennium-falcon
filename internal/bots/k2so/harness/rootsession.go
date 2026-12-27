@@ -46,31 +46,31 @@ func (l Launcher) launchSuper(agent string, args []string, pane string) int {
 	args, _ = stripAllowKernelGaps(args)
 	p, ok := b.Config.Profile(agent, b.Host.Home)
 	if !ok {
-		fmt.Fprintf(l.Stderr, "c3po: unknown agent %q\n", agent)
+		fmt.Fprintf(l.Stderr, "k2so: unknown agent %q\n", agent)
 		return 2
 	}
 	peer, err := b.superPeer(pane)
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: super:", err)
+		fmt.Fprintln(l.Stderr, "k2so: super:", err)
 		return 1
 	}
 	s, err := b.openSuper(p, l.Dir, pane, peer, l.Stderr)
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: super session:", err)
+		fmt.Fprintln(l.Stderr, "k2so: super session:", err)
 		return 1
 	}
 	fmt.Fprintln(l.Stderr, b.identity(s, ""), "(super, unconfined)")
 	code := 1
 	if err := b.listen(s); err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: broker:", err)
+		fmt.Fprintln(l.Stderr, "k2so: broker:", err)
 	} else if err := l.prepareIn(l.Dir); err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: fork:", err)
+		fmt.Fprintln(l.Stderr, "k2so: fork:", err)
 	} else {
 		code = b.runUnconfined(s, l.Dir, args, l.Stdin, l.Stdout, l.Stderr)
 	}
 	b.stop(s)
 	if err := endSession(s); err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: close:", err)
+		fmt.Fprintln(l.Stderr, "k2so: close:", err)
 	}
 	return code
 }
@@ -88,7 +88,7 @@ func (b *Broker) superPeer(pane string) (string, error) {
 		return "", err
 	}
 	if n == 0 {
-		return "", fmt.Errorf("pane %s is peer %s, which c3po has no open super record of; the operator checks k2so harness peer list", pane, peer)
+		return "", fmt.Errorf("pane %s is peer %s, which k2so has no open super record of; the operator checks k2so harness peer list", pane, peer)
 	}
 	return peer, nil
 }
@@ -152,7 +152,7 @@ func (b *Broker) liveSessionOf(peer, self string, stderr io.Writer) (string, err
 			t, q(r.ID), t, q(r.ID), t, q(r.TaskID))); err != nil {
 			return "", err
 		}
-		fmt.Fprintf(stderr, "c3po: session %s of peer %s had no broker; it is closed as abandoned\n", r.ID, peer)
+		fmt.Fprintf(stderr, "k2so: session %s of peer %s had no broker; it is closed as abandoned\n", r.ID, peer)
 	}
 	return "", nil
 }
@@ -165,7 +165,7 @@ func (b *Broker) runUnconfined(s *Session, dir string, args []string, stdin io.R
 	env := setEnv(operatorEnv(withAccount(s.profile.Name, b.Env)), brokerwire.SuperSocketEnv, s.Socket)
 	bin, err := agentBinary(s.profile.Binary, envValue(env, "PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	_ = b.trustAgentFolders(s.profile.Name, []string{dir})
@@ -179,6 +179,6 @@ func (b *Broker) runUnconfined(s *Session, dir string, args []string, stdin io.R
 // refuseSuperOp refuses a broker operation a super-session agent does
 // itself.
 func refuseSuperOp(s *Session, op string, stderr io.Writer) int {
-	fmt.Fprintf(stderr, "c3po: session %s is the operator's super agent, outside the sandbox; it does %s itself, and its broker answers only whoami\n", s.ID, op)
+	fmt.Fprintf(stderr, "k2so: session %s is the operator's super agent, outside the sandbox; it does %s itself, and its broker answers only whoami\n", s.ID, op)
 	return 2
 }

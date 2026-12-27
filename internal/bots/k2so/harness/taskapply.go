@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
 )
 
 // taskApplyOp is the broker operation k2so harness apply sends. apply is
@@ -90,7 +90,7 @@ func (b *Broker) taskApply(s *Session, req brokerwire.Request, stdout, stderr io
 		}
 	}
 	if err := recordFiles(id, hashes); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	steps.executedWith(stderr, diff, []Check{{Name: "worktree", Result: "allowed", Detail: task.Worktree},
 		{Name: "scratch", Result: "allowed", Detail: task.Scratch}, {Name: "writer", Result: "allowed", Detail: "job " + name}, lever(leverReversible)})
@@ -152,7 +152,7 @@ func releaseDeadWriter(b *Broker, task, name string, stderr io.Writer) string {
 	if err := releaseLease(holder, "job", name); err != nil {
 		return err.Error()
 	}
-	fmt.Fprintf(stderr, "c3po: session %s holds job %s but its broker is gone; the lease is released\n", holder, name)
+	fmt.Fprintf(stderr, "k2so: session %s holds job %s but its broker is gone; the lease is released\n", holder, name)
 	return ""
 }
 
@@ -172,7 +172,7 @@ func takeWriter(s *Session, repo, name string) (func(io.Writer), string) {
 	}
 	return func(stderr io.Writer) {
 		if err := releaseLease(s.ID, "job", name); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: release job %s: %s\n", name, err)
+			fmt.Fprintf(stderr, "k2so: broker: release job %s: %s\n", name, err)
 		}
 	}, ""
 }

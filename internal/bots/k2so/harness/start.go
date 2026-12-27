@@ -29,7 +29,7 @@ func (l Launcher) Start(agent string, args []string) int {
 	}
 	if where == nil && place.Session == superSessionName {
 		if !descends(place.PID) {
-			fmt.Fprintf(l.Stderr, "c3po: tmux says pane %s is in the super session, but this process does not run in that pane; not starting %s\n", pane, agent)
+			fmt.Fprintf(l.Stderr, "k2so: tmux says pane %s is in the super session, but this process does not run in that pane; not starting %s\n", pane, agent)
 			return 1
 		}
 		return l.launchSuper(agent, args, pane)
@@ -41,13 +41,13 @@ func (l Launcher) Start(agent string, args []string) int {
 	case pane == "":
 		// Outside tmux this process runs the agent, with no peer.
 	case where != nil:
-		fmt.Fprintf(l.Stderr, "c3po: pane %s: %s; %s starts confined without knowing its managed session\n", pane, where, agent)
+		fmt.Fprintf(l.Stderr, "k2so: pane %s: %s; %s starts confined without knowing its managed session\n", pane, where, agent)
 	case place.Kind == "":
 		if err := b.desk().Manage(place.Session); err != nil {
-			fmt.Fprintf(l.Stderr, "c3po: tmux session %s cannot be a managed session, so %s does not start in it: %s\n", place.Session, agent, err)
+			fmt.Fprintf(l.Stderr, "k2so: tmux session %s cannot be a managed session, so %s does not start in it: %s\n", place.Session, agent, err)
 			return 1
 		}
-		fmt.Fprintf(l.Stderr, "c3po: tmux session %s is now a managed session\n", place.Session)
+		fmt.Fprintf(l.Stderr, "k2so: tmux session %s is now a managed session\n", place.Session)
 	}
 	return l.Launch(agent, args)
 }

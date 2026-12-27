@@ -71,7 +71,7 @@ func TestBrokerGmailMissingBinaryRefusesCleanly(t *testing.T) {
 
 	var out, errb bytes.Buffer
 	code, err := brokerwire.Call(s.Socket, brokerwire.Request{Op: "gmail", Args: []string{"accounts", "list"}}, &out, &errb)
-	if err != nil || code != 127 || !strings.Contains(errb.String(), "c3po: broker:") {
+	if err != nil || code != 127 || !strings.Contains(errb.String(), "k2so: broker:") {
 		t.Fatalf("code=%d err=%v errb=%q", code, err, errb.String())
 	}
 }

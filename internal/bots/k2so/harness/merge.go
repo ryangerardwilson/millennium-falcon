@@ -30,9 +30,9 @@ func (b *Broker) merge(parent *Session, req brokerwire.Request, stdout, stderr i
 	}
 	if why != "" {
 		if err := refuseStep(parent.ID, "merge", strings.Join(req.Args, " "), "merge", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
-		fmt.Fprintln(stderr, "c3po: merge refused:", why)
+		fmt.Fprintln(stderr, "k2so: merge refused:", why)
 		return 1
 	}
 	checks, code := b.verifyMerge(parent)
@@ -42,7 +42,7 @@ func (b *Broker) merge(parent *Session, req brokerwire.Request, stdout, stderr i
 		checks = append(checks, lever(leverReversible))
 	}
 	if err := recordStep(parent.ID, "merge", "executed", child.ID, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	closing, _ := stepChecks(child.ID, "run")
 	for _, c := range closing {

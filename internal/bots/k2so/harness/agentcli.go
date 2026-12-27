@@ -33,18 +33,18 @@ func agentCLICommand(name string, args []string, stdout, stderr io.Writer) int {
 	if brokerwire.Socket() != "" {
 		stdin, err := agentCLIStdin()
 		if err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		return toBrokerWith("agentcli", append([]string{name}, args...), stdin, stdout, stderr)
 	}
 	bin, err := agentBinary(name, os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	err = syscall.Exec(bin, append([]string{name}, args...), os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
 
@@ -84,22 +84,22 @@ func agentCLIStdin() ([]byte, error) {
 // run can read the desktop keyring. The Session never dials the bus.
 func (b *Broker) agentCLI(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	if len(req.Args) == 0 || (req.Args[0] != "agy" && req.Args[0] != "claude") {
-		fmt.Fprintln(stderr, "c3po: broker: agentcli runs only agy, claude")
+		fmt.Fprintln(stderr, "k2so: broker: agentcli runs only agy, claude")
 		return 2
 	}
 	name, argv := req.Args[0], req.Args[1:]
 	detail := strings.Join(req.Args, " ")
 	code, err := b.runAgentCLI(name, argv, s.requestDir(req.Dir), req.Stdin, stdout, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", err)
 		if err := refuseStep(s.ID, "run", detail, "agentcli", err.Error()); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return 127
 	}
 	checks := []Check{{Name: "agentcli", Result: "allowed"}, exitCheck(code), lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

@@ -84,34 +84,34 @@ func (l Launcher) Launch(agent string, args []string) int {
 		req := brokerwire.Request{Op: "spawn", Args: append([]string{agent, "--"}, args...), Dir: l.Dir}
 		code, err := brokerwire.Call(sock, req, l.Stdout, l.Stderr)
 		if err != nil {
-			fmt.Fprintln(l.Stderr, "c3po:", err)
+			fmt.Fprintln(l.Stderr, "k2so:", err)
 		}
 		return code
 	}
 	if gaps := landlock.Gaps(); refuseForGaps(gaps, allow) {
 		for _, gap := range gaps {
-			fmt.Fprintln(l.Stderr, "c3po: sandbox:", gap)
+			fmt.Fprintln(l.Stderr, "k2so: sandbox:", gap)
 		}
-		fmt.Fprintf(l.Stderr, "c3po: this kernel cannot enforce the sandbox policy; not starting %s. Pass %s to start it anyway\n", agent, allowKernelGaps)
+		fmt.Fprintf(l.Stderr, "k2so: this kernel cannot enforce the sandbox policy; not starting %s. Pass %s to start it anyway\n", agent, allowKernelGaps)
 		return 1
 	}
 	b := l.Broker
 	b.AllowKernelGaps = allow
 	p, ok := b.Config.Profile(agent, b.Host.Home)
 	if !ok {
-		fmt.Fprintf(l.Stderr, "c3po: unknown agent %q\n", agent)
+		fmt.Fprintf(l.Stderr, "k2so: unknown agent %q\n", agent)
 		return 2
 	}
 	repo, err := repoRoot(l.Dir)
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po:", err)
+		fmt.Fprintln(l.Stderr, "k2so:", err)
 		return 1
 	}
 	adopt := ""
 	if p.Name == "grok" && !slices.Contains(args, forkSessionFlag) {
 		dir, resume, err := grokResumeWorktree(b.Host.Home, b.Root, repo, args)
 		if err != nil {
-			fmt.Fprintln(l.Stderr, "c3po:", err)
+			fmt.Fprintln(l.Stderr, "k2so:", err)
 			return 1
 		}
 		if resume {
@@ -120,30 +120,30 @@ func (l Launcher) Launch(agent string, args []string) int {
 	}
 	peer, why, err := b.launchPeer(os.Getenv("TMUX_PANE"), "", l.Stderr)
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: peer:", err)
+		fmt.Fprintln(l.Stderr, "k2so: peer:", err)
 		return 1
 	}
 	s, err := b.open(openSpec{Profile: p, Repo: repo, Pane: os.Getenv("TMUX_PANE"), Peer: peer, Adopt: adopt})
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: session:", err)
+		fmt.Fprintln(l.Stderr, "k2so: session:", err)
 		return 1
 	}
 	fmt.Fprintln(l.Stderr, b.identity(s, why))
 	b.sweep(l.Stderr)
 	if err := b.trustAgentFolders(p.Name, []string{s.Worktree}); err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: folder trust:", err)
+		fmt.Fprintln(l.Stderr, "k2so: folder trust:", err)
 		closed, cerr := b.close(s)
 		if cerr != nil {
-			fmt.Fprintln(l.Stderr, "c3po: close:", cerr)
+			fmt.Fprintln(l.Stderr, "k2so: close:", cerr)
 		}
 		report(l.Stderr, s, closed)
 		return 1
 	}
 	if err := l.prepareIn(s.Worktree); err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: fork:", err)
+		fmt.Fprintln(l.Stderr, "k2so: fork:", err)
 		closed, cerr := b.close(s)
 		if cerr != nil {
-			fmt.Fprintln(l.Stderr, "c3po: close:", cerr)
+			fmt.Fprintln(l.Stderr, "k2so: close:", cerr)
 		}
 		report(l.Stderr, s, closed)
 		return 1
@@ -151,7 +151,7 @@ func (l Launcher) Launch(agent string, args []string) int {
 	code := l.serve(s, repo, args)
 	closed, err := b.close(s)
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: close:", err)
+		fmt.Fprintln(l.Stderr, "k2so: close:", err)
 	}
 	report(l.Stderr, s, closed)
 	return code
@@ -159,7 +159,7 @@ func (l Launcher) Launch(agent string, args []string) int {
 
 func (l Launcher) serve(s *Session, repo string, args []string) int {
 	if err := l.Broker.listen(s); err != nil {
-		fmt.Fprintln(l.Stderr, "c3po: broker:", err)
+		fmt.Fprintln(l.Stderr, "k2so: broker:", err)
 		return 1
 	}
 	dir := s.Worktree
@@ -174,17 +174,17 @@ func (l Launcher) serve(s *Session, repo string, args []string) int {
 func (b *Broker) runAgent(s *Session, dir string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	bin, err := agentBinary(s.profile.Binary, os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	env, err := b.sessionEnv(s)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po: credentials:", err)
+		fmt.Fprintln(stderr, "k2so: credentials:", err)
 		return 1
 	}
 	if dir != s.Worktree {
 		if err := b.trustAgentFolders(s.profile.Name, []string{dir}); err != nil {
-			fmt.Fprintln(stderr, "c3po: folder trust:", err)
+			fmt.Fprintln(stderr, "k2so: folder trust:", err)
 			return 1
 		}
 	}
@@ -192,7 +192,7 @@ func (b *Broker) runAgent(s *Session, dir string, args []string, stdin io.Reader
 	argv := append(append([]string{bin}, withPrompt(s.profile.PromptArgs, b.promptWithMemory(agentPrompt, s.Repo))...), agentArgs...)
 	cmd, err := b.confined(s, dir, env, argv)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
@@ -308,7 +308,7 @@ func runForeground(cmd *exec.Cmd, stderr io.Writer) int {
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(signals)
 	if err := cmd.Start(); err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	done := make(chan error, 1)
@@ -406,12 +406,12 @@ func (l Launcher) execAgent(agent string, args []string) int {
 	}
 	p, ok := cfg.Profile(agent, home)
 	if !ok {
-		fmt.Fprintf(l.Stderr, "c3po: unknown agent %q\n", agent)
+		fmt.Fprintf(l.Stderr, "k2so: unknown agent %q\n", agent)
 		return 2
 	}
 	bin, err := agentBinary(p.Binary, os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(l.Stderr, "c3po:", err)
+		fmt.Fprintln(l.Stderr, "k2so:", err)
 		return 127
 	}
 	cmd := exec.Command(bin, args...)

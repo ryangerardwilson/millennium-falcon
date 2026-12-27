@@ -36,7 +36,7 @@ func agentReadCall(sock, agent, dir string, args []string, stdout, stderr io.Wri
 	req := brokerwire.Request{Op: "agentread", Args: append([]string{agent}, args...), Dir: dir}
 	code, err := brokerwire.Call(sock, req, stdout, stderr)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 	}
 	return code
 }
@@ -51,9 +51,9 @@ func agentReadCall(sock, agent, dir string, args []string, stdout, stderr io.Wri
 func (b *Broker) agentReadOp(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	detail := strings.Join(req.Args, " ")
 	refuse := func(why string, code int) int {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", why)
 		if err := refuseStep(s.ID, "run", detail, "agentread", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return code
 	}
@@ -95,7 +95,7 @@ func (b *Broker) agentReadOp(s *Session, req brokerwire.Request, stdout, stderr 
 	code := exitCode(cmd.Run())
 	checks := []Check{{Name: "agentread", Result: "allowed"}, exitCheck(code), lever(leverVerified)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

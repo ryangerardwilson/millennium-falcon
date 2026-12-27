@@ -155,7 +155,7 @@ func TestAnApplyIsRefusedOutsideItsShape(t *testing.T) {
 		{a.requester, []string{"--session", a.task.ID, a.diff, "--dry-run"}, 2, taskApplyUsage},
 	} {
 		out, errb, code := a.apply(c.caller, c.args...)
-		if code != c.code || !strings.Contains(errb, c.why) || !strings.Contains(errb, "c3po: apply refused") {
+		if code != c.code || !strings.Contains(errb, c.why) || !strings.Contains(errb, "k2so: apply refused") {
 			t.Fatalf("apply %v by %s %d: %s %s", c.args, c.caller.ID, code, out, errb)
 		}
 	}

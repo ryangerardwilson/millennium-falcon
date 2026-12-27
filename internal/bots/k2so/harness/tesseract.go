@@ -36,23 +36,23 @@ func tesseractCommand(args []string, stdout, stderr io.Writer) int {
 	home, _ := os.UserHomeDir()
 	cfg, err := LoadConfig(ConfigPath(home))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 1
 	}
 	if cfg.desktopCommand(args) {
 		if brokerwire.Socket() == "" {
-			fmt.Fprintf(stderr, "c3po: tesseract %s needs the harness broker, and there is none; run it outside the sandbox\n", strings.Join(args, " "))
+			fmt.Fprintf(stderr, "k2so: tesseract %s needs the harness broker, and there is none; run it outside the sandbox\n", strings.Join(args, " "))
 			return 1
 		}
 		return toBroker("tesseract", args, stdout, stderr)
 	}
 	bin, err := resolveShipBin(os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	err = syscall.Exec(bin, append([]string{filepath.Base(bin)}, args...), os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
 
@@ -70,9 +70,9 @@ func tesseractCommand(args []string, stdout, stderr io.Writer) int {
 func (b *Broker) tesseract(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	detail := strings.Join(append([]string{"tesseract"}, req.Args...), " ")
 	refuse := func(why string, code int) int {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", why)
 		if err := refuseStep(s.ID, "run", detail, "tesseract", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return code
 	}
@@ -87,7 +87,7 @@ func (b *Broker) tesseract(s *Session, req brokerwire.Request, stdout, stderr io
 		}
 		checks := []Check{{Name: "tesseract", Result: "allowed"}, exitCheck(code), lever(leverVerified)}
 		if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return code
 	}
@@ -110,7 +110,7 @@ func (b *Broker) tesseract(s *Session, req brokerwire.Request, stdout, stderr io
 	}
 	checks := []Check{{Name: "tesseract", Result: "allowed"}, {Name: "stage", Result: "passed", Detail: pending}, lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", "stage "+detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	hash := stageHash(argv)
 	apply := fmt.Sprintf("k2so harness tesseract apply --session %s --expect-hash %s", s.ID, hash)
@@ -139,7 +139,7 @@ func (b *Broker) tesseractApply(id, hash string, stdout, stderr io.Writer) int {
 	refuse := func(why string, code int) int {
 		fmt.Fprintln(stderr, "k2so harness tesseract apply:", why)
 		if err := refuseStep(s.ID, "run", detail, "tesseract", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: record: %s\n", err)
 		}
 		return code
 	}
@@ -177,7 +177,7 @@ func (b *Broker) tesseractApply(id, hash string, stdout, stderr io.Writer) int {
 	}
 	checks := []Check{{Name: "tesseract", Result: "allowed"}, exitCheck(code), lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: record: %s\n", err)
 	}
 	return code
 }

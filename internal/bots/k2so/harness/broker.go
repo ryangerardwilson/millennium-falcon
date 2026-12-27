@@ -162,7 +162,7 @@ func (b *Broker) handler(s *Session) brokerwire.Handler {
 		case "whoami":
 			return b.whoami(s, req, stdout, stderr)
 		}
-		fmt.Fprintf(stderr, "c3po: the broker does not do %q\n", req.Op)
+		fmt.Fprintf(stderr, "k2so: the broker does not do %q\n", req.Op)
 		return 2
 	}
 }
@@ -195,7 +195,7 @@ func (b *Broker) write(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 	code := ast.Serve(req.Op, req.Args, req.Dir, bytes.NewReader(req.Stdin), confine, stdout, stderr)
 	written := code == 0 && !hasArg(req.Args, "--dry-run")
 	if err := b.recordWrite(s, req.Op, targets, refusal, code, written); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }
@@ -254,9 +254,9 @@ func readOnly(s *Session, req brokerwire.Request, stderr io.Writer) int {
 	}
 	why := fmt.Sprintf("session %s is read-only; the broker does not %s for it", s.ID, req.Op)
 	if err := refuseStep(s.ID, action, strings.Join(req.Args, " "), "read_only", why); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
-	fmt.Fprintf(stderr, "c3po: %s refused: %s\n", req.Op, why)
+	fmt.Fprintf(stderr, "k2so: %s refused: %s\n", req.Op, why)
 	return 1
 }
 
@@ -406,9 +406,9 @@ func tail(s string, n int) string {
 // report prints what a close found.
 func report(w io.Writer, s *Session, c Closed) {
 	for _, path := range c.Bypass {
-		fmt.Fprintf(w, "c3po: session %s: bypass: %s changed outside the broker\n", s.ID, path)
+		fmt.Fprintf(w, "k2so: session %s: bypass: %s changed outside the broker\n", s.ID, path)
 	}
 	for _, check := range c.Checks {
-		fmt.Fprintf(w, "c3po: session %s: check %s: %s\n", s.ID, check.Name, check.Result)
+		fmt.Fprintf(w, "k2so: session %s: check %s: %s\n", s.ID, check.Name, check.Result)
 	}
 }

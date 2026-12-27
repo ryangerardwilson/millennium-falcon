@@ -34,11 +34,11 @@ func nebulaCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	bin, err := agentBinary("nebula", os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	err = syscall.Exec(bin, append([]string{"nebula"}, args...), os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
 
@@ -85,9 +85,9 @@ func cryptRefusal(args []string) string {
 func (b *Broker) crypt(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	detail := strings.Join(append([]string{"nebula", "crypt"}, req.Args...), " ")
 	refuse := func(why string, code int) int {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", why)
 		if err := refuseStep(s.ID, "run", detail, "crypt", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return code
 	}
@@ -100,7 +100,7 @@ func (b *Broker) crypt(s *Session, req brokerwire.Request, stdout, stderr io.Wri
 	}
 	checks := []Check{{Name: "crypt", Result: "allowed"}, exitCheck(code), lever(leverVerified)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

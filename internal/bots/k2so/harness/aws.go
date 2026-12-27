@@ -31,11 +31,11 @@ func awsCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	bin, err := agentBinary("aws", os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	err = syscall.Exec(bin, append([]string{"aws"}, args...), os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
 
@@ -49,15 +49,15 @@ func (b *Broker) aws(s *Session, req brokerwire.Request, stdout, stderr io.Write
 	detail := strings.Join(append([]string{"aws"}, req.Args...), " ")
 	code, err := b.runAWS(req.Args, or(req.Dir, s.Worktree), stdout, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", err)
 		if err := refuseStep(s.ID, "run", detail, "aws", err.Error()); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return 127
 	}
 	checks := []Check{{Name: "aws", Result: "allowed"}, exitCheck(code), lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

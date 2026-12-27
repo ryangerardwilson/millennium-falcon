@@ -32,7 +32,7 @@ type heldLease struct {
 func (b *Broker) lease(s *Session, args []string, stdout, stderr io.Writer) int {
 	kind, name, port, err := parseLease(args)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 2
 	}
 	b.mu.Lock()
@@ -41,17 +41,17 @@ func (b *Broker) lease(s *Session, args []string, stdout, stderr io.Writer) int 
 		if err == nil {
 			err = fmt.Errorf("%s %s is held by session %s until it is released", kind, name, holder)
 		}
-		fmt.Fprintln(stderr, "c3po: lease refused:", err)
+		fmt.Fprintln(stderr, "k2so: lease refused:", err)
 		return 1
 	}
 	if err := sqlxdb.Exec(fmt.Sprintf("INSERT INTO harness_lease(session_id, kind, name, granted_at) VALUES (%s, %s, %s, %d)",
 		q(s.ID), q(kind), q(name), now())); err != nil {
-		fmt.Fprintln(stderr, "c3po: lease refused:", err)
+		fmt.Fprintln(stderr, "k2so: lease refused:", err)
 		return 1
 	}
 	if err := b.serveName(kind, name, port); err != nil {
 		_ = releaseLease(s.ID, kind, name)
-		fmt.Fprintln(stderr, "c3po: lease:", err)
+		fmt.Fprintln(stderr, "k2so: lease:", err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "leased %s %s to session %s\n", kind, name, s.ID)
@@ -108,7 +108,7 @@ func (b *Broker) serveName(kind, name, port string) error {
 // release ends the Session's Lease: k2so harness release <kind> <name>.
 func (b *Broker) release(s *Session, args []string, stdout, stderr io.Writer) int {
 	if len(args) != 2 {
-		fmt.Fprintln(stderr, "c3po: usage: k2so harness release <kind> <name>")
+		fmt.Fprintln(stderr, "k2so: usage: k2so harness release <kind> <name>")
 		return 2
 	}
 	held, err := countWhere("harness_lease", "released_at IS NULL AND session_id = "+q(s.ID)+" AND kind = "+q(args[0])+" AND name = "+q(args[1]))
@@ -119,7 +119,7 @@ func (b *Broker) release(s *Session, args []string, stdout, stderr io.Writer) in
 		err = releaseLease(s.ID, args[0], args[1])
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po: release:", err)
+		fmt.Fprintln(stderr, "k2so: release:", err)
 		return 1
 	}
 	fmt.Fprintf(stdout, "released %s %s\n", args[0], args[1])

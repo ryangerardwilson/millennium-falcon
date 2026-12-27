@@ -28,13 +28,13 @@ type Session struct {
 	// BaseBranch is the local branch --base named when the worktree was
 	// cut from it, or "": k2so harness land fast-forwards it when the
 	// task's checkout cannot.
-	BaseBranch string
-	Scratch    string
-	Build      string
+	BaseBranch    string
+	Scratch       string
+	Build         string
 	Pane          string
 	Socket        string
 	KeyringSocket string
-	Depth      int
+	Depth         int
 	// RequestedBy is the Session that asked the broker for this one on
 	// another repo with k2so harness task.
 	RequestedBy string
@@ -347,7 +347,7 @@ func gitRaw(dir string, args ...string) (string, error) {
 func repoRoot(dir string) (string, error) {
 	root, err := git(dir, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return "", errors.New("c3po starts an agent only inside a git repository: " + err.Error())
+		return "", errors.New("k2so starts an agent only inside a git repository: " + err.Error())
 	}
 	return root, nil
 }

@@ -22,15 +22,15 @@ func (b *Broker) gmailOp(s *Session, req brokerwire.Request, stdout, stderr io.W
 	detail := gmailStepDetail(req.Args)
 	code, err := b.runGmail(req.Args, or(req.Dir, s.Worktree), stdout, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", err)
 		if err := refuseStep(s.ID, "run", detail, "gmail", err.Error()); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return 127
 	}
 	checks := []Check{{Name: "gmail", Result: "allowed"}, exitCheck(code), lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }

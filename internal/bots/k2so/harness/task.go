@@ -66,12 +66,12 @@ func parseTask(args []string) (taskRequest, error) {
 func (b *Broker) task(requester *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	r, err := parseTask(req.Args)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 2
 	}
 	p, ok := b.Config.Profile(r.agent, b.Host.Home)
 	if !ok {
-		fmt.Fprintf(stderr, "c3po: unknown agent %q\n", r.agent)
+		fmt.Fprintf(stderr, "k2so: unknown agent %q\n", r.agent)
 		return 2
 	}
 	if !filepath.IsAbs(r.repo) {
@@ -79,9 +79,9 @@ func (b *Broker) task(requester *Session, req brokerwire.Request, stdout, stderr
 	}
 	refuse := func(guard, why string) int {
 		if err := refuseStep(requester.ID, "spawn", r.agent+" on "+r.repo, guard, why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
-		fmt.Fprintf(stderr, "c3po: task refused: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: task refused: %s\n", why)
 		return 1
 	}
 	if why := b.overLimit(requester); why != "" {
@@ -96,7 +96,7 @@ func (b *Broker) task(requester *Session, req brokerwire.Request, stdout, stderr
 		return refuse("writer", why)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: task: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: task: %s\n", err)
 		return 1
 	}
 	writer := Check{Name: "writer", Result: "allowed", Detail: "read-only"}
@@ -114,17 +114,17 @@ func (b *Broker) task(requester *Session, req brokerwire.Request, stdout, stderr
 		}
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: task: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: task: %s\n", err)
 		if _, cerr := b.close(s); cerr != nil {
-			fmt.Fprintf(stderr, "c3po: close %s: %s\n", s.ID, cerr)
+			fmt.Fprintf(stderr, "k2so: close %s: %s\n", s.ID, cerr)
 		}
 		return 1
 	}
-	fmt.Fprintf(stderr, "c3po: task session %s in %s on branch %s\n", s.ID, s.Worktree, s.Branch)
+	fmt.Fprintf(stderr, "k2so: task session %s in %s on branch %s\n", s.ID, s.Worktree, s.Branch)
 	code := b.runAgent(s, s.Worktree, r.args, nil, stdout, stderr)
 	closed, err := b.close(s)
 	if err != nil {
-		fmt.Fprintf(stderr, "c3po: close %s: %s\n", s.ID, err)
+		fmt.Fprintf(stderr, "k2so: close %s: %s\n", s.ID, err)
 	}
 	report(stderr, s, closed)
 	return code

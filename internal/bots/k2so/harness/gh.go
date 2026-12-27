@@ -466,11 +466,11 @@ func ghCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	bin, err := agentBinary("gh", os.Getenv("PATH"))
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	err = syscall.Exec(bin, append([]string{"gh"}, args...), os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
 
@@ -487,9 +487,9 @@ func ghCommand(args []string, stdout, stderr io.Writer) int {
 func (b *Broker) gh(s *Session, req brokerwire.Request, stdout, stderr io.Writer) int {
 	detail := strings.Join(append([]string{"gh"}, req.Args...), " ")
 	refuse := func(why string, code int) int {
-		fmt.Fprintf(stderr, "c3po: broker: %s\n", why)
+		fmt.Fprintf(stderr, "k2so: broker: %s\n", why)
 		if err := refuseStep(s.ID, "run", detail, "gh", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 		}
 		return code
 	}
@@ -544,7 +544,7 @@ func (b *Broker) gh(s *Session, req brokerwire.Request, stdout, stderr io.Writer
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	code := exitCode(cmd.Run())
 	if err := recordStep(s.ID, "run", "executed", detail, []Check{{Name: "gh", Result: "allowed"}, exitCheck(code), lever(kind)}); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }
@@ -595,14 +595,14 @@ func (b *Broker) prMerge(s *Session, number, slug, bin string, env []string, det
 	if merged.Result == "passed" {
 		fmt.Fprintf(stdout, "merged %s#%s, %s into %s with %s, as %s\n", slug, number, pr.HeadRefName, pr.BaseRefName, method, merged.Detail)
 	} else {
-		fmt.Fprintf(stderr, "c3po: broker: %s#%s is not merged: %s\n", slug, number, merged.Detail)
+		fmt.Fprintf(stderr, "k2so: broker: %s#%s is not merged: %s\n", slug, number, merged.Detail)
 		code = max(code, 1)
 	}
 	checks := []Check{{Name: "gh", Result: "allowed"},
 		{Name: "pr", Result: "passed", Detail: fmt.Sprintf("open, %s into %s, %s, %d checks green", pr.HeadRefName, pr.BaseRefName, pr.MergeStateStatus, len(pr.StatusCheckRollup))},
 		{Name: "method", Result: "passed", Detail: method}, exit, merged, lever(leverVerified)}
 	if err := recordStep(s.ID, "run", "executed", strings.Join(append([]string{"gh"}, argv...), " "), checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
 	return code
 }
@@ -631,9 +631,9 @@ func (b *Broker) stageGH(s *Session, argv []string, why, detail string, refuse f
 	checks := []Check{{Name: "gh", Result: "allowed"}, {Name: "checks", Result: "failed", Detail: why},
 		{Name: "stage", Result: "passed", Detail: pending}, lever(leverReversible)}
 	if err := recordStep(s.ID, "run", "executed", "stage "+command, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: broker: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: broker: record: %s\n", err)
 	}
-	fmt.Fprintf(stderr, "c3po: broker: %s: %s, so the broker does not merge it\n", detail, why)
+	fmt.Fprintf(stderr, "k2so: broker: %s: %s, so the broker does not merge it\n", detail, why)
 	hash := stageHash(body)
 	apply := fmt.Sprintf("k2so harness gh apply --session %s --expect-hash %s", s.ID, hash)
 	fmt.Fprintf(stdout, "staged %s, sha256 %s; operator applies with: %s\n", command, hash, apply)
@@ -660,7 +660,7 @@ func (b *Broker) ghApply(id, hash string, stdout, stderr io.Writer) int {
 	refuse := func(why string, code int) int {
 		fmt.Fprintln(stderr, "k2so harness gh apply:", why)
 		if err := refuseStep(s.ID, "run", detail, "gh", why); err != nil {
-			fmt.Fprintf(stderr, "c3po: record: %s\n", err)
+			fmt.Fprintf(stderr, "k2so: record: %s\n", err)
 		}
 		return code
 	}
@@ -713,7 +713,7 @@ func (b *Broker) ghApply(id, hash string, stdout, stderr io.Writer) int {
 	}
 	checks := []Check{{Name: "gh", Result: "allowed"}, exit, merged, lever(leverVerified)}
 	if err := recordStep(s.ID, "run", "executed", detail, checks); err != nil {
-		fmt.Fprintf(stderr, "c3po: record: %s\n", err)
+		fmt.Fprintf(stderr, "k2so: record: %s\n", err)
 	}
 	return code
 }

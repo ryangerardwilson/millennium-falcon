@@ -52,12 +52,12 @@ func Agent(name string) func([]string, io.Writer, io.Writer) int {
 	return func(args []string, stdout, stderr io.Writer) int {
 		b, err := NewBroker()
 		if err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		dir, err := os.Getwd()
 		if err != nil {
-			fmt.Fprintln(stderr, "c3po:", err)
+			fmt.Fprintln(stderr, "k2so:", err)
 			return 1
 		}
 		l := Launcher{Broker: b, Dir: dir, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr}
@@ -376,7 +376,7 @@ func toBrokerWith(op string, args []string, stdin []byte, stdout, stderr io.Writ
 	dir, _ := os.Getwd()
 	code, err := brokerwire.Call(sock, brokerwire.Request{Op: op, Args: args, Dir: dir, Stdin: stdin}, stdout, stderr)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 	}
 	return code
 }
@@ -400,36 +400,36 @@ func ConfineMain(args []string, stderr io.Writer) int {
 	}
 	var p landlock.Policy
 	if err := json.Unmarshal([]byte(args[0]), &p); err != nil {
-		fmt.Fprintln(stderr, "c3po: sandbox policy:", err)
+		fmt.Fprintln(stderr, "k2so: sandbox policy:", err)
 		return 2
 	}
 	bin, err := exec.LookPath(args[2])
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po:", err)
+		fmt.Fprintln(stderr, "k2so:", err)
 		return 127
 	}
 	runtime.LockOSThread()
 	gaps := landlock.Gaps()
 	for _, gap := range gaps {
-		fmt.Fprintln(stderr, "c3po: sandbox:", gap)
+		fmt.Fprintln(stderr, "k2so: sandbox:", gap)
 	}
 	if refuseForGaps(gaps, allow) {
-		fmt.Fprintf(stderr, "c3po: sandbox: this kernel cannot enforce the policy; refusing without %s\n", allowKernelGaps)
+		fmt.Fprintf(stderr, "k2so: sandbox: this kernel cannot enforce the policy; refusing without %s\n", allowKernelGaps)
 		return 1
 	}
 	if err := seal.Lock(p.Locked); err != nil {
-		fmt.Fprintln(stderr, "c3po: sandbox:", err)
+		fmt.Fprintln(stderr, "k2so: sandbox:", err)
 		return 1
 	}
 	if err := seal.DropCapabilities(); err != nil {
-		fmt.Fprintln(stderr, "c3po: sandbox:", err)
+		fmt.Fprintln(stderr, "k2so: sandbox:", err)
 		return 1
 	}
 	if err := landlock.Restrict(p); err != nil {
-		fmt.Fprintln(stderr, "c3po: sandbox:", err)
+		fmt.Fprintln(stderr, "k2so: sandbox:", err)
 		return 1
 	}
 	err = syscall.Exec(bin, args[2:], os.Environ())
-	fmt.Fprintln(stderr, "c3po: exec:", err)
+	fmt.Fprintln(stderr, "k2so: exec:", err)
 	return 127
 }
