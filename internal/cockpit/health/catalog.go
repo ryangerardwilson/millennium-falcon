@@ -33,6 +33,7 @@ var catalog = []check{
 	{kind: service, name: "mf-looptab.service"},
 	{kind: service, name: "antibloat-observer.service"},
 	{kind: timer, name: "mf-gmail.timer", unit: "mf-gmail.service", every: time.Hour},
+	{kind: timer, name: "mf-c3po-releases.timer", unit: "mf-c3po-releases.service", every: day},
 	{kind: timer, name: "nebula-keep.timer", unit: "nebula-keep.service", every: 10 * time.Minute},
 	{kind: timer, name: "nebula-sql-backup.timer", unit: "nebula-sql-backup.service", every: day},
 	{kind: timer, name: "mf-snapshot.timer", unit: "mf-snapshot.service", every: 15 * time.Minute},

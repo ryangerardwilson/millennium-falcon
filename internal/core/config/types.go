@@ -219,13 +219,132 @@ type K2SOAWSPolicy struct {
 
 // C3POConfig is ~/.mf/config/bots/c3po/config.yaml.
 type C3POConfig struct {
-	Version    int    `yaml:"version,omitempty"`
-	Origin     string `yaml:"origin,omitempty"`
-	SiteDir    string `yaml:"site_dir,omitempty"`
-	NebulaUnit string `yaml:"nebula_unit,omitempty"`
-	TokenVault string `yaml:"token_vault,omitempty"`
-	TokenItem  string `yaml:"token_item,omitempty"`
+	Version      int                    `yaml:"version,omitempty"`
+	Origin       string                 `yaml:"origin,omitempty"`
+	SiteDir      string                 `yaml:"site_dir,omitempty"`
+	NebulaUnit   string                 `yaml:"nebula_unit,omitempty"`
+	TokenVault   string                 `yaml:"token_vault,omitempty"`
+	TokenItem    string                 `yaml:"token_item,omitempty"`
+	ReleaseNotes C3POReleaseNotesConfig `yaml:"release_notes,omitempty"`
 }
+
+// C3POReleaseNotesConfig controls C-3PO's daily engineering release notes pipeline.
+type C3POReleaseNotesConfig struct {
+	Enabled            *bool              `yaml:"enabled,omitempty"`
+	Schedule           string             `yaml:"schedule,omitempty"`
+	LookbackHours      int                `yaml:"lookback_hours,omitempty"`
+	PublishMode        string             `yaml:"publish_mode,omitempty"`
+	MinSignalCommits   int                `yaml:"min_signal_commits,omitempty"`
+	MaxArticlesPerRun  int                `yaml:"max_articles_per_run,omitempty"`
+	EditorialDir       string             `yaml:"editorial_dir,omitempty"`
+	Worker             C3POWorkerConfig   `yaml:"worker,omitempty"`
+	OpenSpec           C3POOpenSpecConfig `yaml:"openspec,omitempty"`
+	Sources            []C3POGitHubSource `yaml:"sources,omitempty"`
+	SkipCommitPatterns []string           `yaml:"skip_commit_patterns,omitempty"`
+}
+
+// C3POWorkerConfig configures which AI coding agent CLI authors release notes.
+type C3POWorkerConfig struct {
+	Cmd            string `yaml:"cmd,omitempty"`
+	Model          string `yaml:"model,omitempty"`
+	Effort         string `yaml:"effort,omitempty"`
+	TimeoutSeconds int    `yaml:"timeout_seconds,omitempty"`
+}
+
+// C3POOpenSpecConfig toggles OpenSpec change/spec artifact harvesting.
+type C3POOpenSpecConfig struct {
+	Enabled *bool `yaml:"enabled,omitempty"`
+}
+
+// C3POGitHubSource configures one GitHub token + set of owners to scan for main commits.
+type C3POGitHubSource struct {
+	Name       string   `yaml:"name"`
+	TokenVault string   `yaml:"token_vault,omitempty"`
+	TokenItem  string   `yaml:"token_item"`
+	Owners     []string `yaml:"owners"`
+	Branch     string   `yaml:"branch,omitempty"`
+	Visibility string   `yaml:"visibility,omitempty"` // "auto" (default), "public", "abstract"
+	Exclude    []string `yaml:"exclude,omitempty"`
+}
+
+// Effective resolves default values for C3POReleaseNotesConfig without mutating it.
+func (r C3POReleaseNotesConfig) Effective() C3POReleaseNotesConfig {
+	out := r
+	if out.Enabled == nil {
+		t := true
+		out.Enabled = &t
+	}
+	if out.Schedule == "" {
+		out.Schedule = "*-*-* 05:00:00"
+	}
+	if out.LookbackHours <= 0 {
+		out.LookbackHours = 24
+	}
+	if out.PublishMode == "" {
+		out.PublishMode = "publish"
+	}
+	if out.MinSignalCommits <= 0 {
+		out.MinSignalCommits = 1
+	}
+	if out.MaxArticlesPerRun <= 0 {
+		out.MaxArticlesPerRun = 1
+	}
+	if out.Worker.Cmd == "" {
+		out.Worker.Cmd = "agy"
+	}
+	if out.Worker.Effort == "" {
+		out.Worker.Effort = "high"
+	}
+	if out.Worker.TimeoutSeconds <= 0 {
+		out.Worker.TimeoutSeconds = 300
+	}
+	if out.OpenSpec.Enabled == nil {
+		t := true
+		out.OpenSpec.Enabled = &t
+	}
+	if len(out.SkipCommitPatterns) == 0 {
+		out.SkipCommitPatterns = []string{
+			`^chore\(release\):`,
+			`^bump version`,
+			`^Merge (branch|pull request)`,
+			`^wip\b`,
+		}
+	}
+	if len(out.Sources) > 0 {
+		sources := make([]C3POGitHubSource, len(out.Sources))
+		copy(sources, out.Sources)
+		for i := range sources {
+			if sources[i].TokenVault == "" {
+				sources[i].TokenVault = "Root"
+			}
+			if sources[i].Branch == "" {
+				sources[i].Branch = "main"
+			}
+			if sources[i].Visibility == "" {
+				sources[i].Visibility = "auto"
+			}
+		}
+		out.Sources = sources
+	}
+	return out
+}
+
+// IsEnabled returns whether daily release notes are enabled.
+func (r C3POReleaseNotesConfig) IsEnabled() bool {
+	if r.Enabled == nil {
+		return true
+	}
+	return *r.Enabled
+}
+
+// OpenSpecEnabled returns whether OpenSpec artifact harvesting is enabled.
+func (r C3POReleaseNotesConfig) OpenSpecEnabled() bool {
+	if r.OpenSpec.Enabled == nil {
+		return true
+	}
+	return *r.OpenSpec.Enabled
+}
+
 
 // R3XConfig is ~/.mf/config/bots/r3x/config.yaml.
 type R3XConfig struct {

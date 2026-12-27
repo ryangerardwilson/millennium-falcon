@@ -38,6 +38,7 @@ const root = {
   looptabNowMs: Date.parse("2026-12-22T04:40:10.500Z"),
   clean: { running: true, started_at: "2026-12-22T04:40:05.000Z" },
   gmail: { running: true, task: "gmail clean", started_at: "2026-12-22T04:40:08.000Z" },
+  c3po: { running: true, task: "c3po release", started_at: "2026-12-22T04:40:09.000Z" },
   padNumber: (...a) => padNumber(...a),
   formatLooptabElapsed: (...a) => (typeof formatLooptabElapsed === "function" ? formatLooptabElapsed(...a) : formatElapsed(...a)),
   looptabElapsedMillis: (...a) => looptabElapsedMillis(...a),
@@ -61,7 +62,7 @@ process.stdout.write(out);
 			if f.withClean {
 				want += " [clean:5.500s]"
 			}
-			want += " [gmail clean:2.500s]"
+			want += " [gmail clean:2.500s] [c3po release:1.500s]"
 			if got != want {
 				t.Fatalf("%s status = %q, want %q", f.rel, got, want)
 			}

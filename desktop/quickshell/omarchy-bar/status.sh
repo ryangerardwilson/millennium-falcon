@@ -88,6 +88,12 @@ if [[ -f "$gmail_status" ]] && jq -e . >/dev/null 2>&1 <<<"$(cat "$gmail_status"
   gmail_json="$(jq -c . "$gmail_status")"
 fi
 
+c3po_json='{"running":false,"task":"","started_at":""}'
+c3po_status="${HOME:-}/.mf/state/c3po/status.json"
+if [[ -f "$c3po_status" ]] && jq -e . >/dev/null 2>&1 <<<"$(cat "$c3po_status")"; then
+  c3po_json="$(jq -c . "$c3po_status")"
+fi
+
 looptab_json='{"running":false,"count":0,"jobs":[]}'
 if command -v mf >/dev/null 2>&1; then
   looptab_raw="$(mf cockpit looptab status json 2>/dev/null || true)"
@@ -150,6 +156,7 @@ jq -n \
   --argjson looptab "$looptab_json" \
   --argjson clean "$clean_json" \
   --argjson gmail "$gmail_json" \
+  --argjson c3po "$c3po_json" \
   --argjson agents "$agents_json" \
   --argjson usage "$usage_json" \
   --arg batteryCapacity "$battery_capacity" \
@@ -160,6 +167,7 @@ jq -n \
     looptab: $looptab,
     clean: $clean,
     gmail: $gmail,
+    c3po: $c3po,
     agents: $agents,
     usage: $usage,
     system: {

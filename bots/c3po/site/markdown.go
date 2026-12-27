@@ -8,74 +8,144 @@ import (
 )
 
 var (
-	linkRe   = regexp.MustCompile(`\[([^\]\n]+)\]\(([^)\s]+)\)`)
-	strongRe = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	emRe     = regexp.MustCompile(`\*([^*]+)\*`)
+	codeInlineRe = regexp.MustCompile("`([^`\n]+)`")
+	linkRe       = regexp.MustCompile(`\[([^\]\n]+)\]\(([^)\s]+)\)`)
+	strongRe     = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	emRe         = regexp.MustCompile(`\*([^*]+)\*`)
 )
+
+type mdState struct {
+	b       strings.Builder
+	para    []string
+	list    []string
+	quote   []string
+	inCode  bool
+	codeLan string
+	code    []string
+}
+
+func (s *mdState) flushPara() {
+	if len(s.para) == 0 {
+		return
+	}
+	s.b.WriteString("<p>")
+	s.b.WriteString(inline(strings.Join(s.para, " ")))
+	s.b.WriteString("</p>")
+	s.para = nil
+}
+
+func (s *mdState) flushList() {
+	if len(s.list) == 0 {
+		return
+	}
+	s.b.WriteString("<ul>")
+	for _, item := range s.list {
+		s.b.WriteString("<li>")
+		s.b.WriteString(inline(item))
+		s.b.WriteString("</li>")
+	}
+	s.b.WriteString("</ul>")
+	s.list = nil
+}
+
+func (s *mdState) flushQuote() {
+	if len(s.quote) == 0 {
+		return
+	}
+	s.b.WriteString("<blockquote><p>")
+	s.b.WriteString(inline(strings.Join(s.quote, " ")))
+	s.b.WriteString("</p></blockquote>")
+	s.quote = nil
+}
+
+func (s *mdState) flushCode() {
+	if !s.inCode {
+		return
+	}
+	s.b.WriteString(`<div class="code-block">`)
+	if s.codeLan != "" {
+		s.b.WriteString(`<div class="code-lang">` + template.HTMLEscapeString(s.codeLan) + `</div>`)
+	}
+	s.b.WriteString("<pre><code>")
+	s.b.WriteString(template.HTMLEscapeString(strings.Join(s.code, "\n")))
+	s.b.WriteString("</code></pre></div>")
+	s.inCode = false
+	s.codeLan = ""
+	s.code = nil
+}
+
+func (s *mdState) flushAll() {
+	s.flushPara()
+	s.flushList()
+	s.flushQuote()
+}
 
 func markdown(src string) template.HTML {
 	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
-	var b strings.Builder
-	var para []string
-	var list []string
-	flush := func() {
-		if len(para) == 0 {
-			return
-		}
-		b.WriteString("<p>")
-		b.WriteString(inline(strings.Join(para, " ")))
-		b.WriteString("</p>")
-		para = nil
+	var st mdState
+	for _, raw := range lines {
+		st.step(raw)
 	}
-	flushList := func() {
-		if len(list) == 0 {
-			return
-		}
-		b.WriteString("<ul>")
-		for _, item := range list {
-			b.WriteString("<li>")
-			b.WriteString(inline(item))
-			b.WriteString("</li>")
-		}
-		b.WriteString("</ul>")
-		list = nil
-	}
-	for _, line := range lines {
-		writeBlock(&b, &para, &list, strings.TrimSpace(line), flush, flushList)
-	}
-	flush()
-	flushList()
-	return template.HTML(b.String())
+	st.flushCode()
+	st.flushAll()
+	return template.HTML(st.b.String())
 }
 
-func writeBlock(b *strings.Builder, para, list *[]string, line string, flush, flushList func()) {
+func (s *mdState) step(raw string) {
+	trimmed := strings.TrimSpace(raw)
+	if strings.HasPrefix(trimmed, "```") {
+		if s.inCode {
+			s.flushCode()
+			return
+		}
+		s.flushAll()
+		s.inCode = true
+		s.codeLan = strings.TrimSpace(strings.TrimPrefix(trimmed, "```"))
+		return
+	}
+	if s.inCode {
+		s.code = append(s.code, raw)
+		return
+	}
 	switch {
-	case line == "":
-		flush()
-		flushList()
-	case strings.HasPrefix(line, "### "):
-		flush()
-		flushList()
-		b.WriteString("<h3>" + inline(strings.TrimPrefix(line, "### ")) + "</h3>")
-	case strings.HasPrefix(line, "## "):
-		flush()
-		flushList()
-		b.WriteString("<h2>" + inline(strings.TrimPrefix(line, "## ")) + "</h2>")
-	case strings.HasPrefix(line, "# "):
-		flush()
-		flushList()
-		b.WriteString("<h1>" + inline(strings.TrimPrefix(line, "# ")) + "</h1>")
-	case strings.HasPrefix(line, "- "):
-		flush()
-		*list = append(*list, strings.TrimPrefix(line, "- "))
+	case trimmed == "":
+		s.flushAll()
+	case trimmed == "---" || trimmed == "***":
+		s.flushAll()
+		s.b.WriteString("<hr>")
+	case strings.HasPrefix(trimmed, "### "):
+		s.flushAll()
+		s.b.WriteString("<h3>" + inline(strings.TrimPrefix(trimmed, "### ")) + "</h3>")
+	case strings.HasPrefix(trimmed, "## "):
+		s.flushAll()
+		s.b.WriteString("<h2>" + inline(strings.TrimPrefix(trimmed, "## ")) + "</h2>")
+	case strings.HasPrefix(trimmed, "# "):
+		s.flushAll()
+		s.b.WriteString("<h1>" + inline(strings.TrimPrefix(trimmed, "# ")) + "</h1>")
+	case strings.HasPrefix(trimmed, "> "):
+		s.flushPara()
+		s.flushList()
+		s.quote = append(s.quote, strings.TrimPrefix(trimmed, "> "))
+	case strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* "):
+		s.flushPara()
+		s.flushQuote()
+		s.list = append(s.list, trimmed[2:])
 	default:
-		flushList()
-		*para = append(*para, line)
+		s.flushList()
+		s.flushQuote()
+		s.para = append(s.para, trimmed)
 	}
 }
 
 func inline(src string) string {
 	src = template.HTMLEscapeString(src)
+	var codes []string
+	src = codeInlineRe.ReplaceAllStringFunc(src, func(match string) string {
+		parts := codeInlineRe.FindStringSubmatch(match)
+		idx := len(codes)
+		codes = append(codes, "<code>"+parts[1]+"</code>")
+		return "\x00CODE" + string(rune('A'+idx)) + "\x00"
+	})
 	src = linkRe.ReplaceAllStringFunc(src, func(match string) string {
 		parts := linkRe.FindStringSubmatch(match)
 		if len(parts) != 3 || !safeHref(parts[2]) {
@@ -88,6 +158,9 @@ func inline(src string) string {
 	})
 	src = strongRe.ReplaceAllString(src, "<strong>$1</strong>")
 	src = emRe.ReplaceAllString(src, "<em>$1</em>")
+	for i, code := range codes {
+		src = strings.ReplaceAll(src, "\x00CODE"+string(rune('A'+i))+"\x00", code)
+	}
 	return src
 }
 
@@ -101,45 +174,4 @@ func safeHref(raw string) bool {
 		return false
 	}
 	return (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != ""
-}
-
-func emphasis(src string) template.HTML {
-	parts := strings.Split(src, "*")
-	var b strings.Builder
-	for i, part := range parts {
-		if i%2 == 1 {
-			b.WriteString("<em>")
-			b.WriteString(template.HTMLEscapeString(part))
-			b.WriteString("</em>")
-			continue
-		}
-		b.WriteString(template.HTMLEscapeString(part))
-	}
-	return template.HTML(b.String())
-}
-
-// excerpt is the first paragraph of a markdown body as plain text, cut near 200 characters.
-func excerpt(body string) string {
-	var words []string
-	for _, line := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" && len(words) > 0 {
-			break
-		}
-		if line == "" || (len(words) == 0 && strings.HasPrefix(line, "#")) {
-			continue
-		}
-		words = append(words, strings.Fields(strings.TrimPrefix(line, "- "))...)
-	}
-	text := linkRe.ReplaceAllString(strings.Join(words, " "), "$1")
-	text = strings.NewReplacer("**", "", "*", "").Replace(text)
-	runes := []rune(text)
-	if len(runes) <= 200 {
-		return text
-	}
-	cut := string(runes[:200])
-	if i := strings.LastIndex(cut, " "); i > 120 {
-		cut = cut[:i]
-	}
-	return strings.TrimRight(cut, " ,;:.") + "…"
 }

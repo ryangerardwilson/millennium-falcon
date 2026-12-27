@@ -10,6 +10,7 @@ Item {
   property var looptab: ({ running: false, count: 0, jobs: [] })
   property var clean: ({ running: false, started_at: "" })
   property var gmail: ({ running: false, task: "", started_at: "" })
+  property var c3po: ({ running: false, task: "", started_at: "" })
   property var agents: ({ total: 0, working: 0, idle: 0, sessions: [] })
   property real nowMs: Date.now()
   property real phase: 0
@@ -22,7 +23,7 @@ Item {
 
   readonly property color ink: bar ? bar.foreground : "#ffffff"
   readonly property var jobs: looptabActiveJobs()
-  readonly property bool looptabActive: jobs.length > 0 || root.clean.running === true || root.gmail.running === true
+  readonly property bool looptabActive: jobs.length > 0 || root.clean.running === true || root.gmail.running === true || (root.c3po && root.c3po.running === true)
   readonly property int working: Number(agents.working || 0)
   readonly property int unseen: Number(agents.unseen || 0)
   readonly property bool agentActive: working > 0 || unseen > 0
@@ -161,6 +162,10 @@ Item {
       const label = String(root.gmail.task || "gmail clean").trim() || "gmail clean"
       tokens.push("[" + label + ":" + formatElapsed(looptabElapsedMillis({ started_at: root.gmail.started_at })) + "]")
     }
+    if (root.c3po && root.c3po.running === true) {
+      const label = String(root.c3po.task || "c3po release").trim() || "c3po release"
+      tokens.push("[" + label + ":" + formatElapsed(looptabElapsedMillis({ started_at: root.c3po.started_at })) + "]")
+    }
     return tokens.join(" ")
   }
 
@@ -253,6 +258,7 @@ Item {
           root.looptab = parsed.looptab || ({ running: false, count: 0, jobs: [] })
           root.clean = parsed.clean || ({ running: false, started_at: "" })
           root.gmail = parsed.gmail || ({ running: false, task: "", started_at: "" })
+          root.c3po = parsed.c3po || ({ running: false, task: "", started_at: "" })
           root.agents = root.heldAgentCounts(parsed.agents || ({ total: 0, working: 0, idle: 0, sessions: [] }))
         } catch (error) {
         }

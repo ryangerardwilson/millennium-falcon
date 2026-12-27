@@ -1,52 +1,73 @@
 package c3po
 
 import (
-	"io"
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-func TestClientSendsTheKeyAndHidesIt(t *testing.T) {
-	var gotAuth, gotBody string
+func TestClientReleasesRoundTrip(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotAuth = r.Header.Get("Authorization")
-		raw, _ := io.ReadAll(r.Body)
-		gotBody = string(raw)
-		if r.URL.Path == "/api/v1/posts" && r.Method == http.MethodPost {
-			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"slug":"2026-11-21-quiet","title":"Quiet","body":"End."}`))
+		if r.Header.Get("Authorization") != "Bearer rgw_test" {
+			http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 			return
 		}
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(`{"error":"api key required","token":"` + r.Header.Get("Authorization") + `"}`))
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/releases":
+			var in Release
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			in.Slug = "2026-12-27-test"
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(in)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/releases":
+			_ = json.NewEncoder(w).Encode([]Release{{Slug: "2026-12-27-test", Title: "Test", Status: "published"}})
+		default:
+			http.NotFound(w, r)
+		}
 	}))
 	defer srv.Close()
-	client := &Client{Origin: srv.URL, Token: "rgw_secret"}
-	post, err := client.CreatePost("Quiet", "End.")
-	if err != nil || post.Slug != "2026-11-21-quiet" {
-		t.Fatalf("post %#v %v", post, err)
+
+	c := &Client{Origin: srv.URL, Token: "rgw_test", HTTP: srv.Client()}
+	created, err := c.CreateRelease(Release{DateKey: "2026-12-27", Title: "Test", Body: "Hello", Status: "published"})
+	if err != nil || created.Slug != "2026-12-27-test" {
+		t.Fatalf("CreateRelease = %+v, %v", created, err)
 	}
-	if gotAuth != "Bearer rgw_secret" {
-		t.Fatal("missing bearer")
-	}
-	if strings.Contains(gotBody, "slug") {
-		t.Fatalf("create sent a slug: %s", gotBody)
-	}
-	_, err = client.ListPosts()
-	if err == nil || strings.Contains(err.Error(), "rgw_secret") || strings.Contains(err.Error(), "Bearer") {
-		t.Fatalf("error leaked the key: %v", err)
+	list, err := c.ListReleases()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("ListReleases = %+v, %v", list, err)
 	}
 }
 
-func TestDeleteTreatsNoContentAsSuccess(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer srv.Close()
-	client := &Client{Origin: srv.URL, Token: "rgw_secret"}
-	if _, err := client.DeletePost("one"); err != nil {
-		t.Fatal(err)
+func TestReleaseDocRoundTrip(t *testing.T) {
+	in := Release{
+		DateKey:  "2026-12-27",
+		Title:    "Growing With Taste",
+		Subtitle: "Why boundaries beat churn.",
+		Status:   "published",
+		Tags:     []string{"architecture", "agents"},
+		Repos:    []string{"ryangerardwilson/millennium-falcon"},
+		Body:     "## The Tension\n\nBody text.",
+	}
+	doc := formatReleaseDoc(in)
+	got, err := parseReleaseDoc(doc)
+	if err != nil {
+		t.Fatalf("parseReleaseDoc: %v", err)
+	}
+	if got.Title != in.Title || got.Status != in.Status || len(got.Tags) != 2 || got.Body != in.Body {
+		t.Fatalf("roundtrip mismatch: %+v", got)
+	}
+}
+
+func TestRunHelpListsReleaseCommands(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	code := Run([]string{"help"}, &out, &errBuf)
+	if code != 0 {
+		t.Fatalf("help exit = %d", code)
+	}
+	if !strings.Contains(out.String(), "release run") || !strings.Contains(out.String(), "editorial") {
+		t.Fatalf("help missing release commands:\n%s", out.String())
 	}
 }

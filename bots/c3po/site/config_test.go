@@ -6,22 +6,24 @@ import (
 	"testing"
 )
 
-func TestLoadConfigAllowsALeftoverProofKey(t *testing.T) {
+func TestLoadConfigFromFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.env")
-	body := "DATABASE_URL=postgres://rgw@127.0.0.1/rgw\nSESSION_SECRET=secret\nPUBLIC_ORIGIN=https://ryangerardwilson.com\nXAI_API_KEY=test-key\n"
+	body := "HOST=0.0.0.0\nPORT=9090\nDATABASE_URL=postgres://u:p@localhost/db\nPUBLIC_ORIGIN=https://ryangerardwilson.com/\n"
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SITE_CONFIG", path)
-	for _, name := range []string{"DATABASE_URL", "SESSION_SECRET", "PUBLIC_ORIGIN", "XAI_API_KEY", "HOST", "PORT", "MEDIA_DIR", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"} {
-		t.Setenv(name, "")
-	}
+	t.Setenv("HOST", "")
+	t.Setenv("PORT", "")
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("PUBLIC_ORIGIN", "")
+
 	cfg, err := loadConfig()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("loadConfig: %v", err)
 	}
-	if cfg.DatabaseURL != "postgres://rgw@127.0.0.1/rgw" || cfg.SessionSecret != "secret" || cfg.Origin != "https://ryangerardwilson.com" {
-		t.Fatalf("database %q origin %q", cfg.DatabaseURL, cfg.Origin)
+	if cfg.Host != "0.0.0.0" || cfg.Port != "9090" || cfg.Origin != "https://ryangerardwilson.com" || !cfg.Secure {
+		t.Fatalf("unexpected cfg: %+v", cfg)
 	}
 }

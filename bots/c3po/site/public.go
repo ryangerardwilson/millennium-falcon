@@ -1,11 +1,12 @@
 package main
 
 import (
-	"fmt"
-	"html"
+	"encoding/json"
+	"encoding/xml"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -25,7 +26,7 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
-	_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="16" fill="#111"/><text x="16" y="21" text-anchor="middle" font-family="Georgia" font-size="13" fill="#faf8f4">R</text></svg>`))
+	_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#05070a"/><circle cx="16" cy="16" r="11" fill="none" stroke="#f0c052" stroke-width="1.6"/><path d="M16 5 L16 12 M16 20 L16 27 M5 16 L12 16 M20 16 L27 16" stroke="#67e8f9" stroke-width="1.3"/><circle cx="16" cy="16" r="3" fill="#f0c052"/></svg>`))
 }
 
 func (s *server) static(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +52,7 @@ func (s *server) media(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=0, must-revalidate")
 	w.Header().Set("CDN-Cache-Control", "no-store")
-	http.ServeFile(w, r, s.cfg.MediaDir+"/"+name)
+	http.ServeFile(w, r, filepath.Join(s.cfg.MediaDir, name))
 }
 
 func (s *server) mediaSrc(path string) string {
@@ -67,232 +68,216 @@ func (s *server) mediaSrc(path string) string {
 	return path + "?v=" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
 }
 
+func (s *server) baseView(w http.ResponseWriter, r *http.Request, nav string) (viewData, bool) {
+	home, err := s.loadHome(r.Context())
+	if err != nil {
+		http.Error(w, "could not load holonet state", http.StatusInternalServerError)
+		return viewData{}, false
+	}
+	return viewData{
+		Home:        home,
+		Title:       home.MetaTitle,
+		Description: home.MetaDescription,
+		Path:        r.URL.Path,
+		Nav:         nav,
+	}, true
+}
+
 func (s *server) homePage(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.public(w, r)
+	v, ok := s.baseView(w, r, "home")
 	if !ok {
 		return
 	}
-	var err error
-	v.Popular, err = s.popularPosts(r.Context())
+	releases, err := s.listReleases(r.Context(), true, 7)
 	if err != nil {
-		http.Error(w, "could not load essays", http.StatusInternalServerError)
+		http.Error(w, "could not load transmissions", http.StatusInternalServerError)
 		return
 	}
-	v.Posts, err = s.recentPosts(r.Context())
-	if err != nil {
-		http.Error(w, "could not load essays", http.StatusInternalServerError)
-		return
+	if len(releases) > 0 {
+		feat := releases[0]
+		v.Featured = &feat
+		v.Releases = releases[1:]
 	}
 	s.render(w, "page-home", v)
 }
 
-func (s *server) essayIndex(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.public(w, r)
+func (s *server) logsIndex(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.baseView(w, r, "logs")
 	if !ok {
 		return
 	}
-	posts, err := s.publishedPosts(r.Context())
+	releases, err := s.listReleases(r.Context(), true, 0)
 	if err != nil {
-		http.Error(w, "could not load essays", http.StatusInternalServerError)
+		http.Error(w, "could not load transmissions", http.StatusInternalServerError)
 		return
 	}
-	v.Posts = posts
-	v.Heading = "Essays"
-	v.Title = "Essays — " + v.Home.FooterName
-	s.render(w, "page-essays", v)
+	v.Releases = releases
+	v.AllTags = collectTags(releases)
+	v.Title = "Ship's Log — " + v.Home.FooterName
+	s.render(w, "page-logs", v)
 }
 
-func (s *server) essay(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.public(w, r)
+func (s *server) logDetail(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.baseView(w, r, "logs")
 	if !ok {
 		return
 	}
-	post, err := s.loadPost(r.Context(), r.PathValue("slug"))
-	if !publishedNow(post, err) {
+	slug := r.PathValue("slug")
+	rel, err := s.loadRelease(r.Context(), slug)
+	if err != nil || rel.Status != statusPublished {
 		http.NotFound(w, r)
 		return
 	}
-	v.Post = post
-	v.Title = post.Title
-	v.Description = excerpt(post.Body)
-	s.render(w, "page-essay", v)
-}
-
-func publishedNow(post Post, err error) bool {
-	return err == nil && post.PublishedAt != nil && !post.PublishedAt.After(time.Now())
-}
-
-func (s *server) resources(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.public(w, r)
-	if !ok {
-		return
-	}
-	pages, err := s.guides(r.Context())
-	if err != nil {
-		http.Error(w, "could not load guides", http.StatusInternalServerError)
-		return
-	}
-	v.Pages = pages
-	v.Title = "Resources — " + v.Home.FooterName
-	s.render(w, "page-resources", v)
-}
-
-func (s *server) guide(w http.ResponseWriter, r *http.Request) {
-	s.renderGuide(w, r, r.PathValue("slug"))
-}
-
-func (s *server) simplePage(w http.ResponseWriter, r *http.Request) {
-	s.renderGuide(w, r, strings.TrimPrefix(r.URL.Path, "/"))
-}
-
-func (s *server) renderGuide(w http.ResponseWriter, r *http.Request, slug string) {
-	if slug == "home" || checkSlug(slug) != nil {
-		http.NotFound(w, r)
-		return
-	}
-	v, ok := s.public(w, r)
-	if !ok {
-		return
-	}
-	page, err := s.loadPage(r.Context(), slug)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	v.Page = page
-	v.Title = page.Title
-	if slug == "about" {
-		v.Title = "About — " + v.Home.FooterName
-	}
-	s.render(w, "page-page", v)
-}
-
-func (s *server) searchPage(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.public(w, r)
-	if !ok {
-		return
-	}
-	v.Query = strings.TrimSpace(r.URL.Query().Get("q"))
-	v.Title = "Search"
-	if v.Query != "" {
-		posts, err := s.searchPosts(r.Context(), v.Query)
-		if err != nil {
-			http.Error(w, "could not search", http.StatusInternalServerError)
-			return
+	all, _ := s.listReleases(r.Context(), true, 0)
+	for i, item := range all {
+		if item.Slug == rel.Slug {
+			if i > 0 {
+				newer := all[i-1]
+				v.Next = &newer
+			}
+			if i+1 < len(all) {
+				older := all[i+1]
+				v.Prev = &older
+			}
+			break
 		}
-		v.Posts = posts
 	}
-	s.render(w, "page-search", v)
+	v.Release = &rel
+	v.Title = rel.Title + " — " + v.Home.FooterName
+	if rel.Subtitle != "" {
+		v.Description = rel.Subtitle
+	} else {
+		v.Description = excerpt(rel.Body)
+	}
+	s.render(w, "page-log", v)
+}
+
+func (s *server) aboutPage(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.baseView(w, r, "about")
+	if !ok {
+		return
+	}
+	page, err := s.loadPage(r.Context(), "about")
+	if err != nil {
+		page = seedPages()[0]
+	}
+	v.Page = &page
+	v.Title = page.Title + " — " + v.Home.FooterName
+	s.render(w, "page-about", v)
+}
+
+func collectTags(releases []Release) []string {
+	set := map[string]bool{}
+	for _, r := range releases {
+		for _, t := range r.Tags {
+			set[t] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for t := range set {
+		out = append(out, t)
+	}
+	sort.Strings(out)
+	return out
+}
+
+type searchEntry struct {
+	Slug     string   `json:"slug"`
+	Stardate string   `json:"stardate"`
+	DateKey  string   `json:"date_key"`
+	Title    string   `json:"title"`
+	Subtitle string   `json:"subtitle"`
+	Excerpt  string   `json:"excerpt"`
+	Tags     []string `json:"tags"`
+	Repos    []string `json:"repos"`
+	Minutes  int      `json:"minutes"`
 }
 
 func (s *server) searchJSON(w http.ResponseWriter, r *http.Request) {
-	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	type hit struct {
-		Slug  string `json:"slug"`
-		Title string `json:"title"`
-	}
-	if query == "" {
-		writeJSON(w, http.StatusOK, []hit{})
-		return
-	}
-	posts, err := s.searchPosts(r.Context(), query)
+	releases, err := s.listReleases(r.Context(), true, 0)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not search"})
+		http.Error(w, "search unavailable", http.StatusInternalServerError)
 		return
 	}
-	out := make([]hit, 0, len(posts))
-	for _, post := range posts {
-		if len(out) == 8 {
-			break
-		}
-		out = append(out, hit{Slug: post.Slug, Title: post.Title})
+	out := make([]searchEntry, 0, len(releases))
+	for _, rel := range releases {
+		out = append(out, searchEntry{
+			Slug:     rel.Slug,
+			Stardate: rel.Stardate,
+			DateKey:  rel.DateKey,
+			Title:    rel.Title,
+			Subtitle: rel.Subtitle,
+			Excerpt:  excerpt(rel.Body),
+			Tags:     rel.Tags,
+			Repos:    rel.Repos,
+			Minutes:  rel.Minutes,
+		})
 	}
-	writeJSON(w, http.StatusOK, out)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
 }
 
-func (s *server) subscribe(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "could not read the form", http.StatusBadRequest)
-		return
-	}
-	next := safeNext(r.FormValue("next"))
-	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-	if checkEmail(email) != nil {
-		http.Redirect(w, r, next+"?joined=0", http.StatusSeeOther)
-		return
-	}
-	added, err := s.addSubscriber(r.Context(), email)
-	if err != nil {
-		http.Redirect(w, r, next+"?joined=0", http.StatusSeeOther)
-		return
-	}
-	if added {
-		if err := s.sendWelcome(r.Context(), email); err != nil {
-			_ = s.dropSubscriber(r.Context(), email)
-			http.Redirect(w, r, next+"?joined=0", http.StatusSeeOther)
-			return
-		}
-	}
-	http.Redirect(w, r, next+"?joined=1", http.StatusSeeOther)
+type rssDoc struct {
+	XMLName xml.Name   `xml:"rss"`
+	Version string     `xml:"version,attr"`
+	Channel rssChannel `xml:"channel"`
 }
 
-func safeNext(raw string) string {
-	switch raw {
-	case "/", "/about", "/essays", "/resources":
-		return raw
-	default:
-		return "/"
-	}
+type rssChannel struct {
+	Title       string    `xml:"title"`
+	Link        string    `xml:"link"`
+	Description string    `xml:"description"`
+	Items       []rssItem `xml:"item"`
 }
 
-func (s *server) unsubscribePage(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.public(w, r)
-	if !ok {
-		return
-	}
-	v.Title = "Unsubscribe"
-	if r.URL.Query().Get("done") == "1" {
-		v.Notice = "If that address was on the list, it is off now."
-	}
-	if email := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("email"))); checkEmail(email) == nil {
-		v.Query = email
-	}
-	s.render(w, "page-unsubscribe", v)
-}
-
-func (s *server) unsubscribe(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "could not read the form", http.StatusBadRequest)
-		return
-	}
-	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
-	if checkEmail(email) == nil {
-		_ = s.dropSubscriber(r.Context(), email)
-	}
-	http.Redirect(w, r, "/unsubscribe?done=1", http.StatusSeeOther)
+type rssItem struct {
+	Title       string `xml:"title"`
+	Link        string `xml:"link"`
+	GUID        string `xml:"guid"`
+	PubDate     string `xml:"pubDate"`
+	Description string `xml:"description"`
 }
 
 func (s *server) rss(w http.ResponseWriter, r *http.Request) {
 	home, err := s.loadHome(r.Context())
 	if err != nil {
-		http.Error(w, "the site record is missing", http.StatusInternalServerError)
+		http.Error(w, "feed unavailable", http.StatusInternalServerError)
 		return
 	}
-	posts, err := s.publishedPosts(r.Context())
+	releases, err := s.listReleases(r.Context(), true, 30)
 	if err != nil {
-		http.Error(w, "could not load essays", http.StatusInternalServerError)
+		http.Error(w, "feed unavailable", http.StatusInternalServerError)
 		return
+	}
+	items := make([]rssItem, 0, len(releases))
+	for _, rel := range releases {
+		pub := rel.CreatedAt
+		if rel.PublishedAt != nil {
+			pub = *rel.PublishedAt
+		}
+		desc := rel.Subtitle
+		if desc == "" {
+			desc = excerpt(rel.Body)
+		}
+		link := s.cfg.Origin + "/logs/" + rel.Slug
+		items = append(items, rssItem{
+			Title:       rel.Title,
+			Link:        link,
+			GUID:        link,
+			PubDate:     pub.UTC().Format(time.RFC1123Z),
+			Description: desc,
+		})
+	}
+	doc := rssDoc{
+		Version: "2.0",
+		Channel: rssChannel{
+			Title:       home.FooterName + " — Ship's Log",
+			Link:        s.cfg.Origin + "/logs",
+			Description: home.MetaDescription,
+			Items:       items,
+		},
 	}
 	w.Header().Set("Content-Type", "application/rss+xml; charset=utf-8")
-	fmt.Fprintf(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\"><channel><title>%s</title><link>%s</link><description>%s</description>",
-		html.EscapeString(home.MetaTitle), html.EscapeString(s.cfg.Origin), html.EscapeString(home.MetaDescription))
-	for _, post := range posts {
-		when := ""
-		if post.PublishedAt != nil {
-			when = post.PublishedAt.UTC().Format(time.RFC1123Z)
-		}
-		fmt.Fprintf(w, "<item><title>%s</title><link>%s</link><pubDate>%s</pubDate><description>%s</description></item>",
-			html.EscapeString(post.Title), html.EscapeString(s.cfg.Origin+"/essays/"+post.Slug), html.EscapeString(when), html.EscapeString(excerpt(post.Body)))
-	}
-	fmt.Fprint(w, "</channel></rss>")
+	_, _ = w.Write([]byte(xml.Header))
+	_ = xml.NewEncoder(w).Encode(doc)
 }

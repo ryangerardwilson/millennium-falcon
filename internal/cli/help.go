@@ -22,7 +22,7 @@ func mainHelpDoc() clihelp.Doc {
 					{Command: "cockpit|cp [screen]", Summary: "Operator terminal (crusade, km, looptab, skills, health, docs, books, rec, l337, ...)"},
 					{Command: "r2d2 <tool>", Summary: "Tooling bot (ast, clippy, deport, dirt, gcal, gmail, idealake, mess, notify, pass, slack, tunnel)"},
 					{Command: "k2so <cmd>", Summary: "Security harness (claude, codex, grok, agy, fork, harness)"},
-					{Command: "c3po", Summary: "ryangerardwilson.com website droid (copy management TUI)"},
+					{Command: "c3po [cmd]", Summary: "ryangerardwilson.com website & daily release-notes droid (TUI, release, editorial)"},
 					{Command: "r3x [cmd]", Summary: "DJ music player and Nebula S3 music sync"},
 					{Command: "l337 <cmd>", Summary: "Shared cross-agent memory and stdio MCP server"},
 				},

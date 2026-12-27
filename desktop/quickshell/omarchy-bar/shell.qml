@@ -29,6 +29,7 @@ ShellRoot {
     readonly property var system: barData.system || ({})
     readonly property var looptab: barData.looptab || ({ running: false, count: 0, jobs: [] })
     readonly property var gmail: barData.gmail || ({ running: false, task: "", started_at: "" })
+    readonly property var c3po: barData.c3po || ({ running: false, task: "", started_at: "" })
     readonly property var agents: barData.agents || ({ total: 0, working: 0, idle: 0, sessions: [] })
     readonly property var usage: barData.usage || ({})
 
@@ -139,6 +140,10 @@ ShellRoot {
         if (root.gmail && root.gmail.running === true) {
             const label = String(root.gmail.task || "gmail clean").trim() || "gmail clean";
             tokens.push("[" + label + ":" + root.formatLooptabElapsed(root.looptabElapsedMillis({ started_at: root.gmail.started_at })) + "]");
+        }
+        if (root.c3po && root.c3po.running === true) {
+            const label = String(root.c3po.task || "c3po release").trim() || "c3po release";
+            tokens.push("[" + label + ":" + root.formatLooptabElapsed(root.looptabElapsedMillis({ started_at: root.c3po.started_at })) + "]");
         }
         return tokens.join(" ");
     }
@@ -572,7 +577,7 @@ ShellRoot {
         property int total: Number(root.agents.total || 0)
         property int working: Number(root.agents.working || 0)
         property int idle: Number(root.agents.idle || 0)
-        property bool looptabActive: jobs.length > 0 || (root.gmail && root.gmail.running === true)
+        property bool looptabActive: jobs.length > 0 || (root.gmail && root.gmail.running === true) || (root.c3po && root.c3po.running === true)
         property bool tmActive: working > 0
         property bool active: looptabActive || tmActive
         property string looptabStatus: root.looptabStatusText(jobs)

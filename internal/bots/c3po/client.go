@@ -11,18 +11,27 @@ import (
 	"time"
 )
 
-// Client calls the ryangerardwilson.com admin API. The token is not printed.
+// Client calls the ryangerardwilson.com admin API. The token is never logged.
 type Client struct {
 	Origin string
 	Token  string
 	HTTP   *http.Client
 }
 
-type Post struct {
-	Slug        string     `json:"slug"`
-	Title       string     `json:"title"`
-	Body        string     `json:"body"`
-	PublishedAt *time.Time `json:"published_at"` // nil is an unscheduled draft
+type Release struct {
+	ID           int64      `json:"id,omitempty"`
+	Slug         string     `json:"slug,omitempty"`
+	DateKey      string     `json:"date_key"`
+	Stardate     string     `json:"stardate,omitempty"`
+	Title        string     `json:"title"`
+	Subtitle     string     `json:"subtitle"`
+	Body         string     `json:"body"`
+	Tags         []string   `json:"tags"`
+	Repos        []string   `json:"repos"`
+	Minutes      int        `json:"minutes,omitempty"`
+	Status       string     `json:"status"`
+	SourceDigest string     `json:"source_digest,omitempty"`
+	PublishedAt  *time.Time `json:"published_at,omitempty"`
 }
 
 type Page struct {
@@ -31,50 +40,32 @@ type Page struct {
 	Body  string `json:"body"`
 }
 
-type Quote struct {
-	Quote string `json:"quote"`
-	Name  string `json:"name"`
-	Work  string `json:"work"`
-}
-
 type Social struct {
 	Label string `json:"label"`
 	URL   string `json:"url"`
 }
 
-type Resource struct {
-	Heading string `json:"heading"`
-	Title   string `json:"title"`
-	Sub     string `json:"sub"`
-	CTA     string `json:"cta"`
-	Href    string `json:"href"`
+type CrewMember struct {
+	Code    string `json:"code"`
+	Role    string `json:"role"`
+	Summary string `json:"summary"`
 }
 
 type Landing struct {
-	BrandFull       string   `json:"brand_full"`
-	BrandShort      string   `json:"brand_short"`
-	MetaTitle       string   `json:"meta_title"`
-	MetaDescription string   `json:"meta_description"`
-	Hero            string   `json:"hero"`
-	Lede            string   `json:"lede"`
-	Praise          string   `json:"praise"`
-	Quotes          []Quote  `json:"quotes"`
-	Resource        Resource `json:"resource"`
-	AboutHeading    string   `json:"about_heading"`
-	AboutText       string   `json:"about_text"`
-	CTATitle        string   `json:"cta_title"`
-	CTALede         string   `json:"cta_lede"`
-	CTAFine         string   `json:"cta_fine"`
-	FooterName      string   `json:"footer_name"`
-	Portrait        string   `json:"portrait"`
-	Cover           string   `json:"cover"`
-	Socials         []Social `json:"socials"`
-}
-
-type Schedule struct {
-	Weekday int    `json:"weekday"`
-	Time    string `json:"time"`
-	Zone    string `json:"zone"`
+	BrandFull       string       `json:"brand_full"`
+	BrandShort      string       `json:"brand_short"`
+	MetaTitle       string       `json:"meta_title"`
+	MetaDescription string       `json:"meta_description"`
+	Beacon          string       `json:"beacon"`
+	Hero            string       `json:"hero"`
+	Lede            string       `json:"lede"`
+	AboutHeading    string       `json:"about_heading"`
+	AboutText       string       `json:"about_text"`
+	FooterName      string       `json:"footer_name"`
+	Portrait        string       `json:"portrait"`
+	Cover           string       `json:"cover"`
+	Socials         []Social     `json:"socials"`
+	Crew            []CrewMember `json:"crew"`
 }
 
 type Key struct {
@@ -82,43 +73,6 @@ type Key struct {
 	Name   string `json:"name"`
 	Prefix string `json:"prefix"`
 	Token  string `json:"token,omitempty"`
-}
-
-// Rename is an essay a write renamed. A future essay's slug carries its publish date, so a write that moves
-// essays renames them.
-type Rename struct {
-	From string `json:"from"`
-	To   string `json:"to"`
-}
-
-// QueueAnswer is the site's answer to an essay write: the essay it wrote, when there is one, and the queue,
-// the weekly slot, and the renames the write left. Posts is nil when an older site answered without them.
-type QueueAnswer struct {
-	Post
-	Posts    []Post    `json:"posts"`
-	Schedule *Schedule `json:"schedule"`
-	Renamed  []Rename  `json:"renamed"`
-}
-
-// ScheduleAnswer is the weekly slot the site saved, and the queue it laid out on it.
-type ScheduleAnswer struct {
-	Schedule
-	Posts   []Post   `json:"posts"`
-	Renamed []Rename `json:"renamed"`
-}
-
-// PageAnswer is the page a write saved, when there is one, and every page after the write. Pages is nil when
-// the site answered without them.
-type PageAnswer struct {
-	Page
-	Pages []Page `json:"pages"`
-}
-
-// KeyAnswer is the key a write created, with its token, and every key after the write. Keys is nil when the
-// site answered without them.
-type KeyAnswer struct {
-	Key
-	Keys []Key `json:"keys"`
 }
 
 type APIError struct {
@@ -133,187 +87,146 @@ func (e *APIError) Error() string {
 	return e.Detail
 }
 
-func (c *Client) client() *http.Client {
+func (c *Client) httpClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: 100 * time.Second}
+	return &http.Client{Timeout: 60 * time.Second}
+}
+
+func (c *Client) ListReleases() ([]Release, error) {
+	var out []Release
+	err := c.do(http.MethodGet, "/api/v1/releases", nil, &out)
+	return out, err
+}
+
+func (c *Client) GetRelease(slug string) (Release, error) {
+	var out Release
+	err := c.do(http.MethodGet, "/api/v1/releases/"+slug, nil, &out)
+	return out, err
+}
+
+func (c *Client) CreateRelease(in Release) (Release, error) {
+	var out Release
+	err := c.do(http.MethodPost, "/api/v1/releases", in, &out)
+	return out, err
+}
+
+func (c *Client) UpdateRelease(slug string, in Release) (Release, error) {
+	var out Release
+	err := c.do(http.MethodPut, "/api/v1/releases/"+slug, in, &out)
+	return out, err
+}
+
+func (c *Client) DeleteRelease(slug string) error {
+	return c.do(http.MethodDelete, "/api/v1/releases/"+slug, nil, nil)
 }
 
 func (c *Client) GetLanding() (Landing, error) {
-	var landing Landing
-	err := c.do(http.MethodGet, "/api/v1/landing", nil, &landing)
-	return landing, err
+	var out Landing
+	err := c.do(http.MethodGet, "/api/v1/landing", nil, &out)
+	return out, err
 }
 
-func (c *Client) PutLanding(landing Landing) (Landing, error) {
-	if landing.Quotes == nil {
-		landing.Quotes = []Quote{}
+func (c *Client) PutLanding(in Landing) (Landing, error) {
+	if in.Socials == nil {
+		in.Socials = []Social{}
 	}
-	if landing.Socials == nil {
-		landing.Socials = []Social{}
+	if in.Crew == nil {
+		in.Crew = []CrewMember{}
 	}
 	var out Landing
-	err := c.do(http.MethodPut, "/api/v1/landing", landing, &out)
+	err := c.do(http.MethodPut, "/api/v1/landing", in, &out)
 	return out, err
 }
 
-func (c *Client) ListPosts() ([]Post, error) {
-	var posts []Post
-	err := c.do(http.MethodGet, "/api/v1/posts", nil, &posts)
-	if posts == nil {
-		posts = []Post{}
-	}
-	return posts, err
-}
-
-func (c *Client) CreatePost(title, body string) (QueueAnswer, error) {
-	var out QueueAnswer
-	err := c.do(http.MethodPost, "/api/v1/posts", map[string]string{"title": title, "body": body}, &out)
-	return out, err
-}
-
-func (c *Client) PutPost(slug, title, body string) (QueueAnswer, error) {
-	var out QueueAnswer
-	err := c.do(http.MethodPut, "/api/v1/posts/"+slug, map[string]string{"title": title, "body": body}, &out)
-	return out, err
-}
-
-func (c *Client) DeletePost(slug string) (QueueAnswer, error) {
-	var out QueueAnswer
-	err := c.do(http.MethodDelete, "/api/v1/posts/"+slug, nil, &out)
-	return out, err
-}
-
-func (c *Client) MovePost(slug, way string) (QueueAnswer, error) {
-	var out QueueAnswer
-	err := c.do(http.MethodPost, "/api/v1/posts/"+slug+"/"+way, map[string]string{}, &out)
+func (c *Client) PutMedia(name string, raw []byte) (Landing, error) {
+	var out Landing
+	err := c.doRaw(http.MethodPut, "/api/v1/media/"+name, "application/octet-stream", raw, &out)
 	return out, err
 }
 
 func (c *Client) ListPages() ([]Page, error) {
-	var pages []Page
-	err := c.do(http.MethodGet, "/api/v1/pages", nil, &pages)
-	if pages == nil {
-		pages = []Page{}
-	}
-	return pages, err
-}
-
-func (c *Client) PutPage(page Page) (PageAnswer, error) {
-	var out PageAnswer
-	err := c.do(http.MethodPut, "/api/v1/pages/"+page.Slug, page, &out)
+	var out []Page
+	err := c.do(http.MethodGet, "/api/v1/pages", nil, &out)
 	return out, err
 }
 
-func (c *Client) DeletePage(slug string) (PageAnswer, error) {
-	var out PageAnswer
-	err := c.do(http.MethodDelete, "/api/v1/pages/"+slug, nil, &out)
+func (c *Client) PutPage(slug string, in Page) (Page, error) {
+	var out Page
+	err := c.do(http.MethodPut, "/api/v1/pages/"+slug, in, &out)
 	return out, err
 }
 
-func (c *Client) GetSchedule() (Schedule, error) {
-	var sched Schedule
-	err := c.do(http.MethodGet, "/api/v1/schedule", nil, &sched)
-	return sched, err
-}
-
-func (c *Client) PutSchedule(sched Schedule) (ScheduleAnswer, error) {
-	var out ScheduleAnswer
-	err := c.do(http.MethodPut, "/api/v1/schedule", sched, &out)
-	return out, err
-}
-
-// PutMedia answers the landing page the photo was saved into, or nil when the site answered without it.
-func (c *Client) PutMedia(name string, raw []byte) (*Landing, error) {
-	var out *Landing
-	err := c.doRaw(http.MethodPut, "/api/v1/media/"+name, "application/octet-stream", bytes.NewReader(raw), &out)
-	return out, err
+func (c *Client) DeletePage(slug string) error {
+	return c.do(http.MethodDelete, "/api/v1/pages/"+slug, nil, nil)
 }
 
 func (c *Client) ListKeys() ([]Key, error) {
-	var keys []Key
-	err := c.do(http.MethodGet, "/api/v1/keys", nil, &keys)
-	if keys == nil {
-		keys = []Key{}
-	}
-	return keys, err
+	var out []Key
+	err := c.do(http.MethodGet, "/api/v1/keys", nil, &out)
+	return out, err
 }
 
-func (c *Client) CreateKey(name string) (KeyAnswer, error) {
-	var out KeyAnswer
+func (c *Client) CreateKey(name string) (Key, error) {
+	var out Key
 	err := c.do(http.MethodPost, "/api/v1/keys", map[string]string{"name": name}, &out)
 	return out, err
 }
 
-func (c *Client) DeleteKey(id int64) (KeyAnswer, error) {
-	var out KeyAnswer
-	err := c.do(http.MethodDelete, fmt.Sprintf("/api/v1/keys/%d", id), nil, &out)
-	return out, err
+func (c *Client) DeleteKey(id int64) error {
+	return c.do(http.MethodDelete, fmt.Sprintf("/api/v1/keys/%d", id), nil, nil)
 }
 
-func (c *Client) do(method, path string, in any, out any) error {
-	var body io.Reader
-	kind := ""
+func (c *Client) do(method, path string, in, out any) error {
+	var body []byte
+	var err error
 	if in != nil {
-		raw, err := json.Marshal(in)
+		body, err = json.Marshal(in)
 		if err != nil {
 			return err
 		}
-		body = bytes.NewReader(raw)
-		kind = "application/json"
 	}
-	return c.doRaw(method, path, kind, body, out)
+	return c.doRaw(method, path, "application/json", body, out)
 }
 
-func (c *Client) doRaw(method, path, kind string, body io.Reader, out any) error {
-	if closer, ok := body.(io.ReadCloser); ok {
-		defer closer.Close()
+func (c *Client) doRaw(method, path, contentType string, body []byte, out any) error {
+	origin := strings.TrimRight(strings.TrimSpace(c.Origin), "/")
+	if origin == "" {
+		return errors.New("c3po origin is empty")
 	}
-	req, err := http.NewRequest(method, strings.TrimRight(c.Origin, "/")+path, body)
+	var reader io.Reader
+	if len(body) > 0 {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequest(method, origin+path, reader)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	if kind != "" {
-		req.Header.Set("Content-Type", kind)
+	if strings.TrimSpace(c.Token) != "" {
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(c.Token))
 	}
-	resp, err := c.client().Do(req)
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", contentType)
+	}
+	resp, err := c.httpClient().Do(req)
 	if err != nil {
-		return fmt.Errorf("could not reach the site")
+		return err
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return fmt.Errorf("could not read the site")
-	}
-	if resp.StatusCode == http.StatusNoContent {
-		return nil
+		return err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return apiErr(resp.StatusCode, raw)
+		var apiErr struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(raw, &apiErr)
+		return &APIError{Status: resp.StatusCode, Detail: strings.TrimSpace(apiErr.Error)}
 	}
-	if out == nil || len(raw) == 0 {
-		return nil
-	}
-	if json.Unmarshal(raw, out) != nil {
-		return fmt.Errorf("the site returned unexpected JSON")
+	if out != nil && len(raw) > 0 {
+		return json.Unmarshal(raw, out)
 	}
 	return nil
-}
-
-// missingAction is true when an older site has no such route.
-func missingAction(err error) bool {
-	var api *APIError
-	return errors.As(err, &api) && (api.Status == http.StatusNotFound || api.Status == http.StatusMethodNotAllowed)
-}
-
-func apiErr(status int, raw []byte) error {
-	var body struct {
-		Error string `json:"error"`
-	}
-	if json.Unmarshal(raw, &body) == nil && strings.TrimSpace(body.Error) != "" {
-		return &APIError{Status: status, Detail: body.Error}
-	}
-	return &APIError{Status: status}
 }

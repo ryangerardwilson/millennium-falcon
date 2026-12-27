@@ -133,7 +133,44 @@ func TestBackupAndRestoreRoundTrip(t *testing.T) {
 	}
 }
 
+func TestC3POReleaseNotesConfigDecodeAndDefaults(t *testing.T) {
+	raw := `version: 1
+origin: https://ryangerardwilson.com
+release_notes:
+  schedule: "*-*-* 05:00:00"
+  publish_mode: publish
+  worker:
+    cmd: agy
+  sources:
+    - name: personal
+      token_item: GH_PERSONAL_PAT
+      owners: [ryangerardwilson, wiom-labs]
+      exclude:
+        - "american-dream-enterprises/*"
+        - "*/MONO-REPO"
+    - name: wiom
+      token_item: GH_WIOM_PAT
+      owners: [wiom-tech]
+      visibility: abstract
+`
+	var cfg C3POConfig
+	if err := DecodeStrict([]byte(raw), &cfg); err != nil {
+		t.Fatalf("DecodeStrict: %v", err)
+	}
+	eff := cfg.ReleaseNotes.Effective()
+	if !eff.IsEnabled() || !eff.OpenSpecEnabled() {
+		t.Fatalf("expected enabled defaults, got %+v", eff)
+	}
+	if eff.LookbackHours != 24 || eff.Worker.Cmd != "agy" || eff.Worker.TimeoutSeconds != 300 {
+		t.Fatalf("unexpected effective defaults: %+v", eff)
+	}
+	if len(eff.Sources) != 2 || eff.Sources[0].Branch != "main" || eff.Sources[0].Visibility != "auto" || eff.Sources[1].Visibility != "abstract" {
+		t.Fatalf("unexpected sources: %+v", eff.Sources)
+	}
+}
+
 func mustWrite(t *testing.T, path, content string) {
+
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)

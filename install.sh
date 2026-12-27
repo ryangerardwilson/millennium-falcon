@@ -307,6 +307,7 @@ activate_systemd_user_units() {
   systemctl --user enable mf-looptab.service >/dev/null 2>&1 || true
   systemctl --user restart mf-looptab.service >/dev/null 2>&1 || true
   "$HOME/.local/bin/mf" r2d2 gmail timer install >/dev/null 2>&1 || true
+  "$HOME/.local/bin/mf" c3po release timer install >/dev/null 2>&1 || true
 }
 
 # installer_root is the directory this script runs from. In a checkout it

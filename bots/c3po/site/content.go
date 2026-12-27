@@ -1,25 +1,46 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
 )
 
-const adminEmail = "ryan@wilsonfamilyoffice.in"
-
-var (
-	slugRe    = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-	mediaName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp)$`)
+const (
+	statusDraft     = "draft"
+	statusPublished = "published"
 )
 
-type Quote struct {
-	Quote string `json:"quote"`
-	Name  string `json:"name"`
-	Work  string `json:"work"`
+// Release is one daily engineering release note / ship's log transmission.
+type Release struct {
+	ID           int64      `json:"id"`
+	Slug         string     `json:"slug"`
+	DateKey      string     `json:"date_key"`
+	Stardate     string     `json:"stardate"`
+	Title        string     `json:"title"`
+	Subtitle     string     `json:"subtitle"`
+	Body         string     `json:"body"`
+	Tags         []string   `json:"tags"`
+	Repos        []string   `json:"repos"`
+	Minutes      int        `json:"minutes"`
+	Status       string     `json:"status"`
+	SourceDigest string     `json:"source_digest,omitempty"`
+	PublishedAt  *time.Time `json:"published_at,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+// Page is a static Markdown page such as /about.
+type Page struct {
+	Slug      string    `json:"slug"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type Social struct {
@@ -27,326 +48,241 @@ type Social struct {
 	URL   string `json:"url"`
 }
 
-type Resource struct {
-	Heading string `json:"heading"`
-	Title   string `json:"title"`
-	Sub     string `json:"sub"`
-	CTA     string `json:"cta"`
-	Href    string `json:"href"`
+type CrewMember struct {
+	Code    string `json:"code"`
+	Role    string `json:"role"`
+	Summary string `json:"summary"`
 }
 
+// Home holds the editable landing-page copy and captain profile.
 type Home struct {
-	BrandFull       string   `json:"brand_full"`
-	BrandShort      string   `json:"brand_short"`
-	MetaTitle       string   `json:"meta_title"`
-	MetaDescription string   `json:"meta_description"`
-	Hero            string   `json:"hero"`
-	Lede            string   `json:"lede"`
-	Praise          string   `json:"praise"`
-	Quotes          []Quote  `json:"quotes"`
-	Resource        Resource `json:"resource"`
-	AboutHeading    string   `json:"about_heading"`
-	AboutText       string   `json:"about_text"`
-	CTATitle        string   `json:"cta_title"`
-	CTALede         string   `json:"cta_lede"`
-	CTAFine         string   `json:"cta_fine"`
-	FooterName      string   `json:"footer_name"`
-	Portrait        string   `json:"portrait"`
-	Cover           string   `json:"cover"`
-	Socials         []Social `json:"socials"`
+	BrandFull       string       `json:"brand_full"`
+	BrandShort      string       `json:"brand_short"`
+	MetaTitle       string       `json:"meta_title"`
+	MetaDescription string       `json:"meta_description"`
+	Beacon          string       `json:"beacon"`
+	Hero            string       `json:"hero"`
+	Lede            string       `json:"lede"`
+	AboutHeading    string       `json:"about_heading"`
+	AboutText       string       `json:"about_text"`
+	FooterName      string       `json:"footer_name"`
+	Portrait        string       `json:"portrait"`
+	Cover           string       `json:"cover"`
+	Socials         []Social     `json:"socials"`
+	Crew            []CrewMember `json:"crew"`
 }
 
-type Post struct {
-	Slug        string     `json:"slug"`
-	Title       string     `json:"title"`
-	Body        string     `json:"body"`
-	PublishedAt *time.Time `json:"published_at"`
-	Minutes     int        `json:"minutes"`
-	Popular     bool       `json:"popular"`
-	New         bool       `json:"-"`
-}
-
-type Page struct {
-	Slug  string `json:"slug"`
-	Title string `json:"title"`
-	Body  string `json:"body"`
-}
+var (
+	slugRe    = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	nonSlugRe = regexp.MustCompile(`[^a-z0-9]+`)
+	mediaName = regexp.MustCompile(`^[a-z0-9-]+\.jpg$`)
+	dateKeyRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+)
 
 func checkSlug(slug string) error {
-	if len(slug) > 80 || !slugRe.MatchString(slug) {
-		return errors.New("slug must be lowercase words separated by hyphens")
+	if len(slug) < 2 || len(slug) > 120 || !slugRe.MatchString(slug) {
+		return errors.New("slug must be lowercase letters, numbers, and hyphens")
 	}
 	return nil
 }
 
-func requireLen(name, value string, max int) error {
-	if strings.TrimSpace(value) == "" || len(value) > max {
-		return fmt.Errorf("%s must be 1 to %d characters", name, max)
+func slugify(text string) string {
+	s := strings.ToLower(strings.TrimSpace(text))
+	s = nonSlugRe.ReplaceAllString(s, "-")
+	s = strings.Trim(s, "-")
+	if len(s) > 96 {
+		s = strings.TrimRight(s[:96], "-")
 	}
-	return nil
+	return s
 }
 
-func optionalLen(name, value string, max int) error {
-	if len(value) > max {
-		return fmt.Errorf("%s must be at most %d characters", name, max)
+func makeReleaseSlug(dateKey, title string) string {
+	base := slugify(title)
+	if base == "" {
+		base = "transmission"
 	}
-	return nil
+	if dateKeyRe.MatchString(dateKey) && !strings.HasPrefix(base, dateKey+"-") {
+		return dateKey + "-" + base
+	}
+	return base
 }
 
-func checkHTTPS(raw string) error {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil
+func makeStardate(dateKey string) string {
+	if dateKeyRe.MatchString(dateKey) {
+		return "LOG " + strings.ReplaceAll(dateKey, "-", ".")
 	}
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
-		return errors.New("links must start with https://")
-	}
-	return nil
+	return "LOG " + time.Now().UTC().Format("2006.01.02")
 }
 
-func checkHref(raw string) error {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || (strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//")) {
-		return nil
+func readingMinutes(body string) int {
+	words := len(strings.Fields(body))
+	mins := (words + 199) / 200
+	if mins < 1 {
+		return 1
 	}
-	return checkHTTPS(raw)
+	if mins > 119 {
+		return 119
+	}
+	return mins
 }
 
-func safeMedia(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if i := strings.IndexAny(raw, "?#"); i >= 0 {
-		raw = raw[:i]
-	}
-	name := strings.TrimPrefix(raw, "/media/")
-	if name == raw || !mediaName.MatchString(name) {
-		return ""
-	}
-	return "/media/" + name
-}
-
-func normalizeHome(h Home) (Home, error) {
-	h = trimHome(h)
-	fields := []struct {
-		name  string
-		value string
-		max   int
-	}{
-		{"wordmark", h.BrandFull, 80},
-		{"short wordmark", h.BrandShort, 20},
-		{"title", h.MetaTitle, 120},
-		{"hero", h.Hero, 280},
-		{"lede", h.Lede, 400},
-		{"about heading", h.AboutHeading, 80},
-		{"about text", h.AboutText, 800},
-		{"newsletter title", h.CTATitle, 160},
-		{"footer name", h.FooterName, 80},
-	}
-	for _, field := range fields {
-		if err := requireLen(field.name, field.value, field.max); err != nil {
-			return Home{}, err
-		}
-	}
-	optional := []struct {
-		name  string
-		value string
-		max   int
-	}{
-		{"description", h.MetaDescription, 300},
-		{"praise", h.Praise, 160},
-		{"newsletter lede", h.CTALede, 200},
-		{"fine print", h.CTAFine, 120},
-		{"resource heading", h.Resource.Heading, 40},
-		{"resource title", h.Resource.Title, 160},
-		{"resource subtitle", h.Resource.Sub, 160},
-		{"resource button", h.Resource.CTA, 80},
-	}
-	for _, field := range optional {
-		if err := optionalLen(field.name, field.value, field.max); err != nil {
-			return Home{}, err
-		}
-	}
-	if err := checkHref(h.Resource.Href); err != nil {
-		return Home{}, err
-	}
-	quotes, err := cleanQuotes(h.Quotes)
-	if err != nil {
-		return Home{}, err
-	}
-	socials, err := cleanSocials(h.Socials)
-	if err != nil {
-		return Home{}, err
-	}
-	h.Quotes = quotes
-	h.Socials = socials
-	h.Portrait = safeMedia(h.Portrait)
-	h.Cover = safeMedia(h.Cover)
-	return h, nil
-}
-
-func trimHome(h Home) Home {
-	h.BrandFull = strings.TrimSpace(h.BrandFull)
-	h.BrandShort = strings.TrimSpace(h.BrandShort)
-	h.MetaTitle = strings.TrimSpace(h.MetaTitle)
-	h.MetaDescription = strings.TrimSpace(h.MetaDescription)
-	h.Hero = strings.TrimSpace(h.Hero)
-	h.Lede = strings.TrimSpace(h.Lede)
-	h.Praise = strings.TrimSpace(h.Praise)
-	h.AboutHeading = strings.TrimSpace(h.AboutHeading)
-	h.AboutText = strings.TrimSpace(h.AboutText)
-	h.CTATitle = strings.TrimSpace(h.CTATitle)
-	h.CTALede = strings.TrimSpace(h.CTALede)
-	h.CTAFine = strings.TrimSpace(h.CTAFine)
-	h.FooterName = strings.TrimSpace(h.FooterName)
-	h.Resource.Heading = strings.TrimSpace(h.Resource.Heading)
-	h.Resource.Title = strings.TrimSpace(h.Resource.Title)
-	h.Resource.Sub = strings.TrimSpace(h.Resource.Sub)
-	h.Resource.CTA = strings.TrimSpace(h.Resource.CTA)
-	h.Resource.Href = strings.TrimSpace(h.Resource.Href)
-	return h
-}
-
-func cleanQuotes(in []Quote) ([]Quote, error) {
-	if len(in) > 8 {
-		return nil, errors.New("keep eight quotes or fewer")
-	}
-	var out []Quote
-	for _, quote := range in {
-		quote.Quote = strings.TrimSpace(quote.Quote)
-		quote.Name = strings.TrimSpace(quote.Name)
-		quote.Work = strings.TrimSpace(quote.Work)
-		if quote.Quote == "" {
+func normalizeList(items []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, raw := range items {
+		v := strings.TrimSpace(raw)
+		if v == "" {
 			continue
 		}
-		if err := requireLen("quote", quote.Quote, 400); err != nil {
-			return nil, err
-		}
-		if err := optionalLen("quote name", quote.Name, 80); err != nil {
-			return nil, err
-		}
-		if err := optionalLen("quote work", quote.Work, 80); err != nil {
-			return nil, err
-		}
-		out = append(out, quote)
-	}
-	return out, nil
-}
-
-func cleanSocials(in []Social) ([]Social, error) {
-	if len(in) > 6 {
-		return nil, errors.New("keep six social links or fewer")
-	}
-	var out []Social
-	for _, social := range in {
-		social.Label = strings.TrimSpace(social.Label)
-		social.URL = strings.TrimSpace(social.URL)
-		if social.Label == "" && social.URL == "" {
+		key := strings.ToLower(v)
+		if seen[key] {
 			continue
 		}
-		if err := requireLen("social label", social.Label, 40); err != nil {
-			return nil, err
+		seen[key] = true
+		out = append(out, v)
+	}
+	return out
+}
+
+func joinCSV(items []string) string {
+	return strings.Join(normalizeList(items), ",")
+}
+
+func splitCSV(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	return normalizeList(strings.Split(raw, ","))
+}
+
+func normalizeRelease(in Release) (Release, error) {
+	in.Title = strings.TrimSpace(in.Title)
+	in.Subtitle = strings.TrimSpace(in.Subtitle)
+	in.Body = strings.ReplaceAll(strings.TrimSpace(in.Body), "\r\n", "\n")
+	in.SourceDigest = strings.TrimSpace(in.SourceDigest)
+	if in.Title == "" {
+		return Release{}, errors.New("title is required")
+	}
+	if in.Body == "" {
+		return Release{}, errors.New("body is required")
+	}
+	in.DateKey = strings.TrimSpace(in.DateKey)
+	if !dateKeyRe.MatchString(in.DateKey) {
+		if in.PublishedAt != nil {
+			in.DateKey = in.PublishedAt.UTC().Format("2006-01-02")
+		} else {
+			in.DateKey = time.Now().UTC().Format("2006-01-02")
 		}
-		if err := checkHTTPS(social.URL); err != nil || social.URL == "" {
-			return nil, errors.New("social links must start with https://")
+	}
+	in.Slug = strings.TrimSpace(in.Slug)
+	if in.Slug == "" {
+		in.Slug = makeReleaseSlug(in.DateKey, in.Title)
+	}
+	if err := checkSlug(in.Slug); err != nil {
+		return Release{}, err
+	}
+	if strings.TrimSpace(in.Stardate) == "" {
+		in.Stardate = makeStardate(in.DateKey)
+	}
+	in.Tags = normalizeList(in.Tags)
+	in.Repos = normalizeList(in.Repos)
+	if in.Minutes < 1 || in.Minutes > 119 {
+		in.Minutes = readingMinutes(in.Body)
+	}
+	switch strings.ToLower(strings.TrimSpace(in.Status)) {
+	case "", statusPublished:
+		in.Status = statusPublished
+		if in.PublishedAt == nil {
+			now := time.Now().UTC()
+			in.PublishedAt = &now
 		}
-		out = append(out, social)
-	}
-	return out, nil
-}
-
-// checkEssayText trims and checks the words of an essay.
-func checkEssayText(title, body string) (string, string, error) {
-	title = strings.TrimSpace(title)
-	body = strings.TrimSpace(body)
-	if err := requireLen("title", title, 160); err != nil {
-		return "", "", err
-	}
-	if strings.ContainsAny(title, "\r\n") {
-		return "", "", errors.New("the title must be one line")
-	}
-	if body == "" {
-		return "", "", errors.New("the essay needs a body")
-	}
-	if len(body) > 100000 {
-		return "", "", errors.New("essay body is too long")
-	}
-	return title, body, nil
-}
-
-// normalizePost needs a slug and a publish time from the queue. It never picks a time itself.
-func normalizePost(p Post) (Post, error) {
-	p.Slug = strings.TrimSpace(p.Slug)
-	if err := checkSlug(p.Slug); err != nil {
-		return Post{}, err
-	}
-	title, body, err := checkEssayText(p.Title, p.Body)
-	if err != nil {
-		return Post{}, err
-	}
-	if p.PublishedAt == nil || p.PublishedAt.IsZero() {
-		return Post{}, errors.New("the essay needs a publish time")
-	}
-	at := p.PublishedAt.UTC()
-	p.Title, p.Body, p.PublishedAt = title, body, &at
-	p.Minutes = readingMinutes(body)
-	return p, nil
-}
-
-func normalizePage(p Page) (Page, error) {
-	p.Slug = strings.TrimSpace(p.Slug)
-	p.Title = strings.TrimSpace(p.Title)
-	p.Body = strings.TrimSpace(p.Body)
-	if err := checkSlug(p.Slug); err != nil {
-		return Page{}, err
-	}
-	if p.Slug == "home" {
-		return Page{}, errors.New("the landing page is edited on its own screen")
-	}
-	if err := requireLen("title", p.Title, 160); err != nil {
-		return Page{}, err
-	}
-	if len(p.Body) > 100000 {
-		return Page{}, errors.New("page body is too long")
-	}
-	return p, nil
-}
-
-func isGuide(slug string) bool {
-	switch slug {
-	case "home", "about", "privacy", "fulfillment":
-		return false
+	case statusDraft:
+		in.Status = statusDraft
 	default:
-		return true
+		return Release{}, fmt.Errorf("invalid status %q (want draft or published)", in.Status)
 	}
+	return in, nil
 }
 
-func isNew(at *time.Time, now time.Time) bool {
-	if at == nil || at.After(now) {
-		return false
+func normalizePage(in Page) (Page, error) {
+	in.Slug = strings.TrimSpace(in.Slug)
+	in.Title = strings.TrimSpace(in.Title)
+	in.Body = strings.ReplaceAll(strings.TrimSpace(in.Body), "\r\n", "\n")
+	if in.Slug == "home" || checkSlug(in.Slug) != nil {
+		return Page{}, errors.New("page slug is not valid")
 	}
-	return now.Sub(*at) <= 8*24*time.Hour
+	if in.Title == "" {
+		return Page{}, errors.New("page title is required")
+	}
+	return in, nil
 }
 
-func checkEmail(raw string) error {
-	raw = strings.TrimSpace(strings.ToLower(raw))
-	if len(raw) < 3 || len(raw) > 200 || !strings.Contains(raw, "@") || strings.ContainsAny(raw, " \t\r\n") {
-		return errors.New("email is not valid")
+func normalizeHome(in Home) (Home, error) {
+	def := seedHome()
+	if strings.TrimSpace(in.BrandFull) == "" {
+		in.BrandFull = def.BrandFull
 	}
-	return nil
+	if strings.TrimSpace(in.BrandShort) == "" {
+		in.BrandShort = def.BrandShort
+	}
+	if strings.TrimSpace(in.MetaTitle) == "" {
+		in.MetaTitle = def.MetaTitle
+	}
+	if strings.TrimSpace(in.MetaDescription) == "" {
+		in.MetaDescription = def.MetaDescription
+	}
+	if strings.TrimSpace(in.Beacon) == "" {
+		in.Beacon = def.Beacon
+	}
+	if strings.TrimSpace(in.Hero) == "" {
+		in.Hero = def.Hero
+	}
+	if strings.TrimSpace(in.Lede) == "" {
+		in.Lede = def.Lede
+	}
+	if strings.TrimSpace(in.AboutHeading) == "" {
+		in.AboutHeading = def.AboutHeading
+	}
+	if strings.TrimSpace(in.AboutText) == "" {
+		in.AboutText = def.AboutText
+	}
+	if strings.TrimSpace(in.FooterName) == "" {
+		in.FooterName = def.FooterName
+	}
+	if len(in.Socials) == 0 {
+		in.Socials = def.Socials
+	}
+	if len(in.Crew) == 0 {
+		in.Crew = def.Crew
+	}
+	return in, nil
 }
 
-func padQuotes(in []Quote) []Quote {
-	out := append([]Quote{}, in...)
-	for len(out) < 6 {
-		out = append(out, Quote{})
-	}
-	return out[:6]
+func parseHomeJSON(raw string) Home {
+	var h Home
+	_ = json.Unmarshal([]byte(raw), &h)
+	norm, _ := normalizeHome(h)
+	return norm
 }
 
-func padSocials(in []Social) []Social {
-	out := append([]Social{}, in...)
-	for len(out) < 4 {
-		out = append(out, Social{})
+func excerpt(body string) string {
+	for _, line := range strings.Split(body, "\n") {
+		s := strings.TrimSpace(line)
+		if s == "" || strings.HasPrefix(s, "#") || strings.HasPrefix(s, "```") || strings.HasPrefix(s, ">") || strings.HasPrefix(s, "- ") {
+			continue
+		}
+		if len(s) > 180 {
+			return s[:177] + "..."
+		}
+		return s
 	}
-	return out[:4]
+	return ""
+}
+
+func randomToken() (string, error) {
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(buf), nil
 }
