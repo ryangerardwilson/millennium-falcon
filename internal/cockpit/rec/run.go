@@ -77,7 +77,7 @@ type request struct {
 func run(args []string, stdout, stderr io.Writer, d deps) int {
 	req, err := parse(args)
 	if err != nil {
-		fmt.Fprintf(stderr, "r2d2 rec: %s\n", err.Error())
+		fmt.Fprintf(stderr, "mf cockpit rec: %s\n", err.Error())
 		fmt.Fprint(stderr, Help)
 		return 2
 	}
@@ -86,14 +86,14 @@ func run(args []string, stdout, stderr io.Writer, d deps) int {
 		return 0
 	}
 	if err := keepSize(d.config, req.size); err != nil {
-		fmt.Fprintf(stderr, "r2d2 rec: %s\n", err.Error())
+		fmt.Fprintf(stderr, "mf cockpit rec: %s\n", err.Error())
 		return 1
 	}
 	client := Client{Widget: d.widget, Sleep: d.sleep, Flags: req.flags}
 	if req.command == "" && d.tty {
 		final, code, err := d.screen(client, stdout)
 		if err != nil {
-			fmt.Fprintf(stderr, "r2d2: %s\n", err.Error())
+			fmt.Fprintf(stderr, "mf cockpit rec: %s\n", err.Error())
 			return 1
 		}
 		show(final, stdout, stderr)

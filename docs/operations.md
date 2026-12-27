@@ -37,8 +37,11 @@ Before rebooting or shutting down, `mf reboot` and `mf shutdown` snapshot tmux s
 
 - `mf-restore.service`, `mf-snapshot.timer`, `mf-sleep-snapshot.service`
 - `mf-display.service`
+- `mf-looptab.service`
 - `mf-clean.timer`
 - `mf-slack.timer`
+- `mf-gmail.timer` (`mf r2d2 gmail timer install|disable|status`)
+- `mf-c3po-releases.timer` (`mf c3po release timer install|disable|status`)
 
 Reload the running R-3X music daemon after installing a new `mf` binary:
 

@@ -17,7 +17,7 @@ const sessionHookJSON = `{
         "hooks": [
           {
             "type": "command",
-            "command": "c3po ast hook",
+            "command": "mf r2d2 ast hook",
             "timeout": 15
           }
         ]
@@ -35,7 +35,7 @@ const agySessionHookJSON = `{
         "hooks": [
           {
             "type": "command",
-            "command": "c3po ast hook",
+            "command": "mf r2d2 ast hook",
             "timeout": 15
           }
         ]

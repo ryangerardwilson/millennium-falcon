@@ -14,7 +14,7 @@ func TestSessionHookStaysOutOfGit(t *testing.T) {
 	s := w.session()
 	for _, rel := range sessionHookFiles {
 		body, err := os.ReadFile(filepath.Join(s.Worktree, filepath.FromSlash(rel)))
-		if err != nil || !strings.Contains(string(body), "c3po ast hook") {
+		if err != nil || !strings.Contains(string(body), "mf r2d2 ast hook") {
 			t.Fatalf("%s: %v %s", rel, err, body)
 		}
 	}

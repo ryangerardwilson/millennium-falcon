@@ -63,7 +63,7 @@ func Profiles() map[string]Profile {
 			Credentials: []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"},
 			Endpoints:   []string{"https://api.anthropic.com"},
 			Resume:      "claude --resume <session-id>",
-			Hooks:       []string{"PreToolUse: c3po ast hook"},
+			Hooks:       []string{"PreToolUse: mf r2d2 ast hook"},
 			TaskArgs:    []string{"-p", "{prompt}"},
 			PromptArgs:  []string{"--append-system-prompt", "{prompt}"},
 		},
@@ -391,11 +391,11 @@ func LoadConfig(path string) (Config, error) {
 
 func fromCoreK2SO(src coreconfig.K2SOConfig) Config {
 	cfg := Config{
-		Crypt:  src.Crypt,
-		Nebula: src.Nebula,
-		Checks: src.Checks,
-		Spawn:  Limits{Depth: src.Spawn.Depth, FanOut: src.Spawn.FanOut, Budget: src.Spawn.Budget},
-		Launcher: launcherConfig{Path: src.Launcher.Path},
+		Crypt:     src.Crypt,
+		Nebula:    src.Nebula,
+		Checks:    src.Checks,
+		Spawn:     Limits{Depth: src.Spawn.Depth, FanOut: src.Spawn.FanOut, Budget: src.Spawn.Budget},
+		Launcher:  launcherConfig{Path: src.Launcher.Path},
 		Tesseract: tesseractConfig{Run: src.Ship.Run, Stage: src.Ship.Stage},
 	}
 	for _, t := range src.Tasks {

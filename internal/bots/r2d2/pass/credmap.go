@@ -68,7 +68,7 @@ func LoadMap(path string) ([]Credential, bool, error) {
 func PrintMap(path string, stdout, stderr io.Writer) int {
 	creds, ok, err := LoadMap(path)
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po pass map:", err)
+		fmt.Fprintln(stderr, "mf r2d2 pass map:", err)
 		return 1
 	}
 	if !ok {
@@ -105,7 +105,7 @@ func mapCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		fmt.Fprintln(stderr, "c3po pass map:", err)
+		fmt.Fprintln(stderr, "mf r2d2 pass map:", err)
 		return 1
 	}
 	return PrintMap(MapPath(home), stdout, stderr)

@@ -77,7 +77,7 @@ func Run(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) int {
 			}
 			// A managed session that cannot be put back does not stop the attach.
 			if err := peer.Reapply(api); err != nil {
-				fmt.Fprintln(errOut, "tesseract: managed sessions:", err)
+				fmt.Fprintln(errOut, "mf: managed sessions:", err)
 			}
 		}
 		if _, err := tmux.EnsureIndexSession(api); err != nil {

@@ -4,3 +4,26 @@ site_dir: bots/c3po/site
 nebula_unit: rgw
 token_vault: Root
 token_item: RGW_API_KEY
+release_notes:
+  enabled: true
+  schedule: "*-*-* 05:00:00"
+  lookback_hours: 24
+  publish_mode: publish
+  min_signal_commits: 1
+  max_articles_per_run: 1
+  worker:
+    cmd: agy
+    effort: high
+    timeout_seconds: 300
+  openspec:
+    enabled: true
+  sources:
+    - name: personal
+      token_vault: Root
+      token_item: GH_PERSONAL_PAT
+      owners: [ryangerardwilson]
+      branch: main
+      visibility: auto
+      exclude:
+        - "american-dream-enterprises/*"
+        - "*/MONO-REPO"

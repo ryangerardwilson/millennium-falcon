@@ -32,9 +32,7 @@ const pacmanSample = `[2026-10-28T09:03:32+0530] [ALPM] upgraded omarchy (4.0.4-
 
 func TestFactsReadTheVersionsAndHardware(t *testing.T) {
 	fakeReaders(t, map[string]string{
-		"c3po":            "c3po 2.0.0",
 		"nebula":          "0.1.0",
-		"tesseract":       "1.0.0",
 		"omarchy-version": "4.5.0-3",
 	}, map[string]string{
 		pacmanLog:   pacmanSample,
@@ -45,12 +43,10 @@ func TestFactsReadTheVersionsAndHardware(t *testing.T) {
 	})
 	got := loadFacts()
 	want := facts{
-		c3po:      "2.0.0",
-		nebula:    "0.1.0",
-		tesseract: "1.0.0",
-		omarchy:   "4.5.0-3",
-		updated:   "2026-11-19  4.5.0-3",
-		hardware:  "Dell Inc. Precision 3591  ·  Intel Core Ultra 5 135H  ·  62 GB",
+		nebula:   "0.1.0",
+		omarchy:  "4.5.0-3",
+		updated:  "2026-11-19  4.5.0-3",
+		hardware: "Dell Inc. Precision 3591  ·  Intel Core Ultra 5 135H  ·  62 GB",
 	}
 	if got != want {
 		t.Fatalf("%+v", got)
@@ -58,9 +54,7 @@ func TestFactsReadTheVersionsAndHardware(t *testing.T) {
 }
 
 func TestMissingFactsAreLeftOut(t *testing.T) {
-	fakeReaders(t, map[string]string{
-		"tesseract": "tesseract: the tree is not a valid shape",
-	}, map[string]string{
+	fakeReaders(t, nil, map[string]string{
 		cpuInfo: "model name\t: AMD Ryzen 7\n",
 		pacmanLog: "[2026-11-01T01:00:00+0530] [ALPM] installed omarchy (4.0.0-1)\n" +
 			"[2026-11-02T01:00:00+0530] [ALPM] installed omarchy-keyring (2-1)\n",
@@ -69,31 +63,23 @@ func TestMissingFactsAreLeftOut(t *testing.T) {
 	if got != (facts{updated: "2026-11-01  4.0.0-1", hardware: "AMD Ryzen 7"}) {
 		t.Fatalf("%+v", got)
 	}
-	fakeReaders(t, map[string]string{"tesseract": strings.Repeat("x", 81)}, nil)
-	if got := loadFacts(); got != (facts{}) {
-		t.Fatalf("%+v", got)
-	}
 }
 
 func TestTheMenuShowsTheFacts(t *testing.T) {
 	var m tea.Model = model{}
 	m, cmd := m.Update(factsMsg{
-		c3po:      "2.0.0",
-		nebula:    "0.1.0",
-		tesseract: "1.0.0",
-		omarchy:   "4.5.0-3",
-		updated:   "2026-11-19  4.5.0-3",
-		hardware:  "Dell Inc. Precision 3591  ·  Intel Core Ultra 5 135H  ·  62 GB",
+		nebula:   "0.1.0",
+		omarchy:  "4.5.0-3",
+		updated:  "2026-11-19  4.5.0-3",
+		hardware: "Dell Inc. Precision 3591  ·  Intel Core Ultra 5 135H  ·  62 GB",
 	})
 	if cmd != nil {
 		t.Fatal("facts asked for a command")
 	}
 	view := m.View()
 	for _, want := range []string{
-		"r2d2       " + version.Version,
-		"c3po       2.0.0",
+		"mf         " + version.Version,
 		"nebula     0.1.0",
-		"tesseract  1.0.0",
 		"omarchy    4.5.0-3",
 		"updated    2026-11-19  4.5.0-3",
 		"hardware   Dell Inc. Precision 3591  ·  Intel Core Ultra 5 135H  ·  62 GB",
@@ -103,15 +89,15 @@ func TestTheMenuShowsTheFacts(t *testing.T) {
 			t.Fatalf("missing %q\n%s", want, view)
 		}
 	}
-	if strings.Contains(view, "quit") || strings.Contains(view, "j/k") || strings.Contains(view, "musica") {
-		t.Fatalf("shortcuts on the menu\n%s", view)
+	if strings.Contains(view, "quit") || strings.Contains(view, "j/k") || strings.Contains(view, "musica") || strings.Contains(view, "tesseract") {
+		t.Fatalf("stale label on the menu\n%s", view)
 	}
 	plainScreenRows(t, view)
 }
 
-func TestTheFirstFrameHasOnlyTheR2d2Version(t *testing.T) {
+func TestTheFirstFrameHasOnlyTheMFVersion(t *testing.T) {
 	view := model{}.View()
-	if !strings.Contains(view, "r2d2       "+version.Version) || strings.Contains(view, "c3po ") || strings.Contains(view, "quit") {
+	if !strings.Contains(view, "mf         "+version.Version) || strings.Contains(view, "r2d2 ") || strings.Contains(view, "quit") {
 		t.Fatalf("%s", view)
 	}
 }
@@ -130,7 +116,7 @@ func TestInitReadsTheFactsWithoutDroidAnimation(t *testing.T) {
 
 func TestCommandFirstLineSkipsAMissingBinary(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	if got := commandFirstLine("c3po", "version"); got != "" {
+	if got := commandFirstLine("nebula", "version"); got != "" {
 		t.Fatalf("%q", got)
 	}
 }

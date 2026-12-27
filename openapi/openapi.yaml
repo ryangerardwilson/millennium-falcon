@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: ryangerardwilson.com Admin API (C-3PO)
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Canonical HTTP contract between the ryangerardwilson.com server (bots/c3po/site)
-    and the Millennium Falcon C-3PO website bot (internal/bots/c3po).
+    and the Millennium Falcon C-3PO website & daily release-notes bot (internal/bots/c3po).
 servers:
   - url: https://ryangerardwilson.com
 security:
@@ -19,27 +19,18 @@ components:
       type: object
       required: [error]
       properties:
-        error:
-          type: string
-    Quote:
-      type: object
-      properties:
-        quote: { type: string }
-        name: { type: string }
-        work: { type: string }
+        error: { type: string }
     Social:
       type: object
       properties:
         label: { type: string }
         url: { type: string }
-    Resource:
+    CrewMember:
       type: object
       properties:
-        heading: { type: string }
-        title: { type: string }
-        sub: { type: string }
-        cta: { type: string }
-        href: { type: string }
+        code: { type: string }
+        role: { type: string }
+        summary: { type: string }
     Landing:
       type: object
       properties:
@@ -47,34 +38,41 @@ components:
         brand_short: { type: string }
         meta_title: { type: string }
         meta_description: { type: string }
+        beacon: { type: string }
         hero: { type: string }
         lede: { type: string }
-        praise: { type: string }
-        quotes:
-          type: array
-          items: { $ref: '#/components/schemas/Quote' }
-        resource: { $ref: '#/components/schemas/Resource' }
         about_heading: { type: string }
         about_text: { type: string }
-        cta_title: { type: string }
-        cta_lede: { type: string }
-        cta_fine: { type: string }
         footer_name: { type: string }
         portrait: { type: string }
         cover: { type: string }
         socials:
           type: array
           items: { $ref: '#/components/schemas/Social' }
-    Post:
+        crew:
+          type: array
+          items: { $ref: '#/components/schemas/CrewMember' }
+    Release:
       type: object
-      required: [slug, title, body]
+      required: [date_key, title, body]
       properties:
+        id: { type: integer }
         slug: { type: string }
+        date_key: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        stardate: { type: string }
         title: { type: string }
+        subtitle: { type: string }
         body: { type: string }
-        published_at:
-          type: [string, "null"]
-          format: date-time
+        tags:
+          type: array
+          items: { type: string }
+        repos:
+          type: array
+          items: { type: string }
+        minutes: { type: integer, minimum: 1, maximum: 119 }
+        status: { type: string, enum: [draft, published] }
+        source_digest: { type: string }
+        published_at: { type: [string, "null"], format: date-time }
     Page:
       type: object
       required: [slug, title, body]
@@ -82,300 +80,151 @@ components:
         slug: { type: string }
         title: { type: string }
         body: { type: string }
-    Schedule:
-      type: object
-      required: [weekday, time, zone]
-      properties:
-        weekday: { type: integer, minimum: 0, maximum: 6 }
-        time: { type: string }
-        zone: { type: string }
     Key:
       type: object
-      required: [id, name, prefix]
       properties:
-        id: { type: integer, format: int64 }
+        id: { type: integer }
         name: { type: string }
         prefix: { type: string }
-        created_at: { type: string }
         token: { type: string }
-    Rename:
-      type: object
-      required: [from, to]
-      properties:
-        from: { type: string }
-        to: { type: string }
-    QueueAnswer:
-      allOf:
-        - $ref: '#/components/schemas/Post'
-        - type: object
-          properties:
-            posts:
-              type: array
-              items: { $ref: '#/components/schemas/Post' }
-            schedule: { $ref: '#/components/schemas/Schedule' }
-            renamed:
-              type: array
-              items: { $ref: '#/components/schemas/Rename' }
-    ScheduleAnswer:
-      allOf:
-        - $ref: '#/components/schemas/Schedule'
-        - type: object
-          properties:
-            posts:
-              type: array
-              items: { $ref: '#/components/schemas/Post' }
-            renamed:
-              type: array
-              items: { $ref: '#/components/schemas/Rename' }
-    PageAnswer:
-      allOf:
-        - $ref: '#/components/schemas/Page'
-        - type: object
-          properties:
-            pages:
-              type: array
-              items: { $ref: '#/components/schemas/Page' }
-    KeyAnswer:
-      allOf:
-        - $ref: '#/components/schemas/Key'
-        - type: object
-          properties:
-            keys:
-              type: array
-              items: { $ref: '#/components/schemas/Key' }
 paths:
+  /healthz:
+    get:
+      security: []
+      summary: Database health check
+      responses:
+        '200': { description: ok }
   /api/v1/landing:
     get:
-      operationId: getLanding
+      summary: Read landing page copy and metadata
       responses:
-        "200":
-          description: Current landing copy
+        '200':
+          description: Landing settings
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Landing' }
-        "401":
-          description: Unauthorized
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
     put:
-      operationId: putLanding
+      summary: Update landing page copy and metadata
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/Landing' }
       responses:
-        "200":
-          description: Updated landing copy
+        '200':
+          description: Updated landing settings
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Landing' }
-  /api/v1/posts:
-    get:
-      operationId: listPosts
+  /api/v1/media/{name}:
+    put:
+      summary: Upload portrait or cover image
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, enum: [portrait, cover] }
       responses:
-        "200":
-          description: Ordered list of essays
+        '200': { description: Updated landing metadata }
+  /api/v1/releases:
+    get:
+      summary: List release notes (optional ?status=published)
+      responses:
+        '200':
+          description: Release notes list
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Post' }
+                items: { $ref: '#/components/schemas/Release' }
     post:
-      operationId: createPost
+      summary: Create a release note (idempotent on source_digest)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/Post' }
+            schema: { $ref: '#/components/schemas/Release' }
       responses:
-        "201":
-          description: Created essay and updated queue
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/QueueAnswer' }
-  /api/v1/posts/{slug}:
-    parameters:
-      - name: slug
-        in: path
-        required: true
-        schema: { type: string }
+        '201': { description: Created }
+        '200': { description: Existing release matched source_digest }
+  /api/v1/releases/{slug}:
     get:
-      operationId: getPost
+      summary: Read one release note
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        "200":
-          description: Single essay
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Post' }
+        '200': { description: Release note }
+        '404': { description: Not found }
     put:
-      operationId: putPost
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/Post' }
+      summary: Update a release note
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        "200":
-          description: Updated essay and queue
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/QueueAnswer' }
+        '200': { description: Updated release note }
     delete:
-      operationId: deletePost
+      summary: Delete a release note
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        "200":
-          description: Deleted essay and updated queue
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/QueueAnswer' }
-  /api/v1/posts/{slug}/up:
-    parameters:
-      - name: slug
-        in: path
-        required: true
-        schema: { type: string }
-    post:
-      operationId: movePostUp
-      responses:
-        "200":
-          description: Shifted essay earlier in queue
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/QueueAnswer' }
-  /api/v1/posts/{slug}/down:
-    parameters:
-      - name: slug
-        in: path
-        required: true
-        schema: { type: string }
-    post:
-      operationId: movePostDown
-      responses:
-        "200":
-          description: Shifted essay later in queue
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/QueueAnswer' }
+        '204': { description: Deleted }
   /api/v1/pages:
     get:
-      operationId: listPages
+      summary: List static pages
       responses:
-        "200":
-          description: All standalone pages
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/Page' }
+        '200': { description: Static pages }
   /api/v1/pages/{slug}:
-    parameters:
-      - name: slug
-        in: path
-        required: true
-        schema: { type: string }
     get:
-      operationId: getPage
+      summary: Read one static page
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        "200":
-          description: Single page
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Page' }
+        '200': { description: Page }
     put:
-      operationId: putPage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/Page' }
+      summary: Upsert one static page
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        "200":
-          description: Updated page and list
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PageAnswer' }
+        '200': { description: Saved page }
     delete:
-      operationId: deletePage
+      summary: Delete one static page
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
       responses:
-        "200":
-          description: Deleted page and list
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PageAnswer' }
-  /api/v1/schedule:
-    get:
-      operationId: getSchedule
-      responses:
-        "200":
-          description: Weekly publication slot
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Schedule' }
-    put:
-      operationId: putSchedule
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/Schedule' }
-      responses:
-        "200":
-          description: Updated weekly slot and rescheduled queue
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ScheduleAnswer' }
-  /api/v1/media/{name}:
-    parameters:
-      - name: name
-        in: path
-        required: true
-        schema: { type: string }
-    put:
-      operationId: putMedia
-      responses:
-        "200":
-          description: Uploaded image asset
+        '204': { description: Deleted }
   /api/v1/keys:
     get:
-      operationId: listKeys
+      summary: List API keys
       responses:
-        "200":
-          description: Active API keys
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/Key' }
+        '200': { description: Keys }
     post:
-      operationId: createKey
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name: { type: string }
+      summary: Create API key
       responses:
-        "201":
-          description: Created API key
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/KeyAnswer' }
+        '201': { description: Created key with one-time token }
   /api/v1/keys/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer, format: int64 }
     delete:
-      operationId: deleteKey
+      summary: Revoke API key
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
       responses:
-        "200":
-          description: Revoked API key
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/KeyAnswer' }
+        '204': { description: Deleted }
