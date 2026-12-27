@@ -938,3 +938,115 @@ document.addEventListener("keydown", (e) => {
   imgs.forEach(attachAtari);
 })();
 
+// 11. Butter-smooth continuous j/k keyboard scrolling (rAF velocity + inertia, zero key-repeat jitter)
+(() => {
+  const held = { j: false, k: false };
+  let vel = 0;
+  let rafId = 0;
+  let lastTs = 0;
+  let lastG = 0;
+
+  const maxSpeed = 1250; // px/sec when held
+  const accel = 5400;    // px/sec^2 ramp-up
+  const friction = 12;   // exponential damping on release
+
+  function isEditable(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+  }
+
+  function step(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+
+    const dir = (held.j ? 1 : 0) - (held.k ? 1 : 0);
+    if (dir !== 0) {
+      // Immediate responsive kick on initial press, then smooth ramp to cruise speed
+      if (Math.sign(vel) !== dir || Math.abs(vel) < 340) {
+        vel = dir * Math.max(340, Math.abs(vel));
+      }
+      vel += dir * accel * dt;
+      if (Math.abs(vel) > maxSpeed) vel = dir * maxSpeed;
+    } else {
+      vel *= Math.exp(-friction * dt);
+      if (Math.abs(vel) < 8) vel = 0;
+    }
+
+    if (vel !== 0) {
+      window.scrollBy({ top: vel * dt, left: 0, behavior: "instant" });
+      rafId = requestAnimationFrame(step);
+    } else {
+      rafId = 0;
+      lastTs = 0;
+    }
+  }
+
+  function startLoop() {
+    if (!rafId) {
+      lastTs = 0;
+      rafId = requestAnimationFrame(step);
+    }
+  }
+
+  function clearHeld() {
+    held.j = false;
+    held.k = false;
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isEditable(document.activeElement)) return;
+    const scanModal = document.getElementById("scanModal");
+    if (scanModal && !scanModal.hidden) return;
+
+    if (e.key === "j" || e.key === "k") {
+      e.preventDefault();
+      e.stopPropagation();
+      held[e.key] = true;
+      startLoop();
+      return;
+    }
+    if (e.key === "G" && !e.repeat) {
+      e.preventDefault();
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+      return;
+    }
+    if (e.key === "g" && !e.repeat) {
+      const now = performance.now();
+      if (now - lastG < 400) {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        lastG = 0;
+      } else {
+        lastG = now;
+      }
+    }
+  }, { capture: true });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.key === "j" || e.key === "k") {
+      held[e.key] = false;
+    }
+  }, { capture: true });
+
+  window.addEventListener("blur", clearHeld);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearHeld();
+  });
+
+  // Keep smooth scroll for explicit in-page anchor links (e.g. SCROLL cue)
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", (e) => {
+      const id = link.getAttribute("href");
+      if (!id || id === "#") return;
+      const target = document.querySelector(id);
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: "smooth" });
+    });
+  });
+})();
+
+

@@ -22,10 +22,10 @@
 html {
   background: var(--bg);
   color: var(--ink);
-  scroll-behavior: smooth;
   font-family: var(--font-term);
   -webkit-font-smoothing: antialiased;
 }
+
 
 body {
   margin: 0;
@@ -66,8 +66,8 @@ button, input, textarea, select, code, pre, kbd {
   cursor: grab;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  transition: opacity 0.16s linear;
 }
+
 
 .webgl-stage:active {
   cursor: grabbing;
