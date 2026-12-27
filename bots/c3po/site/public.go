@@ -26,7 +26,7 @@ func (s *server) health(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) favicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
-	_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#05070a"/><circle cx="16" cy="16" r="11" fill="none" stroke="#f0c052" stroke-width="1.6"/><path d="M16 5 L16 12 M16 20 L16 27 M5 16 L12 16 M20 16 L27 16" stroke="#67e8f9" stroke-width="1.3"/><circle cx="16" cy="16" r="3" fill="#f0c052"/></svg>`))
+	_, _ = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect width="32" height="32" fill="#080808"/><rect x="4" y="4" width="24" height="24" fill="none" stroke="#ffffff" stroke-width="2"/><rect x="10" y="10" width="12" height="12" fill="none" stroke="#999999" stroke-width="2"/><rect x="14" y="14" width="4" height="4" fill="#ffffff"/></svg>`))
 }
 
 func (s *server) static(w http.ResponseWriter, r *http.Request) {

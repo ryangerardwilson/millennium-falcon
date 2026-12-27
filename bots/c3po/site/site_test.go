@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -83,7 +85,7 @@ func TestTemplatesRenderAllPages(t *testing.T) {
 		data viewData
 		want string
 	}{
-		{"page-home", viewData{Home: home, Title: home.MetaTitle, Nav: "home", Featured: &rel, Releases: []Release{rel}}, "First Holonet Transmission"},
+		{"page-home", viewData{Home: home, Title: home.MetaTitle, Nav: "home", Featured: &rel, Releases: []Release{rel}}, "falconStage"},
 		{"page-logs", viewData{Home: home, Title: "Logs", Nav: "logs", Releases: []Release{rel}, AllTags: []string{"agents", "craft"}}, "First Holonet Transmission"},
 		{"page-log", viewData{Home: home, Title: rel.Title, Nav: "logs", Release: &rel}, "Codebases rot when agents churn"},
 		{"page-about", viewData{Home: home, Title: page.Title, Nav: "about", Page: &page}, "How I build with agents"},
@@ -96,5 +98,55 @@ func TestTemplatesRenderAllPages(t *testing.T) {
 		if !strings.Contains(buf.String(), tc.want) {
 			t.Fatalf("render %s missing %q", tc.name, tc.want)
 		}
+	}
+}
+
+func TestStrictGrayscaleTerminalFontsAndThreeJSPixelArt(t *testing.T) {
+	hex6Re := regexp.MustCompile(`#([0-9a-fA-F]{6})\b`)
+	hex3Re := regexp.MustCompile(`#([0-9a-fA-F]{3})\b`)
+	rgbRe := regexp.MustCompile(`rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)`)
+	hex0xRe := regexp.MustCompile(`0x([0-9a-fA-F]{6})\b`)
+
+	for _, rel := range []string{"web/site.css", "web/templates.html", "web/site.js", "public.go"} {
+		raw, err := os.ReadFile(rel)
+		if err != nil {
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		src := string(raw)
+		for _, m := range hex6Re.FindAllStringSubmatch(src, -1) {
+			h := strings.ToLower(m[1])
+			if h[0:2] != h[2:4] || h[2:4] != h[4:6] {
+				t.Errorf("%s contains non-grayscale hex color #%s", rel, m[1])
+			}
+		}
+		for _, m := range hex3Re.FindAllStringSubmatch(src, -1) {
+			h := strings.ToLower(m[1])
+			if h[0] != h[1] || h[1] != h[2] {
+				t.Errorf("%s contains non-grayscale short hex #%s", rel, m[1])
+			}
+		}
+		for _, m := range hex0xRe.FindAllStringSubmatch(src, -1) {
+			h := strings.ToLower(m[1])
+			if h[0:2] != h[2:4] || h[2:4] != h[4:6] {
+				t.Errorf("%s contains non-grayscale 0x color 0x%s", rel, m[1])
+			}
+		}
+		for _, m := range rgbRe.FindAllStringSubmatch(src, -1) {
+			if m[1] != m[2] || m[2] != m[3] {
+				t.Errorf("%s contains non-grayscale rgb(%s,%s,%s)", rel, m[1], m[2], m[3])
+			}
+		}
+	}
+
+	css := string(siteCSS)
+	if strings.Contains(css, "Newsreader") || strings.Contains(css, "Space Grotesk") || strings.Contains(css, "serif") && !strings.Contains(css, "sans-serif") {
+		t.Errorf("site.css must only use terminal monospace fonts")
+	}
+	if !strings.Contains(css, "image-rendering: pixelated") {
+		t.Errorf("site.css missing pixelated rendering for Three.js pixel art")
+	}
+	js := string(siteJS)
+	if !strings.Contains(js, "three.module.min.js") || !strings.Contains(js, "bayer4") {
+		t.Errorf("site.js missing Three.js Bayer-dithered pixel-art renderer")
 	}
 }

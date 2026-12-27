@@ -9,7 +9,7 @@
   <link rel="alternate" type="application/rss+xml" title="{{.Home.FooterName}} — Ship's Log" href="/rss.xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{asset "site.css"}}">
 </head>
 <body data-page="{{.Nav}}">
@@ -20,12 +20,10 @@
   <header class="site-header">
     <div class="shell header-inner">
       <a class="brand" href="/">
-        <svg class="falcon-mark" viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
-          <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" stroke-width="1.6"/>
-          <path d="M18 4 L18 12 M15 4 L15 11 M21 4 L21 11" stroke="currentColor" stroke-width="1.3"/>
-          <path d="M18 24 L18 32 M4 18 L12 18 M24 18 L32 18" stroke="var(--cyan)" stroke-width="1.3"/>
-          <circle cx="18" cy="18" r="3.4" fill="var(--gold)"/>
-          <circle cx="28" cy="12" r="2.2" fill="none" stroke="var(--gold)" stroke-width="1.3"/>
+        <svg class="falcon-mark" viewBox="0 0 24 24" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"/>
+          <rect x="7" y="7" width="10" height="10" fill="none" stroke="#888888" stroke-width="2"/>
+          <rect x="10" y="10" width="4" height="4" fill="currentColor"/>
         </svg>
         <span class="brand-stack">
           <span class="brand-name">{{.Home.BrandFull}}</span>
@@ -33,12 +31,12 @@
         </span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <a href="/" class="nav-link{{if eq .Nav "home"}} is-active{{end}}">Bridge</a>
-        <a href="/logs" class="nav-link{{if eq .Nav "logs"}} is-active{{end}}">Ship's Log</a>
-        <a href="/about" class="nav-link{{if eq .Nav "about"}} is-active{{end}}">Dossier</a>
-        <a href="/rss.xml" class="nav-link">RSS</a>
-        <button type="button" class="nav-btn" id="openScan" title="Search transmissions (/)">Scan <kbd>/</kbd></button>
-        <button type="button" class="nav-btn nav-btn-warp" id="warpBtn" title="Engage hyperdrive">Warp</button>
+        <a href="/" class="nav-link{{if eq .Nav "home"}} is-active{{end}}">[bridge]</a>
+        <a href="/logs" class="nav-link{{if eq .Nav "logs"}} is-active{{end}}">[logs]</a>
+        <a href="/about" class="nav-link{{if eq .Nav "about"}} is-active{{end}}">[dossier]</a>
+        <a href="/rss.xml" class="nav-link">[rss]</a>
+        <button type="button" class="nav-btn" id="openScan" title="Search transmissions (/)">[scan /]</button>
+        <button type="button" class="nav-btn nav-btn-warp" id="warpBtn" title="Engage hyperdrive">[warp]</button>
       </nav>
     </div>
   </header>
@@ -49,13 +47,13 @@
     <div class="shell footer-inner">
       <div class="footer-left">
         <span class="beacon-dot"></span>
-        <span>{{.Home.FooterName}} · Transmitted from the Millennium Falcon by C-3PO</span>
+        <span>{{.Home.FooterName}} :: transmitted from millennium-falcon by c3po</span>
       </div>
       <div class="footer-links">
         {{range .Home.Socials}}
-          <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Label}}</a>
+          <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">[{{.Label}}]</a>
         {{end}}
-        <a href="/rss.xml">RSS</a>
+        <a href="/rss.xml">[RSS]</a>
       </div>
     </div>
   </footer>
@@ -64,15 +62,15 @@
     <div class="scan-backdrop" data-close-scan></div>
     <div class="scan-dialog" role="dialog" aria-modal="true" aria-label="Scan transmissions">
       <div class="scan-top">
-        <span class="scan-label">HOLONET SCANNER</span>
-        <button type="button" class="scan-close" data-close-scan>ESC</button>
+        <span class="scan-label">// HOLONET SCANNER</span>
+        <button type="button" class="scan-close" data-close-scan>[ESC]</button>
       </div>
-      <input type="search" id="scanInput" class="scan-input" placeholder="Search commits, invariants, tags, repos..." autocomplete="off">
+      <input type="search" id="scanInput" class="scan-input" placeholder="> grep commits, invariants, tags, repos..." autocomplete="off">
       <div id="scanResults" class="scan-results"></div>
     </div>
   </div>
 
-  <script src="{{asset "site.js"}}" defer></script>
+  <script type="module" src="{{asset "site.js"}}"></script>
 </body>
 </html>
 {{end}}
@@ -81,30 +79,43 @@
 {{template "head" .}}
 <main class="shell main-content">
   <section class="hero">
-    <div class="telemetry">
-      <span class="beacon-dot"></span>
-      <span>{{.Home.Beacon}}</span>
+    <div class="hero-copy">
+      <div class="telemetry">
+        <span class="beacon-dot"></span>
+        <span>{{.Home.Beacon}}</span>
+      </div>
+      <h1 class="hero-title">{{.Home.Hero}}</h1>
+      <p class="hero-lede">{{.Home.Lede}}</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/logs">&gt; read_ships_log</a>
+        <a class="btn btn-ghost" href="/about">&gt; captains_dossier</a>
+      </div>
     </div>
-    <h1 class="hero-title">{{.Home.Hero}}</h1>
-    <p class="hero-lede">{{.Home.Lede}}</p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="/logs">Read the Ship's Log</a>
-      <a class="btn btn-ghost" href="/about">Captain's Dossier</a>
+    <div class="pixel-viewport" id="falconStageWrap" title="Move cursor to bank · click to engage hyperdrive">
+      <div class="viewport-bar">
+        <span>YT-1300 // PIXEL-BAYER-3D</span>
+        <span id="stageTelemetry">SUBLIGHT 0.50</span>
+      </div>
+      <canvas id="falconStage" aria-label="Monochrome Three.js pixel-art Millennium Falcon and rotating tesseract"></canvas>
+      <div class="viewport-foot">
+        <span>MODE: 1-BIT/4-BIT GRAYSCALE</span>
+        <span>CLICK TO WARP</span>
+      </div>
     </div>
   </section>
 
   {{if .Featured}}
   <section class="section">
     <div class="section-head">
-      <span class="eyebrow">LATEST TRANSMISSION</span>
-      <a class="section-link" href="/logs">All logs →</a>
+      <span class="eyebrow">// LATEST TRANSMISSION</span>
+      <a class="section-link" href="/logs">all_logs -&gt;</a>
     </div>
     <article class="featured-card">
       <div class="meta-row">
         <span class="stardate">{{.Featured.Stardate}}</span>
-        <span class="meta-sep">·</span>
+        <span class="meta-sep">|</span>
         <time datetime="{{isoDate .Featured.PublishedAt .Featured.DateKey}}">{{formatDay .Featured.PublishedAt .Featured.DateKey}}</time>
-        <span class="meta-sep">·</span>
+        <span class="meta-sep">|</span>
         <span>{{.Featured.Minutes}} min read</span>
       </div>
       <h2 class="featured-title"><a href="/logs/{{.Featured.Slug}}">{{.Featured.Title}}</a></h2>
@@ -113,13 +124,13 @@
         {{range .Featured.Tags}}<span class="chip chip-tag">#{{.}}</span>{{end}}
         {{range .Featured.Repos}}<span class="chip chip-repo">{{.}}</span>{{end}}
       </div>
-      <a class="read-cta" href="/logs/{{.Featured.Slug}}">Open transmission →</a>
+      <a class="read-cta" href="/logs/{{.Featured.Slug}}">&gt; open_transmission -&gt;</a>
     </article>
   </section>
   {{else}}
   <section class="section">
     <div class="empty-card">
-      <div class="stardate">STANDBY · 05:00 IST</div>
+      <div class="stardate">STANDBY :: 05:00 IST</div>
       <h2>Subspace channel open.</h2>
       <p>C-3PO's daily engineering release notes land here every morning at 05:00 IST after studying what actually shipped to <code>main</code> over the previous 24 hours.</p>
     </div>
@@ -129,16 +140,16 @@
   {{if .Releases}}
   <section class="section">
     <div class="section-head">
-      <span class="eyebrow">RECENT TRANSMISSIONS</span>
-      <a class="section-link" href="/logs">Full archive →</a>
+      <span class="eyebrow">// RECENT TRANSMISSIONS</span>
+      <a class="section-link" href="/logs">full_archive -&gt;</a>
     </div>
     <div class="log-grid">
       {{range .Releases}}
       <article class="log-card">
         <div class="meta-row">
           <span class="stardate">{{.Stardate}}</span>
-          <span class="meta-sep">·</span>
-          <span>{{.Minutes}} min</span>
+          <span class="meta-sep">|</span>
+          <span>{{.Minutes}}m</span>
         </div>
         <h3 class="log-card-title"><a href="/logs/{{.Slug}}">{{.Title}}</a></h3>
         <p class="log-card-sub">{{if .Subtitle}}{{.Subtitle}}{{else}}{{excerpt .Body}}{{end}}</p>
@@ -156,8 +167,8 @@
   {{if .Home.Crew}}
   <section class="section">
     <div class="section-head">
-      <span class="eyebrow">SHIP'S CREW · MILLENNIUM FALCON MANIFEST</span>
-      <span class="eyebrow-muted">FIVE DROIDS · ONE MONOREPO</span>
+      <span class="eyebrow">// SHIP'S CREW :: MANIFEST</span>
+      <span class="eyebrow-muted">5 DROIDS // 1 MONOREPO</span>
     </div>
     <div class="crew-grid">
       {{range .Home.Crew}}
@@ -179,12 +190,12 @@
       </div>
       {{end}}
       <div class="dossier-copy">
-        <span class="eyebrow">{{.Home.AboutHeading}}</span>
+        <span class="eyebrow">// {{.Home.AboutHeading}}</span>
         <p class="dossier-text">{{.Home.AboutText}}</p>
         <div class="dossier-links">
-          <a class="read-cta" href="/about">Read full dossier →</a>
+          <a class="read-cta" href="/about">&gt; read_dossier -&gt;</a>
           {{range .Home.Socials}}
-            <a class="social-pill" href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Label}}</a>
+            <a class="social-pill" href="{{.URL}}" target="_blank" rel="noopener noreferrer">[{{.Label}}]</a>
           {{end}}
         </div>
       </div>
@@ -198,14 +209,14 @@
 {{template "head" .}}
 <main class="shell main-content">
   <section class="archive-head">
-    <span class="eyebrow">SHIP'S LOG ARCHIVE</span>
+    <span class="eyebrow">// SHIP'S LOG ARCHIVE</span>
     <h1>Daily Engineering Release Notes</h1>
     <p class="archive-lede">Real commits pushed to <code>main</code>, distilled into architectural lessons on growing clean software with coding agents.</p>
     <div class="filter-bar">
-      <input type="search" id="archiveSearch" class="filter-input" placeholder="Filter logs by title, concept, tag, or repo..." autocomplete="off">
+      <input type="search" id="archiveSearch" class="filter-input" placeholder="> filter logs by title, concept, tag, or repo..." autocomplete="off">
       {{if .AllTags}}
       <div class="tag-pills" id="tagPills">
-        <button type="button" class="tag-pill is-active" data-tag="">All</button>
+        <button type="button" class="tag-pill is-active" data-tag="">[all]</button>
         {{range .AllTags}}
         <button type="button" class="tag-pill" data-tag="{{.}}">#{{.}}</button>
         {{end}}
@@ -251,12 +262,12 @@
 <main class="shell main-content">
   <article class="transmission">
     <header class="transmission-head">
-      <a class="back-link" href="/logs">← Ship's Log</a>
+      <a class="back-link" href="/logs">&lt;- ships_log</a>
       <div class="meta-row">
         <span class="stardate">{{.Release.Stardate}}</span>
-        <span class="meta-sep">·</span>
+        <span class="meta-sep">|</span>
         <time datetime="{{isoDate .Release.PublishedAt .Release.DateKey}}">{{formatDay .Release.PublishedAt .Release.DateKey}}</time>
-        <span class="meta-sep">·</span>
+        <span class="meta-sep">|</span>
         <span>{{.Release.Minutes}} min read</span>
       </div>
       <h1 class="transmission-title">{{.Release.Title}}</h1>
@@ -276,19 +287,19 @@
     <footer class="transmission-foot">
       <div class="signoff">
         <span class="beacon-dot"></span>
-        <span>Logged by C-3PO from commits pushed to <code>main</code> · <a href="/about">How this ship runs</a></span>
+        <span>Logged by C-3PO from commits pushed to <code>main</code> :: <a href="/about">how_this_ship_runs</a></span>
       </div>
       {{if or .Prev .Next}}
       <nav class="pager" aria-label="Adjacent transmissions">
         {{if .Prev}}
         <a class="pager-link" href="/logs/{{.Prev.Slug}}">
-          <span class="pager-dir">← Previous log</span>
+          <span class="pager-dir">&lt;- previous_log</span>
           <span class="pager-title">{{.Prev.Title}}</span>
         </a>
         {{else}}<span></span>{{end}}
         {{if .Next}}
         <a class="pager-link pager-next" href="/logs/{{.Next.Slug}}">
-          <span class="pager-dir">Next log →</span>
+          <span class="pager-dir">next_log -&gt;</span>
           <span class="pager-title">{{.Next.Title}}</span>
         </a>
         {{end}}
@@ -305,8 +316,8 @@
 <main class="shell main-content">
   <article class="transmission">
     <header class="transmission-head">
-      <a class="back-link" href="/">← Bridge</a>
-      <span class="eyebrow">DOSSIER // YT-1300</span>
+      <a class="back-link" href="/">&lt;- bridge</a>
+      <span class="eyebrow">// DOSSIER :: YT-1300</span>
       <h1 class="transmission-title">{{.Page.Title}}</h1>
     </header>
     {{if .Home.Portrait}}
