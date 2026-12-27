@@ -114,7 +114,7 @@ func addMissing(tx *gorm.DB, model any) error {
 
 func (s *server) seed(ctx context.Context) error {
 	var n int64
-	if err := s.db.WithContext(ctx).Model(&settingRow{}).Where("key = ?", "holonet_seeded_v1").Count(&n).Error; err != nil {
+	if err := s.db.WithContext(ctx).Model(&settingRow{}).Where("key = ?", "plain_english_v2").Count(&n).Error; err != nil {
 		return err
 	}
 	if n > 0 {
@@ -133,14 +133,10 @@ func (s *server) seed(ctx context.Context) error {
 		return err
 	}
 	for _, p := range seedPages() {
-		var count int64
-		_ = s.db.WithContext(ctx).Model(&pageRow{}).Where("slug = ?", p.Slug).Count(&count).Error
-		if count == 0 {
-			_ = s.savePage(ctx, p)
-		}
+		_ = s.savePage(ctx, p)
 	}
 	return s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&settingRow{
-		Key:   "holonet_seeded_v1",
+		Key:   "plain_english_v2",
 		Value: time.Now().UTC().Format(time.RFC3339),
 	}).Error
 }

@@ -109,9 +109,9 @@ func makeReleaseSlug(dateKey, title string) string {
 
 func makeStardate(dateKey string) string {
 	if dateKeyRe.MatchString(dateKey) {
-		return "LOG " + strings.ReplaceAll(dateKey, "-", ".")
+		return dateKey
 	}
-	return "LOG " + time.Now().UTC().Format("2006.01.02")
+	return time.Now().UTC().Format("2006-01-02")
 }
 
 func readingMinutes(body string) int {

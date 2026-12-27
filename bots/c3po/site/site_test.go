@@ -50,7 +50,7 @@ func TestNormalizeReleaseDefaults(t *testing.T) {
 	if rel.Slug != "2026-12-27-growing-a-config-schema-with-taste" {
 		t.Fatalf("slug = %q", rel.Slug)
 	}
-	if rel.Stardate != "LOG 2026.12.27" {
+	if rel.Stardate != "2026-12-27" {
 		t.Fatalf("stardate = %q", rel.Stardate)
 	}
 	if rel.Status != statusPublished || rel.PublishedAt == nil {
@@ -88,7 +88,7 @@ func TestTemplatesRenderAllPages(t *testing.T) {
 		{"page-home", viewData{Home: home, Title: home.MetaTitle, Nav: "home", Featured: &rel, Releases: []Release{rel}}, "falconStage"},
 		{"page-logs", viewData{Home: home, Title: "Logs", Nav: "logs", Releases: []Release{rel}, AllTags: []string{"agents", "craft"}}, "First Holonet Transmission"},
 		{"page-log", viewData{Home: home, Title: rel.Title, Nav: "logs", Release: &rel}, "Codebases rot when agents churn"},
-		{"page-about", viewData{Home: home, Title: page.Title, Nav: "about", Page: &page}, "How I build with agents"},
+		{"page-about", viewData{Home: home, Title: page.Title, Nav: "about", Page: &page}, "How I build with coding agents"},
 	}
 	for _, tc := range cases {
 		var buf bytes.Buffer
@@ -148,5 +148,34 @@ func TestStrictGrayscaleTerminalFontsAndThreeJSPixelArt(t *testing.T) {
 	js := string(siteJS)
 	if !strings.Contains(js, "three.module.min.js") || !strings.Contains(js, "bayer4") {
 		t.Errorf("site.js missing Three.js Bayer-dithered pixel-art renderer")
+	}
+}
+
+func TestPublicPagesUsePlainEnglishWithoutInternalCodenames(t *testing.T) {
+	tpl, err := parseTemplatesMedia(func(p string) string { return p })
+	if err != nil {
+		t.Fatalf("parseTemplatesMedia: %v", err)
+	}
+	home := seedHome()
+	page := seedPages()[0]
+	jargon := []string{"c-3po", "c3po", "r2-d2", "k-2so", "l3-37", "r3-x", "millennium falcon", "holonet", "yt-1300", "subspace", "captain's dossier", "ship's log", "ship's crew"}
+	for _, tc := range []struct {
+		name string
+		data viewData
+	}{
+		{"page-home", viewData{Home: home, Title: home.MetaTitle, Nav: "home"}},
+		{"page-logs", viewData{Home: home, Title: "Release Notes", Nav: "logs"}},
+		{"page-about", viewData{Home: home, Title: page.Title, Nav: "about", Page: &page}},
+	} {
+		var buf bytes.Buffer
+		if err := tpl.ExecuteTemplate(&buf, tc.name, tc.data); err != nil {
+			t.Fatalf("render %s: %v", tc.name, err)
+		}
+		lower := strings.ToLower(buf.String())
+		for _, term := range jargon {
+			if strings.Contains(lower, term) {
+				t.Errorf("rendered %s contains internal codename/jargon %q", tc.name, term)
+			}
+		}
 	}
 }

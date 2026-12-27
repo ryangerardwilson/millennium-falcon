@@ -376,7 +376,7 @@ async function initPixelFalcon() {
     starField.instanceMatrix.needsUpdate = true;
 
     if (telem) {
-      telem.textContent = warping ? "HYPERSPACE 9.99" : (zoom > 0.5 ? "ORBIT VIEW" : "SUBLIGHT 0.50");
+      telem.textContent = warping ? "WARP SPEED" : (zoom > 0.5 ? "ORBIT VIEW" : "CRUISING");
     }
 
     renderer.render(scene, camera);
@@ -434,14 +434,13 @@ initPixelFalcon();
   }
 
   function boot() {
-    print("YT-1300 CORE BOOT :: MILLENNIUM FALCON OS", "term-line-cmd");
-    print("C-3PO HOLONET SHELL READY // STRICT MONOCHROME", "term-line-dim");
+    print("RYAN GERARD WILSON // INTERACTIVE TERMINAL", "term-line-cmd");
     if (bridge.Featured) {
-      printLink("LATEST LOG -> ", `${bridge.Featured.stardate} :: ${bridge.Featured.title}`, `/logs/${bridge.Featured.slug}`);
+      printLink("LATEST NOTE -> ", `${bridge.Featured.date_key} :: ${bridge.Featured.title}`, `/logs/${bridge.Featured.slug}`);
     } else {
-      print("STATUS: STANDBY FOR NEXT 05:00 IST TRANSMISSION", "term-line-dim");
+      print("NEXT DAILY RELEASE NOTE: 05:00 IST", "term-line-dim");
     }
-    print("Type `help`, `ls`, `latest`, `crew`, `about`, `warp`, or scroll down.", "term-line-dim");
+    print("Type `help`, `ls`, `latest`, `tools`, `about`, `warp`, or click a command below.", "term-line-dim");
   }
 
   const history = [];
@@ -452,7 +451,7 @@ initPixelFalcon();
     if (!cmdline) return;
     history.push(cmdline);
     histIdx = history.length;
-    print(`mf@falcon:~$ ${cmdline}`, "term-line-cmd");
+    print(`ryan@web:~$ ${cmdline}`, "term-line-cmd");
 
     const parts = cmdline.split(/\s+/);
     const cmd = parts[0].toLowerCase();
@@ -462,14 +461,14 @@ initPixelFalcon();
       case "help":
       case "?":
         print("COMMANDS:");
-        print("  ls [logs|crew]     list virtual ship filesystem");
-        print("  latest             inspect latest daily release note");
-        print("  cat dossier.md     read Captain's Dossier");
-        print("  crew [droid]       inspect C-3PO, R2-D2, K-2SO, L3-37, R3-X");
+        print("  ls [notes|tools]   list sections and published notes");
+        print("  latest             preview the latest engineering release note");
+        print("  about              read a short bio and background");
+        print("  tools [name]       inspect how I build software with coding agents");
         print("  grep <term>        search all published release notes");
-        print("  open <slug|logs>   navigate directly to a log or page");
-        print("  warp               engage Three.js hyperspace jump");
-        print("  clear              clear terminal buffer");
+        print("  open <notes|about> open a page or release note directly");
+        print("  warp               trigger starfield warp jump");
+        print("  clear              clear terminal output");
         break;
 
       case "clear":
@@ -478,27 +477,27 @@ initPixelFalcon();
 
       case "warp":
         triggerWarp();
-        print(">> HYPERDRIVE ENGAGED :: PUNCHING IT TO 9.99", "term-line-cmd");
+        print(">> WARP ENGAGED", "term-line-cmd");
         break;
 
       case "ls": {
         const sub = arg.toLowerCase().replace(/\/$/, "");
         if (!sub || sub === ".") {
-          print("logs/   crew/   dossier.md   manifest.txt   rss.xml");
+          print("notes/   tools/   about.md   rss.xml");
           break;
         }
-        if (sub === "logs") {
+        if (sub === "notes" || sub === "logs") {
           const logs = await loadAllLogs();
           if (!logs.length) {
-            print("(no published logs yet — next C-3PO run at 05:00 IST)", "term-line-dim");
+            print("(no published release notes yet — next run at 05:00 IST)", "term-line-dim");
           } else {
-            logs.slice(0, 10).forEach((l) => printLink(`${l.stardate}  `, l.slug, `/logs/${l.slug}`));
+            logs.slice(0, 10).forEach((l) => printLink(`${l.date_key}  `, l.slug, `/logs/${l.slug}`));
           }
           break;
         }
-        if (sub === "crew") {
+        if (sub === "tools" || sub === "crew") {
           const crew = (bridge.Home && bridge.Home.crew) || [];
-          print(crew.map((c) => c.code.toLowerCase()).join("   ") || "c-3po   r2-d2   k-2so   l3-37   r3-x");
+          print(crew.map((c) => c.code.toLowerCase().replace(/\s+/g, "-")).join("   ") || "publisher   code-guard   sandbox   memory   workspace");
           break;
         }
         print(`ls: cannot access '${arg}': No such file or directory`, "term-line-dim");
@@ -509,10 +508,10 @@ initPixelFalcon();
         const logs = await loadAllLogs();
         const top = logs[0] || bridge.Featured;
         if (!top) {
-          print("No transmissions yet. Next scheduled C-3PO run: 05:00 IST.", "term-line-dim");
+          print("No release notes published yet. Next scheduled run: 05:00 IST.", "term-line-dim");
           break;
         }
-        print(`${top.stardate} | ${top.minutes} min read`, "term-line-dim");
+        print(`${top.date_key} | ${top.minutes} min read`, "term-line-dim");
         print(top.title, "term-line-cmd");
         if (top.subtitle || top.excerpt) print(top.subtitle || top.excerpt);
         printLink("-> READ: ", `/logs/${top.slug}`, `/logs/${top.slug}`);
@@ -522,15 +521,16 @@ initPixelFalcon();
       case "about":
       case "whoami":
         print((bridge.Home && bridge.Home.about_text) || "Ryan Gerard Wilson — growing codebases tastefully with agents.");
-        printLink("-> FULL DOSSIER: ", "/about", "/about");
+        printLink("-> ABOUT ME: ", "/about", "/about");
         break;
 
+      case "tools":
       case "crew": {
         const crew = (bridge.Home && bridge.Home.crew) || [];
         const filter = arg.toLowerCase().replace(/[^a-z0-9]/g, "");
         const matched = filter ? crew.filter((c) => c.code.toLowerCase().replace(/[^a-z0-9]/g, "").includes(filter)) : crew;
         if (!matched.length) {
-          print(`unknown droid: ${arg}`, "term-line-dim");
+          print(`unknown tool: ${arg}`, "term-line-dim");
           break;
         }
         for (const c of matched) {
@@ -554,7 +554,7 @@ initPixelFalcon();
           await runCommand("crew " + target.slice(5));
           break;
         }
-        print(`cat: ${arg || "<file>"}: try 'cat dossier.md' or 'cat manifest.txt'`, "term-line-dim");
+        print(`cat: ${arg || "<file>"}: try 'cat about.md' or 'tools'`, "term-line-dim");
         break;
       }
 
@@ -578,11 +578,11 @@ initPixelFalcon();
       case "open":
       case "cd": {
         const t = arg.toLowerCase().replace(/^\//, "");
-        if (t === "logs" || t === "archive") { window.location.href = "/logs"; break; }
+        if (t === "notes" || t === "logs" || t === "archive") { window.location.href = "/logs"; break; }
         if (t === "about" || t === "dossier") { window.location.href = "/about"; break; }
         if (t === "rss" || t === "rss.xml") { window.location.href = "/rss.xml"; break; }
         if (t) { window.location.href = "/logs/" + t.replace(/^logs\//, ""); break; }
-        print("usage: open logs | open dossier | open <slug>", "term-line-dim");
+        print("usage: open notes | open about | open <slug>", "term-line-dim");
         break;
       }
 
@@ -613,7 +613,7 @@ initPixelFalcon();
       input.value = history[histIdx] || "";
     } else if (e.key === "Tab") {
       e.preventDefault();
-      const cmds = ["help", "ls", "latest", "crew", "about", "cat dossier.md", "cat manifest.txt", "grep ", "open logs", "warp", "clear"];
+      const cmds = ["help", "ls", "latest", "tools", "about", "cat about.md", "grep ", "open notes", "open about", "warp", "clear"];
       const match = cmds.find((c) => c.startsWith(input.value.toLowerCase()));
       if (match) input.value = match;
     }
@@ -731,7 +731,7 @@ function renderHits(entries, query) {
     const empty = document.createElement("div");
     empty.className = "scan-hit-sub";
     empty.style.padding = "0.8rem";
-    empty.textContent = "No matching transmissions found.";
+    empty.textContent = "No matching release notes found.";
     scanResults.appendChild(empty);
     return;
   }
@@ -741,7 +741,7 @@ function renderHits(entries, query) {
     a.href = "/logs/" + h.slug;
     const meta = document.createElement("div");
     meta.className = "scan-hit-meta";
-    meta.textContent = `${h.stardate} | ${h.minutes} min`;
+    meta.textContent = `${h.date_key} | ${h.minutes} min`;
     const title = document.createElement("div");
     title.className = "scan-hit-title";
     title.textContent = h.title;

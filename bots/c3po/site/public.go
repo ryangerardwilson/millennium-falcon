@@ -71,7 +71,7 @@ func (s *server) mediaSrc(path string) string {
 func (s *server) baseView(w http.ResponseWriter, r *http.Request, nav string) (viewData, bool) {
 	home, err := s.loadHome(r.Context())
 	if err != nil {
-		http.Error(w, "could not load holonet state", http.StatusInternalServerError)
+		http.Error(w, "could not load site", http.StatusInternalServerError)
 		return viewData{}, false
 	}
 	return viewData{
@@ -90,7 +90,7 @@ func (s *server) homePage(w http.ResponseWriter, r *http.Request) {
 	}
 	releases, err := s.listReleases(r.Context(), true, 7)
 	if err != nil {
-		http.Error(w, "could not load transmissions", http.StatusInternalServerError)
+		http.Error(w, "could not load release notes", http.StatusInternalServerError)
 		return
 	}
 	if len(releases) > 0 {
@@ -108,12 +108,12 @@ func (s *server) logsIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	releases, err := s.listReleases(r.Context(), true, 0)
 	if err != nil {
-		http.Error(w, "could not load transmissions", http.StatusInternalServerError)
+		http.Error(w, "could not load release notes", http.StatusInternalServerError)
 		return
 	}
 	v.Releases = releases
 	v.AllTags = collectTags(releases)
-	v.Title = "Ship's Log — " + v.Home.FooterName
+	v.Title = "Release Notes — " + v.Home.FooterName
 	s.render(w, "page-logs", v)
 }
 

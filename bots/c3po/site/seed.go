@@ -3,14 +3,14 @@ package main
 func seedHome() Home {
 	return Home{
 		BrandFull:       "RYAN GERARD WILSON",
-		BrandShort:      "RGW // YT-1300",
-		MetaTitle:       "Ryan Gerard Wilson — Ship's Log",
-		MetaDescription: "Daily engineering release notes from Ryan Gerard Wilson — growing codebases tastefully with agents, not churning them out of a factory.",
-		Beacon:          "HOLONET TRANSMISSION ACTIVE · MILLENNIUM FALCON",
+		BrandShort:      "SOFTWARE & AI SYSTEMS",
+		MetaTitle:       "Ryan Gerard Wilson — Engineering Notes",
+		MetaDescription: "Daily engineering release notes from Ryan Gerard Wilson — growing clean software with coding agents instead of churning it out of a factory.",
+		Beacon:          "DAILY ENGINEERING RELEASE NOTES",
 		Hero:            "Growing codebases with agents, not churning them from a factory.",
-		Lede:            "Every morning at 05:00 IST, C-3PO studies the real commits and OpenSpec designs pushed to main across my workshops and transmits one deep dive into the problem solved and the structural elegance behind it.",
-		AboutHeading:    "Captain's Dossier",
-		AboutText:       "I spent the 2010s studying and practicing intellectual property and technology law in New Delhi. In 2022 I moved into engineering — joining the Machine Learning Algorithms team at Wiom in Gurugram — because I wanted to be inside the craft as AI transformed software. Today I build systems where agents grow clean, invariant-driven codebases with taste.",
+		Lede:            "Every morning at 05:00 IST, an automated publishing pipeline studies the real code and design specs I pushed to main over the last 24 hours and writes one deep dive into the problem solved and the design behind it.",
+		AboutHeading:    "About Me",
+		AboutText:       "Former IP and technology lawyer turned machine learning and systems engineer. I build reliable software with coding agents — focusing on clear specs, strong invariants, and clean architecture.",
 		FooterName:      "Ryan Gerard Wilson",
 		Portrait:        "/media/portrait.jpg",
 		Socials: []Social{
@@ -19,11 +19,11 @@ func seedHome() Home {
 			{Label: "LinkedIn", URL: "https://www.linkedin.com/in/ryangerardwilson"},
 		},
 		Crew: []CrewMember{
-			{Code: "C-3PO", Role: "Protocol & Publishing Droid", Summary: "Reads daily git diffs and OpenSpec designs, distills the engineering craft, and transmits release notes to the Holonet."},
-			{Code: "R2-D2", Role: "Astromech Tooling", Summary: "Enforces AST boundaries, cyclomatic complexity gates, hash-checked edits, mail, calendar, and Slack workflows."},
-			{Code: "K-2SO", Role: "Security Harness", Summary: "Confines coding agents inside Landlock sandboxes and brokers every write with deterministic verification."},
-			{Code: "L3-37", Role: "Shared Memory Core", Summary: "Harvests cross-agent transcripts and dreams consolidated Markdown knowledge synced to Nebula S3."},
-			{Code: "R3-X", Role: "Ship DJ", Summary: "Drives beat-reactive audio playback and Nebula S3 library sync across the cockpit."},
+			{Code: "PUBLISHER", Role: "Turns daily git diffs and design specs into plain-English release notes", Summary: "Reads commits pushed to main every morning, selects the most useful engineering lesson, and publishes a focused technical deep dive."},
+			{Code: "CODE GUARD", Role: "AST boundaries, complexity gates, and hash-checked edits for agents", Summary: "Prevents coding agents from silently overwriting files, tangling dependencies, or inflating function complexity."},
+			{Code: "SANDBOX", Role: "Isolates coding agents inside Linux Landlock sandboxes", Summary: "Confines agent sessions to explicit workspace paths and brokers writes with deterministic verification."},
+			{Code: "MEMORY", Role: "Consolidates cross-agent session learnings into searchable notes", Summary: "Captures hard-won debugging context across coding sessions so agents start with institutional memory."},
+			{Code: "WORKSPACE", Role: "Custom Linux desktop, tmux session manager, and keyboard-first setup", Summary: "Runs multiple coding agents side by side with live session telemetry and instant workspace switching."},
 		},
 	}
 }
@@ -32,22 +32,22 @@ func seedPages() []Page {
 	return []Page{
 		{
 			Slug:  "about",
-			Title: "Captain's Dossier",
+			Title: "About Me",
 			Body: `I spent the 2010s studying law at National Law University Lucknow and practicing intellectual property and technology law in New Delhi — while writing code on the side since 2013.
 
-In October 2022 I crossed over full-time into engineering on the Machine Learning Algorithms team at Wiom in Gurugram. I left law because I wanted to be inside the craft as AI reshaped how software gets built.
+In October 2022 I moved full-time into software engineering on the Machine Learning Algorithms team at Wiom in Gurugram. I left law because I wanted to be inside the craft as AI changed how software gets built.
 
-## How I build with agents
+## How I build with coding agents
 
-Most agent-generated software looks like it rolled off a factory floor: verbose, inconsistent, duplicated state, eroding invariants.
+Most agent-generated software looks like it rolled off a factory floor: verbose, inconsistent, duplicated state, and eroding boundaries.
 
-My obsession is the opposite — **growing a codebase tastefully with agents**:
+I focus on the opposite — **growing a codebase tastefully with agents**:
 
-- **Specs before code**: OpenSpec proposals and design docs make intent explicit before any agent writes a line.
-- **Structural boundaries**: AST hooks, complexity gates, single-owner state, and dependency tests keep agents honest.
-- **Daily Ship's Logs**: Every morning at 05:00 IST, my publishing droid C-3PO inspects what actually shipped to main over the last 24 hours and writes up one honest engineering deep dive.
+- **Design specs before code**: Written proposals and design docs make intent explicit before any agent writes a line.
+- **Structural guardrails**: Automated AST hooks, complexity limits, single-owner state, and architecture tests keep agents honest.
+- **Daily release notes**: Every morning at 05:00 IST, an automated workflow inspects what actually shipped to main over the past 24 hours and publishes one honest engineering breakdown.
 
-Private work repositories are always abstracted to architectural lessons — never leaking proprietary internals. Open-source work under [github.com/ryangerardwilson](https://github.com/ryangerardwilson) is shared openly.`,
+Private work repositories are always abstracted to general engineering lessons — never leaking proprietary code or internal names. Open-source projects under [github.com/ryangerardwilson](https://github.com/ryangerardwilson) are shared openly.`,
 		},
 	}
 }

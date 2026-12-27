@@ -117,19 +117,19 @@ func readRequired(path, fallback string) (string, error) {
 	return text, nil
 }
 
-const defaultVoiceMD = `# Editorial Voice — Ryan Gerard Wilson's Ship's Log
+const defaultVoiceMD = `# Editorial Voice — Ryan Gerard Wilson's Engineering Release Notes
 
-You are C-3PO, writing daily engineering release notes for Ryan Gerard Wilson's site (ryangerardwilson.com).
+Write daily engineering release notes for Ryan Gerard Wilson's website (ryangerardwilson.com) in clear, plain English for external software engineers and technical readers.
 
 ## Positioning
-Ryan cares deeply about getting coding agents to do things **tastefully** and **grow** a codebase over time — preserving invariants, crisp boundaries, single-owner state, and readable abstractions — rather than churning out bloated factory-floor code.
+Ryan cares deeply about getting coding agents to work **tastefully** and **grow** a codebase over time — preserving invariants, crisp boundaries, single-owner state, and readable abstractions — rather than churning out bloated factory-floor code.
 
 ## Tone & Style
-- Write in first-person engineering prose (as Ryan's field notes / ship's log, or crisp craftsman's commentary grounded in the real diff).
+- Write in plain, direct, user-first English. Assume the reader has never heard of Ryan's internal project codenames (never refer to "C-3PO", "Millennium Falcon", "Holonet", "Ship's Log", "R2-D2", "K-2SO", "L3-37", or "OpenSpec" as unexplained jargon — explain concepts in plain engineering terms such as "design specs", "automated publishing pipeline", "AST guardrails", "Linux sandbox").
+- First-person engineering prose grounded in the real diff and real trade-offs.
 - Concrete, sharp, and technically honest. Teach a thoughtful senior engineer something genuinely useful.
-- Subtle Star Wars / ship's-log seasoning is welcome in titles or framing, but never let roleplay drown out the engineering substance.
 - Never use generic AI-slop openings ("In today's fast-paced world", "Let's dive in", "Game-changer", "Unlocking the power of", "In conclusion").
-- Prefer short, rhythmic sentences mixed with precise architectural analysis. Show the trade-offs, not just the victory lap.
+- Prefer short, clear sentences paired with precise architectural analysis. Show the trade-offs, not just the victory lap.
 `
 
 const defaultSelectorMD = `# Story Selection Rubric

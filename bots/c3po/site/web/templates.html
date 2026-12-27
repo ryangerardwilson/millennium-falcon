@@ -6,7 +6,7 @@
   <title>{{.Title}}</title>
   <meta name="description" content="{{.Description}}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="alternate" type="application/rss+xml" title="{{.Home.FooterName}} — Ship's Log" href="/rss.xml">
+  <link rel="alternate" type="application/rss+xml" title="{{.Home.FooterName}} — Release Notes" href="/rss.xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -15,7 +15,7 @@
 <body data-page="{{.Nav}}">
   <canvas id="starfield" aria-hidden="true"></canvas>
   {{if eq .Nav "home"}}
-  <canvas id="falconStage" class="webgl-stage" aria-label="Interactive monochrome Three.js pixel-art Millennium Falcon and 4D Tesseract"></canvas>
+  <canvas id="falconStage" class="webgl-stage" aria-label="Interactive monochrome 3D pixel-art spacecraft"></canvas>
   {{end}}
   <div class="scanline" aria-hidden="true"></div>
   <div class="reading-bar" id="readingBar" aria-hidden="true"></div>
@@ -34,12 +34,12 @@
         </span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <a href="/" class="nav-link{{if eq .Nav "home"}} is-active{{end}}">[bridge]</a>
-        <a href="/logs" class="nav-link{{if eq .Nav "logs"}} is-active{{end}}">[logs]</a>
-        <a href="/about" class="nav-link{{if eq .Nav "about"}} is-active{{end}}">[dossier]</a>
+        <a href="/" class="nav-link{{if eq .Nav "home"}} is-active{{end}}">[home]</a>
+        <a href="/logs" class="nav-link{{if eq .Nav "logs"}} is-active{{end}}">[notes]</a>
+        <a href="/about" class="nav-link{{if eq .Nav "about"}} is-active{{end}}">[about]</a>
         <a href="/rss.xml" class="nav-link">[rss]</a>
-        <button type="button" class="nav-btn" id="openScan" title="Search transmissions (/)">[scan /]</button>
-        <button type="button" class="nav-btn nav-btn-warp" id="warpBtn" title="Engage hyperdrive">[warp]</button>
+        <button type="button" class="nav-btn" id="openScan" title="Search release notes (/)">[search /]</button>
+        <button type="button" class="nav-btn nav-btn-warp" id="warpBtn" title="Speed up starfield">[warp]</button>
       </nav>
     </div>
   </header>
@@ -50,7 +50,7 @@
     <div class="shell footer-inner">
       <div class="footer-left">
         <span class="beacon-dot"></span>
-        <span>{{.Home.FooterName}} :: millennium-falcon // c3po</span>
+        <span>{{.Home.FooterName}} :: daily engineering release notes</span>
       </div>
       <div class="footer-links">
         {{range .Home.Socials}}
@@ -63,12 +63,12 @@
 
   <div class="scan-modal" id="scanModal" hidden aria-hidden="true">
     <div class="scan-backdrop" data-close-scan></div>
-    <div class="scan-dialog" role="dialog" aria-modal="true" aria-label="Scan transmissions">
+    <div class="scan-dialog" role="dialog" aria-modal="true" aria-label="Search release notes">
       <div class="scan-top">
-        <span class="scan-label">// HOLONET SCANNER</span>
+        <span class="scan-label">// SEARCH RELEASE NOTES</span>
         <button type="button" class="scan-close" data-close-scan>[ESC]</button>
       </div>
-      <input type="search" id="scanInput" class="scan-input" placeholder="> grep commits, invariants, tags, repos..." autocomplete="off">
+      <input type="search" id="scanInput" class="scan-input" placeholder="> search notes by topic, concept, tag, or repo..." autocomplete="off">
       <div id="scanResults" class="scan-results"></div>
     </div>
   </div>
@@ -81,30 +81,30 @@
 {{define "page-home"}}
 {{template "head" .}}
 
-<!-- ABOVE THE FOLD: Wide-open Three.js pixel-art Falcon + calm minimal intro -->
+<!-- ABOVE THE FOLD: Interactive 3D pixel-art scene + plain-English introduction -->
 <section class="bridge-stage" id="bridge">
   <div class="shell bridge-top-status">
-    <span class="telemetry-lite"><span class="beacon-dot"></span> YT-1300 // <span id="stageTelemetry">SUBLIGHT 0.50</span></span>
-    <span class="telemetry-lite telemetry-muted">DRAG TO ORBIT</span>
+    <span class="telemetry-lite"><span class="beacon-dot"></span> <span id="stageTelemetry">CRUISING</span></span>
+    <span class="telemetry-lite telemetry-muted">DRAG TO ROTATE</span>
   </div>
 
   <div class="shell bridge-intro">
-    <div class="intro-dossier" id="dossier">
+    <div class="intro-dossier" id="about-card">
       {{if .Home.Portrait}}
       <img src="{{mediaSrc .Home.Portrait}}" alt="{{.Home.FooterName}}" class="portrait portrait-hero">
       {{end}}
       <div class="intro-copy">
-        <div class="intro-kicker">CAPTAIN'S DOSSIER :: {{.Home.BrandFull}}</div>
-        <p class="hero-bio">Former IP &amp; tech lawyer turned ML &amp; systems engineer. Building invariant-driven software with coding agents.</p>
+        <div class="intro-kicker">{{.Home.BrandFull}}</div>
+        <p class="hero-bio">Former IP &amp; tech lawyer turned ML &amp; systems engineer. I build reliable software with coding agents.</p>
         <div class="dossier-links">
-          <a class="read-cta" href="/about">&gt; read_dossier -&gt;</a>
+          <a class="read-cta" href="/about">&gt; about_me -&gt;</a>
           {{range .Home.Socials}}
             <a class="social-pill" href="{{.URL}}" target="_blank" rel="noopener noreferrer">[{{.Label}}]</a>
           {{end}}
         </div>
       </div>
     </div>
-    <a class="scroll-cue" href="#stream" aria-label="Scroll down to Ship's Log">
+    <a class="scroll-cue" href="#stream" aria-label="Scroll down to release notes">
       <span>SCROLL</span>
       <span class="scroll-arrow">v</span>
     </a>
@@ -112,26 +112,24 @@
 </section>
 
 <main class="shell main-content stream-content">
-  <!-- CHAPTER 1: Ship's Log (Mission + Latest + light scannable index) -->
+  <!-- CHAPTER 1: Daily Release Notes -->
   <section class="chapter reveal" id="stream">
     <div class="chapter-head">
-      <span class="eyebrow">01 // SHIP'S LOG</span>
-      <a class="section-link" href="/logs">all_logs -&gt;</a>
+      <span class="eyebrow">01 // DAILY RELEASE NOTES</span>
+      <a class="section-link" href="/logs">all_notes -&gt;</a>
     </div>
     <div class="log-mission">
-      <div class="intro-kicker">RYAN GERARD WILSON :: SHIP'S LOG</div>
       <h1 class="hero-title">{{.Home.Hero}}</h1>
-      <p class="hero-sub">Daily engineering release notes distilled from real <code>main</code> commits and OpenSpec designs.</p>
+      <p class="hero-sub">Every morning at 05:00 IST, an automated writer studies my real <code>main</code> commits and design specs from the past 24 hours and publishes one focused engineering breakdown.</p>
     </div>
-
     {{if .Featured}}
     <article class="featured-card">
       <div class="meta-row">
-        <span class="stardate">{{.Featured.Stardate}}</span>
+        <span class="stardate">{{.Featured.DateKey}}</span>
         <span class="meta-sep">|</span>
         <time datetime="{{isoDate .Featured.PublishedAt .Featured.DateKey}}">{{formatDay .Featured.PublishedAt .Featured.DateKey}}</time>
         <span class="meta-sep">|</span>
-        <span>{{.Featured.Minutes}}m</span>
+        <span>{{.Featured.Minutes}}m read</span>
       </div>
       <h2 class="featured-title"><a href="/logs/{{.Featured.Slug}}">{{.Featured.Title}}</a></h2>
       {{if .Featured.Subtitle}}<p class="featured-sub">{{.Featured.Subtitle}}</p>{{end}}
@@ -147,7 +145,7 @@
       {{range $i, $r := .Releases}}
         {{if lt $i 4}}
         <a class="compact-log-row" href="/logs/{{$r.Slug}}">
-          <span class="stardate">{{$r.Stardate}}</span>
+          <span class="stardate">{{$r.DateKey}}</span>
           <span class="compact-log-title">{{$r.Title}}</span>
           <span class="compact-log-mins">{{$r.Minutes}}m</span>
         </a>
@@ -157,34 +155,34 @@
     {{end}}
     {{else}}
     <div class="empty-card">
-      <div class="stardate">STANDBY :: 05:00 IST</div>
-      <h2>Next transmission scheduled at 05:00 IST.</h2>
-      <p>C-3PO reads daily <code>main</code> commits and OpenSpec designs to publish one focused engineering note.</p>
+      <div class="stardate">NEXT NOTE :: 05:00 IST</div>
+      <h2>Daily release notes start at 05:00 IST.</h2>
+      <p>Each note breaks down one real problem solved and the architectural design behind it.</p>
     </div>
     {{end}}
   </section>
 
-  <!-- CHAPTER 3: Interactive Ship's Terminal (compact, focused) -->
+  <!-- CHAPTER 2: Interactive Terminal -->
   <section class="chapter reveal" id="terminal">
     <div class="chapter-head">
-      <span class="eyebrow">02 // HOLONET TERMINAL</span>
-      <span class="eyebrow-muted">INTERACTIVE SHELL</span>
+      <span class="eyebrow">02 // INTERACTIVE TERMINAL</span>
+      <span class="eyebrow-muted">EXPLORE BY KEYBOARD</span>
     </div>
-    <div class="crt-shell" id="bridgeTerm" aria-label="Interactive Millennium Falcon Ship Terminal">
+    <div class="crt-shell" id="bridgeTerm" aria-label="Interactive website terminal">
       <div class="crt-titlebar">
-        <span>MF-TERM // C-3PO</span>
+        <span>TERMINAL // RYANGERARDWILSON.COM</span>
         <span class="crt-hint">TYPE `help` OR CLICK A CMD</span>
       </div>
       <div class="crt-screen" id="termOut" tabindex="0"></div>
       <form class="crt-prompt-row" id="termForm" autocomplete="off">
-        <label class="crt-prompt-label" for="termInput">mf@falcon:~$</label>
-        <input type="text" id="termInput" class="crt-input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help | ls | latest | crew | warp">
+        <label class="crt-prompt-label" for="termInput">ryan@web:~$</label>
+        <input type="text" id="termInput" class="crt-input" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help | ls | latest | tools | about | warp">
       </form>
       <div class="crt-quickbar" id="termQuick">
         <button type="button" class="crt-chip" data-cmd="help">help</button>
         <button type="button" class="crt-chip" data-cmd="ls">ls</button>
         <button type="button" class="crt-chip" data-cmd="latest">latest</button>
-        <button type="button" class="crt-chip" data-cmd="crew">crew</button>
+        <button type="button" class="crt-chip" data-cmd="tools">tools</button>
         <button type="button" class="crt-chip" data-cmd="about">about</button>
         <button type="button" class="crt-chip" data-cmd="warp">warp</button>
         <button type="button" class="crt-chip" data-cmd="clear">clear</button>
@@ -192,12 +190,12 @@
     </div>
   </section>
 
-  <!-- CHAPTER 4: Compact Crew Manifest (scannable, low text) -->
+  <!-- CHAPTER 3: How I Work / Tooling Stack -->
   {{if .Home.Crew}}
-  <section class="chapter reveal" id="crew">
+  <section class="chapter reveal" id="tools">
     <div class="chapter-head">
-      <span class="eyebrow">03 // SHIP'S CREW</span>
-      <span class="eyebrow-muted">5 DROIDS</span>
+      <span class="eyebrow">03 // HOW I WORK WITH AGENTS</span>
+      <span class="eyebrow-muted">PERSONAL TOOLING</span>
     </div>
     <div class="crew-compact">
       {{range .Home.Crew}}
@@ -209,7 +207,6 @@
     </div>
   </section>
   {{end}}
-
 </main>
 
 <script id="bridgeData" type="application/json">{{toJSON .}}</script>
@@ -220,11 +217,11 @@
 {{template "head" .}}
 <main class="shell main-content">
   <section class="archive-head">
-    <span class="eyebrow">// SHIP'S LOG ARCHIVE</span>
+    <span class="eyebrow">// RELEASE NOTES ARCHIVE</span>
     <h1>Daily Engineering Release Notes</h1>
-    <p class="archive-lede">Real commits pushed to <code>main</code>, distilled into architectural lessons on growing clean software with coding agents.</p>
+    <p class="archive-lede">Real commits pushed to <code>main</code>, distilled into practical lessons on growing clean software with coding agents.</p>
     <div class="filter-bar">
-      <input type="search" id="archiveSearch" class="filter-input" placeholder="> filter logs by title, concept, tag, or repo..." autocomplete="off">
+      <input type="search" id="archiveSearch" class="filter-input" placeholder="> filter notes by title, concept, tag, or repo..." autocomplete="off">
       {{if .AllTags}}
       <div class="tag-pills" id="tagPills">
         <button type="button" class="tag-pill is-active" data-tag="">[all]</button>
@@ -239,9 +236,9 @@
   {{if .Releases}}
   <div class="archive-list" id="archiveList">
     {{range .Releases}}
-    <article class="archive-item" data-tags="{{join .Tags ","}}" data-search="{{.Title}} {{.Subtitle}} {{join .Tags " "}} {{join .Repos " "}} {{.Stardate}}">
+    <article class="archive-item" data-tags="{{join .Tags ","}}" data-search="{{.Title}} {{.Subtitle}} {{join .Tags " "}} {{join .Repos " "}} {{.DateKey}}">
       <div class="archive-date">
-        <div class="stardate">{{.Stardate}}</div>
+        <div class="stardate">{{.DateKey}}</div>
         <div class="archive-day">{{formatDay .PublishedAt .DateKey}}</div>
         <div class="archive-mins">{{.Minutes}} min read</div>
       </div>
@@ -256,12 +253,12 @@
     </article>
     {{end}}
   </div>
-  <p class="empty-filter" id="emptyFilter" hidden>No transmissions match that filter.</p>
+  <p class="empty-filter" id="emptyFilter" hidden>No release notes match that filter.</p>
   {{else}}
   <div class="empty-card">
-    <div class="stardate">ARCHIVE EMPTY</div>
-    <h2>No transmissions logged yet.</h2>
-    <p>Check back after the next 05:00 IST C-3PO run.</p>
+    <div class="stardate">NO NOTES YET</div>
+    <h2>No release notes published yet.</h2>
+    <p>Check back after the next 05:00 IST automated run.</p>
   </div>
   {{end}}
 </main>
@@ -273,9 +270,9 @@
 <main class="shell main-content">
   <article class="transmission">
     <header class="transmission-head">
-      <a class="back-link" href="/logs">&lt;- ships_log</a>
+      <a class="back-link" href="/logs">&lt;- release_notes</a>
       <div class="meta-row">
-        <span class="stardate">{{.Release.Stardate}}</span>
+        <span class="stardate">{{.Release.DateKey}}</span>
         <span class="meta-sep">|</span>
         <time datetime="{{isoDate .Release.PublishedAt .Release.DateKey}}">{{formatDay .Release.PublishedAt .Release.DateKey}}</time>
         <span class="meta-sep">|</span>
@@ -298,19 +295,19 @@
     <footer class="transmission-foot">
       <div class="signoff">
         <span class="beacon-dot"></span>
-        <span>Logged by C-3PO from commits pushed to <code>main</code> :: <a href="/about">how_this_ship_runs</a></span>
+        <span>Published automatically from real commits pushed to <code>main</code> :: <a href="/about">how_this_works</a></span>
       </div>
       {{if or .Prev .Next}}
-      <nav class="pager" aria-label="Adjacent transmissions">
+      <nav class="pager" aria-label="Adjacent release notes">
         {{if .Prev}}
         <a class="pager-link" href="/logs/{{.Prev.Slug}}">
-          <span class="pager-dir">&lt;- previous_log</span>
+          <span class="pager-dir">&lt;- previous_note</span>
           <span class="pager-title">{{.Prev.Title}}</span>
         </a>
         {{else}}<span></span>{{end}}
         {{if .Next}}
         <a class="pager-link pager-next" href="/logs/{{.Next.Slug}}">
-          <span class="pager-dir">next_log -&gt;</span>
+          <span class="pager-dir">next_note -&gt;</span>
           <span class="pager-title">{{.Next.Title}}</span>
         </a>
         {{end}}
@@ -327,8 +324,8 @@
 <main class="shell main-content">
   <article class="transmission">
     <header class="transmission-head">
-      <a class="back-link" href="/">&lt;- bridge</a>
-      <span class="eyebrow">// DOSSIER :: YT-1300</span>
+      <a class="back-link" href="/">&lt;- home</a>
+      <span class="eyebrow">// ABOUT</span>
       <h1 class="transmission-title">{{.Page.Title}}</h1>
     </header>
     {{if .Home.Portrait}}
