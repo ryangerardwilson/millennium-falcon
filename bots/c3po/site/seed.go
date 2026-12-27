@@ -5,12 +5,12 @@ func seedHome() Home {
 		BrandFull:       "RYAN GERARD WILSON",
 		BrandShort:      "SOFTWARE & AI SYSTEMS",
 		MetaTitle:       "Ryan Gerard Wilson — Engineering Notes",
-		MetaDescription: "Daily engineering release notes from Ryan Gerard Wilson — growing clean software with coding agents instead of churning it out of a factory.",
+		MetaDescription: "I shepherd coding agents from a bespoke Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.",
 		Beacon:          "DAILY ENGINEERING RELEASE NOTES",
 		Hero:            "Growing codebases with agents, not churning them from a factory.",
 		Lede:            "Every morning at 05:00 IST, an automated publishing pipeline studies the real code and design specs I pushed to main over the last 24 hours and writes one deep dive into the problem solved and the design behind it.",
 		AboutHeading:    "About Me",
-		AboutText:       "Former IP and technology lawyer turned machine learning and systems engineer. I build reliable software with coding agents — focusing on clear specs, strong invariants, and clean architecture.",
+		AboutText:       "I shepherd coding agents from a bespoke Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.",
 		FooterName:      "Ryan Gerard Wilson",
 		Portrait:        "/media/portrait.jpg",
 		Socials: []Social{
@@ -33,21 +33,18 @@ func seedPages() []Page {
 		{
 			Slug:  "about",
 			Title: "About Me",
-			Body: `I spent the 2010s studying law at National Law University Lucknow and practicing intellectual property and technology law in New Delhi — while writing code on the side since 2013.
+			Body: `I am a software and machine learning engineer working out of a bespoke Linux workstation built around keyboard-first tooling and multi-agent workflows.
 
-In October 2022 I moved full-time into software engineering on the Machine Learning Algorithms team at Wiom in Gurugram. I left law because I wanted to be inside the craft as AI changed how software gets built.
+Most agent-generated software looks like it rolled off a factory floor: verbose, inconsistent, duplicated state, and quietly eroding boundaries. I spend my time on the opposite craft — **shepherding coding agents to grow clean, durable codebases with taste**.
 
 ## How I build with coding agents
 
-Most agent-generated software looks like it rolled off a factory floor: verbose, inconsistent, duplicated state, and eroding boundaries.
-
-I focus on the opposite — **growing a codebase tastefully with agents**:
-
 - **Design specs before code**: Written proposals and design docs make intent explicit before any agent writes a line.
-- **Structural guardrails**: Automated AST hooks, complexity limits, single-owner state, and architecture tests keep agents honest.
-- **Daily release notes**: Every morning at 05:00 IST, an automated workflow inspects what actually shipped to main over the past 24 hours and publishes one honest engineering breakdown.
+- **Executable guardrails**: Automated AST hooks, cyclomatic complexity limits, single-owner state, and architecture tests keep agents honest across long sessions.
+- **Sandboxed execution**: Coding agents run inside strict Linux Landlock sandboxes with audited writes and shared cross-session memory.
+- **Daily release notes**: Every morning at 05:00 IST, an automated pipeline studies what actually shipped to main over the past 24 hours and publishes one honest engineering breakdown here.
 
-Private work repositories are always abstracted to general engineering lessons — never leaking proprietary code or internal names. Open-source projects under [github.com/ryangerardwilson](https://github.com/ryangerardwilson) are shared openly.`,
+Private work repositories are always abstracted into general engineering lessons — never leaking proprietary code or internal names. Open-source projects under [github.com/ryangerardwilson](https://github.com/ryangerardwilson) are shared openly.`,
 		},
 	}
 }

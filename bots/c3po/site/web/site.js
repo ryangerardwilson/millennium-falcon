@@ -1,7 +1,11 @@
 let warpUntil = 0;
 
-function triggerWarp() {
-  warpUntil = performance.now() + 1700;
+function triggerWarp(durationMs = 1650) {
+  warpUntil = performance.now() + durationMs;
+}
+
+if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+  triggerWarp(1350);
 }
 
 function valMap(x, fromMin, fromMax, toMin, toMax) {
@@ -520,7 +524,7 @@ initPixelFalcon();
 
       case "about":
       case "whoami":
-        print((bridge.Home && bridge.Home.about_text) || "Ryan Gerard Wilson — growing codebases tastefully with agents.");
+        print((bridge.Home && bridge.Home.about_text) || "I shepherd coding agents from a bespoke Linux workstation—turning specs, guardrails, and daily commits into clean, durable software.");
         printLink("-> ABOUT ME: ", "/about", "/about");
         break;
 

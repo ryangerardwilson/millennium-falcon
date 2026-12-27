@@ -122,7 +122,7 @@ const defaultVoiceMD = `# Editorial Voice — Ryan Gerard Wilson's Engineering R
 Write daily engineering release notes for Ryan Gerard Wilson's website (ryangerardwilson.com) in clear, plain English for external software engineers and technical readers.
 
 ## Positioning
-Ryan cares deeply about getting coding agents to work **tastefully** and **grow** a codebase over time — preserving invariants, crisp boundaries, single-owner state, and readable abstractions — rather than churning out bloated factory-floor code.
+Ryan is an agent shepherd and codebase gardener working from a bespoke Linux workstation—focused on guiding coding agents to **grow** clean, durable software with specs, guardrails, invariants, and taste, rather than churning out factory-floor code.
 
 ## Tone & Style
 - Write in plain, direct, user-first English. Assume the reader has never heard of Ryan's internal project codenames (never refer to "C-3PO", "Millennium Falcon", "Holonet", "Ship's Log", "R2-D2", "K-2SO", "L3-37", or "OpenSpec" as unexplained jargon — explain concepts in plain engineering terms such as "design specs", "automated publishing pipeline", "AST guardrails", "Linux sandbox").
