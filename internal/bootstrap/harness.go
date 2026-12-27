@@ -56,6 +56,7 @@ func wireHarnesses(home, mfBin string, rep *Report) {
 	wireClaude(home, mfBin, hookCmd, rep)
 	wireCodex(home, mfBin, hookCmd, rep)
 	wireGrok(home, mfBin, hookCmd, rep)
+	wireMise(home, rep)
 }
 
 func wireGemini(home, mfBin, hookCmd string, rep *Report) {
@@ -314,6 +315,123 @@ func appendTOMLBlock(text, block string) string {
 		return block
 	}
 	return strings.TrimRight(text, "\n") + "\n\n" + block
+}
+
+func wireMise(home string, rep *Report) {
+	cfgPath := filepath.Join(home, ".config", "mise", "config.toml")
+	roots := []string{
+		filepath.Join(home, ".local", "state", "c3po", "harness", "sessions"),
+		filepath.Join(home, ".local", "state", "k2so", "harness", "sessions"),
+		filepath.Join(home, ".mf", "state", "k2so", "harness", "sessions"),
+	}
+	if changed, err := ensureMiseTrustedConfigPaths(cfgPath, roots); err != nil {
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("mise trust: %v", err))
+	} else if changed {
+		rep.Actions = append(rep.Actions, "harness: updated "+cfgPath)
+	}
+}
+
+func ensureMiseTrustedConfigPaths(path string, roots []string) (bool, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
+	}
+	text := string(raw)
+	missing := missingStrings(text, roots)
+	if len(missing) == 0 {
+		return false, nil
+	}
+	next := upsertMiseTrustedPaths(text, roots)
+	if next == text {
+		return false, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return false, err
+	}
+	return true, os.WriteFile(path, []byte(next), 0o644)
+}
+
+func missingStrings(haystack string, items []string) []string {
+	var out []string
+	for _, item := range items {
+		if !strings.Contains(haystack, item) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func upsertMiseTrustedPaths(text string, roots []string) string {
+	lines := strings.Split(text, "\n")
+	settingsIdx := -1
+	keyIdx := -1
+	inSettings := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			inSettings = trimmed == "[settings]"
+			if inSettings && settingsIdx < 0 {
+				settingsIdx = i
+			}
+			continue
+		}
+		if inSettings && strings.HasPrefix(trimmed, "trusted_config_paths") && strings.Contains(trimmed, "=") {
+			keyIdx = i
+			break
+		}
+	}
+	if keyIdx >= 0 {
+		existing := parseTOMLStringList(lines[keyIdx])
+		merged := mergeUnique(existing, roots)
+		lines[keyIdx] = "trusted_config_paths = " + formatTOMLStringList(merged)
+		return strings.Join(lines, "\n")
+	}
+	entry := "trusted_config_paths = " + formatTOMLStringList(roots)
+	if settingsIdx >= 0 {
+		out := append([]string{}, lines[:settingsIdx+1]...)
+		out = append(out, entry)
+		out = append(out, lines[settingsIdx+1:]...)
+		return strings.Join(out, "\n")
+	}
+	return appendTOMLBlock(text, "[settings]\n"+entry+"\n")
+}
+
+func parseTOMLStringList(line string) []string {
+	_, rhs, ok := strings.Cut(line, "=")
+	if !ok {
+		return nil
+	}
+	rhs = strings.TrimSpace(rhs)
+	rhs = strings.TrimPrefix(rhs, "[")
+	rhs = strings.TrimSuffix(rhs, "]")
+	var out []string
+	for _, part := range strings.Split(rhs, ",") {
+		item := strings.Trim(strings.TrimSpace(part), `"'`)
+		if item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func mergeUnique(base, extra []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range append(append([]string{}, base...), extra...) {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func formatTOMLStringList(items []string) string {
+	quoted := make([]string, len(items))
+	for i, s := range items {
+		quoted[i] = fmt.Sprintf("%q", s)
+	}
+	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
 func dirExists(path string) bool {

@@ -198,3 +198,30 @@ func TestBootstrapWithoutNebulaWarnsGracefully(t *testing.T) {
 		t.Fatalf("expected warning when nebula is missing")
 	}
 }
+
+func TestEnsureMiseTrustedConfigPathsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".config", "mise", "config.toml")
+	initial := "[tools]\nnode = \"26.13.1\"\n\n[settings.upgrade]\n"
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(initial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	roots := []string{"/home/u/.local/state/c3po/harness/sessions", "/home/u/.local/state/k2so/harness/sessions"}
+	changed, err := ensureMiseTrustedConfigPaths(path, roots)
+	if err != nil || !changed {
+		t.Fatalf("first call: changed=%v err=%v", changed, err)
+	}
+	raw, _ := os.ReadFile(path)
+	got := string(raw)
+	for _, want := range []string{"[tools]", "[settings.upgrade]", "[settings]", roots[0], roots[1]} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	changed2, err := ensureMiseTrustedConfigPaths(path, roots)
+	if err != nil || changed2 {
+		t.Fatalf("second call should be no-op: changed=%v err=%v", changed2, err)
+	}
+}
