@@ -805,3 +805,136 @@ document.addEventListener("keydown", (e) => {
   }, { threshold: 0.12 });
   els.forEach((el) => io.observe(el));
 })();
+
+// 10. Atari-style monochrome pixelated portrait with constant CRT raster animation
+(() => {
+  const imgs = Array.from(document.querySelectorAll("img.portrait"));
+  if (!imgs.length) return;
+
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const bayer4 = [
+    0, 8, 2, 10,
+    12, 4, 14, 6,
+    3, 11, 1, 9,
+    15, 7, 13, 5,
+  ];
+  // 5-tone strict grayscale Atari monochrome palette
+  const palette = [5, 58, 122, 192, 245];
+
+  function attachAtari(img) {
+    const isLarge = img.classList.contains("portrait-lg");
+    const grid = isLarge ? 52 : 34;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = grid;
+    canvas.height = grid;
+    canvas.className = "portrait-atari" + (img.classList.contains("portrait-hero") ? " portrait-hero" : "") + (isLarge ? " portrait-lg" : "");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", img.alt || "Portrait");
+
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+
+    function bootCanvas() {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      // Sample center-cropped square luminance from real portrait
+      const off = document.createElement("canvas");
+      off.width = grid;
+      off.height = grid;
+      const octx = off.getContext("2d", { willReadFrequently: true });
+      if (!octx) return;
+
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = (img.naturalWidth - side) * 0.5;
+      const sy = (img.naturalHeight - side) * 0.35;
+      octx.drawImage(img, sx, sy, side, side, 0, 0, grid, grid);
+
+      let srcData;
+      try {
+        srcData = octx.getImageData(0, 0, grid, grid).data;
+      } catch {
+        return;
+      }
+
+      const luma = new Float32Array(grid * grid);
+      for (let i = 0; i < grid * grid; i++) {
+        const r = srcData[i * 4];
+        const g = srcData[i * 4 + 1];
+        const b = srcData[i * 4 + 2];
+        // Contrast-boosted monochrome luminance so facial structure pops in chunky pixels
+        const raw = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        luma[i] = Math.max(0, Math.min(1, (raw - 0.5) * 1.28 + 0.52));
+      }
+
+      img.insertAdjacentElement("afterend", canvas);
+      img.classList.add("is-atari-ready");
+
+      const frameImg = ctx.createImageData(grid, grid);
+      const out = frameImg.data;
+      let tick = 0;
+      let lastDraw = 0;
+
+      function render(now) {
+        if (!reduced && now - lastDraw < 65) {
+          requestAnimationFrame(render);
+          return;
+        }
+        lastDraw = now;
+        tick += 1;
+
+        const warping = now < warpUntil;
+        const scanY = (tick * (warping ? 1.9 : 0.65)) % (grid + 10) - 5;
+        const glitchActive = !reduced && (warping || (tick % 38 === 0) || (tick % 38 === 1));
+        const glitchRow = glitchActive ? Math.floor((tick * 7) % grid) : -1;
+        const glitchShift = glitchActive ? ((tick % 2 === 0) ? 1 : -1) : 0;
+        const phase = reduced ? 0 : (tick * 0.22);
+
+        for (let y = 0; y < grid; y++) {
+          // Subtle Atari CRT horizontal scanline cadence
+          const scanlineDim = (y % 2 === 1) ? -0.055 : 0.03;
+          const distScan = Math.abs(y - scanY);
+          const sweepBoost = distScan < 3.5 ? (1 - distScan / 3.5) * 0.22 : 0;
+          const rowShift = (y === glitchRow || y === glitchRow + 1) ? glitchShift : 0;
+
+          for (let x = 0; x < grid; x++) {
+            const sxPos = Math.max(0, Math.min(grid - 1, x + rowShift));
+            const base = luma[y * grid + sxPos];
+            const shimmer = reduced ? 0 : Math.sin(phase + x * 0.45 + y * 0.3) * 0.045;
+            const v = Math.max(0, Math.min(0.999, base + scanlineDim + sweepBoost + shimmer));
+
+            const bx = (x + (reduced ? 0 : Math.floor(tick / 6))) & 3;
+            const by = y & 3;
+            const threshold = (bayer4[by * 4 + bx] + 0.5) / 16;
+
+            const scaled = v * (palette.length - 1);
+            const lo = Math.floor(scaled);
+            const idx = Math.min(palette.length - 1, lo + (scaled - lo > threshold ? 1 : 0));
+            const shade = palette[idx];
+
+            const p = (y * grid + x) * 4;
+            out[p] = shade;
+            out[p + 1] = shade;
+            out[p + 2] = shade;
+            out[p + 3] = 255;
+          }
+        }
+        ctx.putImageData(frameImg, 0, 0);
+
+        if (!reduced) {
+          requestAnimationFrame(render);
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    if (img.complete && img.naturalWidth > 0) {
+      bootCanvas();
+    } else {
+      img.addEventListener("load", bootCanvas, { once: true });
+    }
+  }
+
+  imgs.forEach(attachAtari);
+})();
+
