@@ -610,6 +610,9 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(policyDir, "tesseract-extension-settings.json")); err != nil {
 		t.Fatalf("missing tesseract-extension-settings.json: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(policyDir, "tesseract-password-manager.json")); err != nil {
+		t.Fatalf("missing tesseract-password-manager.json: %v", err)
+	}
 	link, err := os.Readlink(filepath.Join(homeDir, ".local", "bin", "grok"))
 	if err != nil || link != grokBin {
 		t.Fatalf("grok link = %q %v", link, err)

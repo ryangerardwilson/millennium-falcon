@@ -123,6 +123,39 @@ func assertChromePolicies(t *testing.T, env *testEnv, policyDir, extID, updatesP
 	if !ok || entry.Mode != "force_installed" || entry.UpdateURL != "file://"+updatesPath {
 		t.Fatalf("extension policy entry = %#v (ok=%v) want id=%s update_url=file://%s", entry, ok, extID, updatesPath)
 	}
+	opEntry, ok := extPolicy.Settings["aeblfdkhhhdcdjpifhhbdiojplfjncoa"]
+	if !ok || opEntry.Mode != "force_installed" || opEntry.UpdateURL != "https://clients2.google.com/service/update2/crx" {
+		t.Fatalf("1Password policy entry = %#v (ok=%v)", opEntry, ok)
+	}
+	assertPasswordManagerPolicy(t, env, policyDir)
+}
+
+func assertPasswordManagerPolicy(t *testing.T, env *testEnv, policyDir string) {
+	t.Helper()
+	var pmPolicy struct {
+		PasswordManagerEnabled         *bool    `json:"PasswordManagerEnabled"`
+		PasswordManagerPasskeysEnabled *bool    `json:"PasswordManagerPasskeysEnabled"`
+		PasswordLeakDetectionEnabled   *bool    `json:"PasswordLeakDetectionEnabled"`
+		PasswordSharingEnabled         *bool    `json:"PasswordSharingEnabled"`
+		SyncTypesListDisabled          []string `json:"SyncTypesListDisabled"`
+	}
+	raw := env.read(filepath.Join(policyDir, "tesseract-password-manager.json"))
+	if err := json.Unmarshal([]byte(raw), &pmPolicy); err != nil {
+		t.Fatalf("parse tesseract-password-manager.json: %v\n%s", err, raw)
+	}
+	for name, ptr := range map[string]*bool{
+		"PasswordManagerEnabled":         pmPolicy.PasswordManagerEnabled,
+		"PasswordManagerPasskeysEnabled": pmPolicy.PasswordManagerPasskeysEnabled,
+		"PasswordLeakDetectionEnabled":   pmPolicy.PasswordLeakDetectionEnabled,
+		"PasswordSharingEnabled":         pmPolicy.PasswordSharingEnabled,
+	} {
+		if ptr == nil || *ptr {
+			t.Fatalf("tesseract-password-manager.json %s = %v, want false", name, ptr)
+		}
+	}
+	if len(pmPolicy.SyncTypesListDisabled) != 1 || pmPolicy.SyncTypesListDisabled[0] != "passwords" {
+		t.Fatalf("SyncTypesListDisabled = %#v, want [passwords]", pmPolicy.SyncTypesListDisabled)
+	}
 }
 
 func TestApplyDesktopRepairsChromeFlagsCRXAndPolicies(t *testing.T) {
