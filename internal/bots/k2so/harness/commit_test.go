@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // Inside a Session, k2so harness commit -m ship commits the worktree on the

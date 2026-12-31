@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // bareRemote clones repo bare and adds it to repo as the remote origin, so

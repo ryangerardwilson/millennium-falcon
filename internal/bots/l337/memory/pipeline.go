@@ -103,7 +103,7 @@ func (e *Engine) HarvestWithOptions(ctx context.Context, opts HarvestOptions) (H
 			return report, fmt.Errorf("harvest %s/%s decode: %w", d.Agent, d.SessionID, err)
 		}
 		now := time.Now().UTC()
-		for i, ob := range parsed.Observations {
+		for _, ob := range parsed.Observations {
 			body := strings.TrimSpace(ob.Body)
 			if body == "" {
 				continue
@@ -117,7 +117,8 @@ func (e *Engine) HarvestWithOptions(ctx context.Context, opts HarvestOptions) (H
 			if kind == "" {
 				kind = "fact"
 			}
-			id := fmt.Sprintf("%s-%s-%d-%s", now.Format("20060102-150405"), d.Agent, i, shortHash(title+body))
+			// Deterministic key derived from (agent, session_id, title, body) so retries are idempotent (SO-7).
+			id := fmt.Sprintf("%s-%s", d.Agent, shortHash(d.Agent+"|"+d.SessionID+"|"+title+"|"+body))
 			key := fmt.Sprintf("%s/observations/_inbox/%s.md", scope, id)
 			md := fmt.Sprintf("---\nsource: %s\nsession_id: %s\ncreated_at: %s\nkind: %s\n---\n\n# %s\n\n%s\n",
 				d.Agent, d.SessionID, now.Format(time.RFC3339), kind, title, body)

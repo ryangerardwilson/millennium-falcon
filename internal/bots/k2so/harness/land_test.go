@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // landWorld is a requester and a writable task it asked for on another

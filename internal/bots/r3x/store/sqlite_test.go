@@ -12,11 +12,11 @@ import (
 )
 
 func TestIsBusy(t *testing.T) {
-	locked := fmt.Errorf("sqlite3: Parse error near line 2: database is locked (5)")
+	locked := fmt.Errorf("sqlite: database is locked (5)")
 	if !IsBusy(locked) {
 		t.Fatal("database is locked was not busy")
 	}
-	if IsBusy(fmt.Errorf("sqlite3: no such table: downloads")) {
+	if IsBusy(fmt.Errorf("sqlite: no such table: downloads")) {
 		t.Fatal("unrelated error was busy")
 	}
 	if IsBusy(nil) {
@@ -26,12 +26,15 @@ func TestIsBusy(t *testing.T) {
 
 func TestSQLiteWaitsWhileDatabaseIsLocked(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 is required to hold a sqlite lock")
+		t.Skip("owner=r3x: python3 is required to hold an external sqlite lock")
 	}
 	path := filepath.Join(t.TempDir(), "musica.sqlite")
-	if err := sqliteExec(path, `CREATE TABLE t(id INTEGER);`); err != nil {
+	db, err := openAt(path, false)
+	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = db.Close() }()
+
 	script := filepath.Join(t.TempDir(), "hold.py")
 	body := "import sqlite3, sys\n" +
 		"c = sqlite3.connect(sys.argv[1])\n" +
@@ -68,7 +71,7 @@ func TestSQLiteWaitsWhileDatabaseIsLocked(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- sqliteExec(path, `INSERT INTO t(id) VALUES (1);`)
+		done <- db.PutSetting("lock_test", "ok")
 	}()
 	select {
 	case err := <-done:

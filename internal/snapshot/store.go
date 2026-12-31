@@ -2,45 +2,76 @@ package snapshot
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
+
+	"gorm.io/gorm"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
 const databaseName = "tesseract"
 
 const legacyDatabaseName = "tm"
 
-type sessionRow struct {
-	ID                   int64  `json:"id"`
-	Name                 string `json:"name"`
-	LastAccessed         *int64 `json:"last_accessed"`
-	ActiveWindowPosition int    `json:"active_window_position"`
+type savedSnapshotDBRow struct {
+	ID         int64 `gorm:"column:id;primaryKey"`
+	Version    int   `gorm:"column:version;not null"`
+	CapturedAt int64 `gorm:"column:captured_at;not null"`
 }
+
+func (savedSnapshotDBRow) TableName() string { return "saved_snapshot" }
+
+type sessionRow struct {
+	ID                   int64  `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
+	Name                 string `gorm:"column:name;not null;uniqueIndex" json:"name"`
+	Position             int    `gorm:"column:position;not null" json:"position"`
+	LastAccessed         *int64 `gorm:"column:last_accessed" json:"last_accessed"`
+	ActiveWindowPosition int    `gorm:"column:active_window_position;not null" json:"active_window_position"`
+}
+
+func (sessionRow) TableName() string { return "session_snapshot" }
 
 type windowRow struct {
-	ID                 int64  `json:"id"`
-	SessionID          int64  `json:"session_id"`
-	Name               string `json:"name"`
-	Layout             string `json:"layout"`
-	ActivePanePosition int    `json:"active_pane_position"`
+	ID                 int64  `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
+	SessionID          int64  `gorm:"column:session_id;not null" json:"session_id"`
+	Position           int    `gorm:"column:position;not null" json:"position"`
+	Name               string `gorm:"column:name;not null" json:"name"`
+	Layout             string `gorm:"column:layout;not null" json:"layout"`
+	ActivePanePosition int    `gorm:"column:active_pane_position;not null" json:"active_pane_position"`
 }
 
+func (windowRow) TableName() string { return "window_snapshot" }
+
 type paneRow struct {
-	WindowID     int64   `json:"window_id"`
-	CWD          string  `json:"cwd"`
-	Kind         string  `json:"kind"`
-	ResumeID     *string `json:"resume_id"`
-	CodexProfile *string `json:"codex_profile"`
-	Screen       *string `json:"screen"`
-	HarnessID    *string `json:"harness_session_id"`
-	Worktree     *string `json:"worktree"`
-	ScratchDir   *string `json:"scratch_dir"`
-	Leases       *string `json:"leases"`
-	PeerID       *string `json:"peer_id"`
+	ID           int64   `gorm:"column:id;primaryKey;autoIncrement" json:"id"`
+	WindowID     int64   `gorm:"column:window_id;not null" json:"window_id"`
+	Position     int     `gorm:"column:position;not null" json:"position"`
+	CWD          string  `gorm:"column:cwd;not null" json:"cwd"`
+	Kind         string  `gorm:"column:kind;not null" json:"kind"`
+	ResumeID     *string `gorm:"column:resume_id" json:"resume_id"`
+	CodexProfile *string `gorm:"column:codex_profile" json:"codex_profile"`
+	Screen       *string `gorm:"column:screen" json:"screen"`
+	HarnessID    *string `gorm:"column:harness_session_id" json:"harness_session_id"`
+	Worktree     *string `gorm:"column:worktree" json:"worktree"`
+	ScratchDir   *string `gorm:"column:scratch_dir" json:"scratch_dir"`
+	Leases       *string `gorm:"column:leases" json:"leases"`
+	PeerID       *string `gorm:"column:peer_id" json:"peer_id"`
 }
+
+func (paneRow) TableName() string { return "pane_snapshot" }
+
+type sessionAgentDBRow struct {
+	SessionID  int64  `gorm:"column:session_id;primaryKey"`
+	WasWorking int64  `gorm:"column:was_working;not null;default:0"`
+	SettledAt  *int64 `gorm:"column:settled_at"`
+	SeenAt     *int64 `gorm:"column:seen_at"`
+	RestoredAt *int64 `gorm:"column:restored_at"`
+}
+
+func (sessionAgentDBRow) TableName() string { return "session_agent" }
 
 func openDB(home string) (string, error) {
 	_ = home
@@ -102,109 +133,115 @@ func importLegacySnapshot(home, dbPath string) error {
 	return nil
 }
 
-// replaceSnapshot saves snapshot as the one saved snapshot. A session that
-// stays saved keeps its row, so the agent state RecordAgentActivity keeps for
-// it stays too. Windows and panes are written again.
+// replaceSnapshot saves snapshot atomically through internal/core/orm (DA-1..DA-3, DA-10).
+// Surviving sessions keep their row id so session_agent activity stays attached.
 func replaceSnapshot(dbPath string, snapshot *SavedSnapshot) error {
-	var b strings.Builder
-	b.WriteString("BEGIN IMMEDIATE;\n")
-	fmt.Fprintf(&b, "INSERT INTO saved_snapshot(id, version, captured_at) VALUES (1, %d, %d)\n"+
-		"ON CONFLICT(id) DO UPDATE SET version = excluded.version, captured_at = excluded.captured_at;\n",
-		snapshot.Version, snapshot.CapturedAt)
-	b.WriteString("DELETE FROM window_snapshot;\n")
-	writeSessionRows(&b, snapshot)
-	writeWindowRows(&b, snapshot)
-	writePaneRows(&b, snapshot)
-	b.WriteString("COMMIT;\n")
-	return execSQL(dbPath, b.String())
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		header := savedSnapshotDBRow{ID: 1, Version: snapshot.Version, CapturedAt: snapshot.CapturedAt}
+		if err := tx.Clauses(orm.Upsert([]string{"id"}, []string{"version", "captured_at"})).Create(&header).Error; err != nil {
+			return err
+		}
+		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&windowRow{}).Error; err != nil {
+			return err
+		}
+		return writeSnapshotTreeTx(tx, snapshot)
+	}); err != nil {
+		return err
+	}
+	count, err := sessionCount(dbPath)
+	if err != nil || count == 0 {
+		return err
+	}
+	publishObject(dbPath, databaseName)
+	return nil
 }
 
-func writeSessionRows(b *strings.Builder, snapshot *SavedSnapshot) {
-	names := make([]string, 0, len(snapshot.Sessions))
-	for _, session := range snapshot.Sessions {
-		names = append(names, sqlString(session.Name))
-	}
-	fmt.Fprintf(b, "DELETE FROM session_snapshot WHERE name NOT IN (%s);\n", strings.Join(names, ", "))
+func writeSnapshotTreeTx(tx *gorm.DB, snapshot *SavedSnapshot) error {
 	if len(snapshot.Sessions) == 0 {
-		return
+		return tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&sessionRow{}).Error
 	}
-	b.WriteString("INSERT INTO session_snapshot(name, position, active_window_position, last_accessed) VALUES\n")
-	for position, session := range snapshot.Sessions {
-		if position > 0 {
-			b.WriteString(",\n")
+	keepNames := make(map[string]bool, len(snapshot.Sessions))
+	for _, s := range snapshot.Sessions {
+		keepNames[s.Name] = true
+	}
+	var existing []sessionRow
+	if err := tx.Find(&existing).Error; err != nil {
+		return err
+	}
+	var dropIDs []any
+	for _, r := range existing {
+		if !keepNames[r.Name] {
+			dropIDs = append(dropIDs, r.ID)
 		}
-		fmt.Fprintf(b, "(%s, %d, %d, %s)",
-			sqlString(session.Name),
-			position,
-			session.ActiveWindowPosition,
-			sqlIntOrNull(session.LastAccessed),
-		)
 	}
-	b.WriteString("\nON CONFLICT(name) DO UPDATE SET position = excluded.position, " +
-		"active_window_position = excluded.active_window_position, last_accessed = excluded.last_accessed;\n")
+	if len(dropIDs) > 0 {
+		if err := tx.Clauses(orm.IN("id", dropIDs...)).Delete(&sessionRow{}).Error; err != nil {
+			return err
+		}
+	}
+	for pos, s := range snapshot.Sessions {
+		if err := upsertSessionAndChildrenTx(tx, pos, s); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func writeWindowRows(b *strings.Builder, snapshot *SavedSnapshot) {
-	first := true
-	for _, session := range snapshot.Sessions {
-		for position, window := range session.Windows {
-			if first {
-				b.WriteString("INSERT INTO window_snapshot(session_id, position, name, layout, active_pane_position) VALUES\n")
-				first = false
-			} else {
-				b.WriteString(",\n")
+func upsertSessionAndChildrenTx(tx *gorm.DB, pos int, s SessionSnapshot) error {
+	row := sessionRow{
+		Name:                 s.Name,
+		Position:             pos,
+		ActiveWindowPosition: s.ActiveWindowPosition,
+		LastAccessed:         intPtrOrNil(s.LastAccessed),
+	}
+	if err := tx.Clauses(orm.Upsert(
+		[]string{"name"},
+		[]string{"position", "active_window_position", "last_accessed"},
+	)).Create(&row).Error; err != nil {
+		return err
+	}
+	var saved sessionRow
+	if err := tx.Clauses(orm.Eq("name", s.Name)).First(&saved).Error; err != nil {
+		return err
+	}
+	for wPos, w := range s.Windows {
+		wRow := windowRow{
+			SessionID:          saved.ID,
+			Position:           wPos,
+			Name:               w.Name,
+			Layout:             w.Layout,
+			ActivePanePosition: w.ActivePanePosition,
+		}
+		if err := tx.Create(&wRow).Error; err != nil {
+			return err
+		}
+		for pPos, p := range w.Panes {
+			pRow := paneRow{
+				WindowID:     wRow.ID,
+				Position:     pPos,
+				CWD:          p.CWD,
+				Kind:         p.Kind,
+				ResumeID:     strPtrOrNil(p.ResumeID),
+				CodexProfile: strPtrOrNil(p.CodexProfile),
+				Screen:       strPtrOrNil(p.Screen),
+				HarnessID:    strPtrOrNil(p.HarnessSessionID),
+				Worktree:     strPtrOrNil(p.Worktree),
+				ScratchDir:   strPtrOrNil(p.ScratchDir),
+				Leases:       leasesPtrOrNil(p.Leases),
+				PeerID:       strPtrOrNil(p.PeerID),
 			}
-			fmt.Fprintf(b, "((SELECT id FROM session_snapshot WHERE name = %s), %d, %s, %s, %d)",
-				sqlString(session.Name),
-				position,
-				sqlString(window.Name),
-				sqlString(window.Layout),
-				window.ActivePanePosition,
-			)
-		}
-	}
-	if !first {
-		b.WriteString(";\n")
-	}
-}
-
-func writePaneRows(b *strings.Builder, snapshot *SavedSnapshot) {
-	first := true
-	for _, session := range snapshot.Sessions {
-		for windowPosition, window := range session.Windows {
-			for position, pane := range window.Panes {
-				if first {
-					b.WriteString("INSERT INTO pane_snapshot(window_id, position, cwd, kind, resume_id, codex_profile, screen, " +
-						"harness_session_id, worktree, scratch_dir, leases, peer_id) VALUES\n")
-					first = false
-				} else {
-					b.WriteString(",\n")
-				}
-				fmt.Fprintf(b, "(%s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-					windowIDSQL(session.Name, windowPosition),
-					position,
-					sqlString(pane.CWD),
-					sqlString(pane.Kind),
-					sqlTextOrNull(pane.ResumeID),
-					sqlTextOrNull(pane.CodexProfile),
-					sqlTextOrNull(pane.Screen),
-					sqlTextOrNull(pane.HarnessSessionID),
-					sqlTextOrNull(pane.Worktree),
-					sqlTextOrNull(pane.ScratchDir),
-					sqlLeasesOrNull(pane.Leases),
-					sqlTextOrNull(pane.PeerID),
-				)
+			if err := tx.Create(&pRow).Error; err != nil {
+				return err
 			}
 		}
 	}
-	if !first {
-		b.WriteString(";\n")
-	}
-}
-
-func windowIDSQL(sessionName string, position int) string {
-	return fmt.Sprintf("(SELECT w.id FROM window_snapshot AS w JOIN session_snapshot AS s ON s.id = w.session_id WHERE s.name = %s AND w.position = %d)",
-		sqlString(sessionName), position)
+	return nil
 }
 
 func readSavedSnapshot(dbPath string) (*SavedSnapshot, error) {
@@ -233,31 +270,39 @@ func readSavedSnapshot(dbPath string) (*SavedSnapshot, error) {
 }
 
 func readHeader(dbPath string) (int, int64, bool, error) {
-	var rows []struct {
-		Version    int   `json:"version"`
-		CapturedAt int64 `json:"captured_at"`
-	}
-	if err := sqliteQueryJSON(dbPath, "SELECT version, captured_at FROM saved_snapshot WHERE id = 1", &rows); err != nil {
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
 		return 0, 0, false, fmt.Errorf("Unable to read saved sessions: %w", err)
 	}
-	if len(rows) == 0 {
+	defer func() { _ = orm.Close(db) }()
+	var row savedSnapshotDBRow
+	err = db.Clauses(orm.Eq("id", 1)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return 0, 0, false, nil
 	}
-	return rows[0].Version, rows[0].CapturedAt, true, nil
+	if err != nil {
+		return 0, 0, false, fmt.Errorf("Unable to read saved sessions: %w", err)
+	}
+	return row.Version, row.CapturedAt, true, nil
 }
 
 func readSessions(dbPath string) ([]SessionSnapshot, error) {
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("Unable to read saved sessions: %w", err)
+	}
+	defer func() { _ = orm.Close(db) }()
+
 	var sessions []sessionRow
-	if err := sqliteQueryJSON(dbPath, "SELECT id, name, last_accessed, active_window_position FROM session_snapshot ORDER BY position, id", &sessions); err != nil {
+	if err := db.Clauses(orm.OrderAsc("position", "id")).Limit(500).Find(&sessions).Error; err != nil {
 		return nil, fmt.Errorf("Unable to read saved sessions: %w", err)
 	}
 	var windows []windowRow
-	if err := sqliteQueryJSON(dbPath, "SELECT id, session_id, name, layout, active_pane_position FROM window_snapshot ORDER BY session_id, position", &windows); err != nil {
+	if err := db.Clauses(orm.OrderAsc("session_id", "position")).Limit(2000).Find(&windows).Error; err != nil {
 		return nil, fmt.Errorf("Unable to read saved sessions: %w", err)
 	}
 	var panes []paneRow
-	if err := sqliteQueryJSON(dbPath, "SELECT window_id, cwd, kind, resume_id, codex_profile, screen, "+
-		"harness_session_id, worktree, scratch_dir, leases, peer_id FROM pane_snapshot ORDER BY window_id, position", &panes); err != nil {
+	if err := db.Clauses(orm.OrderAsc("window_id", "position")).Limit(5000).Find(&panes).Error; err != nil {
 		return nil, fmt.Errorf("Unable to read saved sessions: %w", err)
 	}
 	panesByWindow := map[int64][]PaneSnapshot{}
@@ -317,27 +362,29 @@ func deref(value *string) string {
 }
 
 func sessionCount(dbPath string) (int, error) {
-	var rows []struct {
-		N int `json:"n"`
-	}
-	if err := sqliteQueryJSON(dbPath, "SELECT COUNT(*) AS n FROM session_snapshot", &rows); err != nil {
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
 		return 0, err
 	}
-	if len(rows) == 0 {
-		return 0, nil
+	defer func() { _ = orm.Close(db) }()
+	var n int64
+	if err := db.Model(&sessionRow{}).Count(&n).Error; err != nil {
+		return 0, err
 	}
-	return rows[0].N, nil
+	return int(n), nil
 }
 
-// snapshotSaved reports whether any snapshot, captured or imported, was saved.
 func snapshotSaved(dbPath string) (bool, error) {
-	var rows []struct {
-		N int `json:"n"`
-	}
-	if err := sqliteQueryJSON(dbPath, "SELECT COUNT(*) AS n FROM saved_snapshot", &rows); err != nil {
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
 		return false, err
 	}
-	return len(rows) > 0 && rows[0].N > 0, nil
+	defer func() { _ = orm.Close(db) }()
+	var n int64
+	if err := db.Model(&savedSnapshotDBRow{}).Count(&n).Error; err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 func ensure(dbPath string) error {
@@ -350,9 +397,6 @@ func ensure(dbPath string) error {
 	return upgradePaneSnapshot(dbPath)
 }
 
-// preferLocalSnapshot returns true when the local durable mirror holds a
-// snapshot captured strictly later than the remote s3 copy (or when the remote
-// copy has no snapshot header at all).
 func preferLocalSnapshot(localPath, remotePath string) bool {
 	_, localAt, localHas, localErr := readHeader(localPath)
 	if localErr != nil || !localHas {
@@ -365,45 +409,25 @@ func preferLocalSnapshot(localPath, remotePath string) bool {
 	return localAt > remoteAt
 }
 
-func sqlIntOrNull(value int64) string {
-	if value == 0 {
-		return "NULL"
-	}
-	return strconv.FormatInt(value, 10)
-}
-
-func sqlTextOrNull(value string) string {
-	if value == "" {
-		return "NULL"
-	}
-	return sqlString(value)
-}
-
-// sqlLeasesOrNull stores no leases as NULL, so a pane outside the harness and
-// a Session that held none read back the same.
-func sqlLeasesOrNull(leases []Lease) string {
-	if len(leases) == 0 {
-		return "NULL"
-	}
-	data, _ := json.Marshal(leases)
-	return sqlString(string(data))
-}
-
-func sqlString(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
-}
-
-func execSQL(dbPath, sql string) error {
-	if err := sqliteExec(dbPath, sql); err != nil {
-		return err
-	}
-	count, err := sessionCount(dbPath)
-	if err != nil {
-		return err
-	}
-	if count == 0 {
+func intPtrOrNil(v int64) *int64 {
+	if v == 0 {
 		return nil
 	}
-	publishObject(dbPath, databaseName)
-	return nil
+	return &v
+}
+
+func strPtrOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func leasesPtrOrNil(leases []Lease) *string {
+	if len(leases) == 0 {
+		return nil
+	}
+	data, _ := json.Marshal(leases)
+	s := string(data)
+	return &s
 }

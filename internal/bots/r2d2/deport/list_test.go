@@ -1,8 +1,6 @@
 package deport
 
 import (
-	"bytes"
-	"os"
 	"strings"
 	"testing"
 )
@@ -64,24 +62,17 @@ func TestListShowsAPortWithNoProcess(t *testing.T) {
 }
 
 func TestLiveInternalPortStaysUp(t *testing.T) {
-	before, err := os.ReadFile("/proc/net/tcp")
-	if err != nil {
-		t.Skip(err.Error())
+	// Deterministic fake /proc/net fixture instead of reading host /proc/net/tcp (TS-2, TS-7).
+	root := t.TempDir()
+	writeTable(t, root, "tcp", tcpHeader+listenLine("0035", 53))
+	writeProcess(t, root, 5300, 5300, "socket:[53]", "systemd-resolved\x00")
+	k := &signalLog{alive: map[int]bool{5300: true}}
+	out, errb, code := runFake(t, root, k, "53")
+	if code != 2 || out != "" || !strings.Contains(errb, "53 is not a safe external port") {
+		t.Fatalf("code %d out %q err %q", code, out, errb)
 	}
-	if !strings.Contains(string(before), ":0035 ") {
-		t.Skip("port 53 is not listening")
-	}
-	var out, errb bytes.Buffer
-	code := Run([]string{"53"}, &out, &errb)
-	after, err := os.ReadFile("/proc/net/tcp")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code != 2 || out.Len() != 0 || !strings.Contains(errb.String(), "53 is not a safe external port") {
-		t.Fatalf("code %d out %q err %q", code, out.String(), errb.String())
-	}
-	if !strings.Contains(string(after), ":0035 ") {
-		t.Fatal("port 53 disappeared")
+	if len(k.sigs) != 0 || !k.alive[5300] {
+		t.Fatalf("internal port 53 process received signals: %v", k.sigs)
 	}
 }
 

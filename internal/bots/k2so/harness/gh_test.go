@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // fakeGH is the gh on the broker's PATH. It prints its arguments, whether

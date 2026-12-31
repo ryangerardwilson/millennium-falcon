@@ -48,3 +48,11 @@ Reload the running R-3X music daemon after installing a new `mf` binary:
 ```sh
 mf r3x reload
 ```
+
+## Rollback
+
+Roll back `bots/c3po/site` (`ryangerardwilson.com`) on the Nebula host:
+
+```sh
+nebula run rollback rgw
+```

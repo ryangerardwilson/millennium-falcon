@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 // vimRoots are the editor config tesseract owns. View, undo, and swap files
@@ -63,15 +62,12 @@ func snapshotVim(out io.Writer, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	statements := []string{"DELETE FROM tool_file WHERE tool = " + appdb.Quote("vim")}
-	for _, path := range sortedFilePaths(files) {
-		statements = append(statements, insertFileSQL(path, files[path]))
-	}
 	store, err := Open()
 	if err != nil {
 		return err
 	}
-	if err := store.write(statements, errOut); err != nil {
+	defer func() { _ = store.Close() }()
+	if err := store.ReplaceVimFiles(files, errOut); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "vim: %d files\n", len(files))
@@ -111,9 +107,8 @@ func loadVim() ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
-	var files []File
-	err = appdb.QueryJSON(store.path, "SELECT tool, path, body FROM tool_file WHERE tool = 'vim' ORDER BY path", &files)
-	return files, err
+	defer func() { _ = store.Close() }()
+	return store.LoadVimFiles()
 }
 
 func readVim(home string) (map[string]string, error) {
@@ -180,10 +175,6 @@ func vimPath(rel string) bool {
 		return true
 	}
 	return false
-}
-
-func insertFileSQL(path, body string) string {
-	return "INSERT INTO tool_file (tool, path, body) VALUES (" + appdb.Quote("vim") + ", " + appdb.Quote(path) + ", " + appdb.Quote(body) + ")"
 }
 
 func sortedFilePaths(files map[string]string) []string {

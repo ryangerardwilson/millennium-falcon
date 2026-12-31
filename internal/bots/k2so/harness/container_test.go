@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // fakeContainer is docker, podman, and supabase on the broker's PATH. It

@@ -1,48 +1,47 @@
 package tool
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
 
+	"gorm.io/gorm"
+
 	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
 const databaseName = "tesseract-tools"
 
-// tool_setting holds one row per tool and name: theme, vim_mode,
-// terminal_theme, sidebar, memory, and prompt_bg for grok, theme, tui, and permission
-// mode for claude, theme for codex, and color scheme, screen mode, and permission
-// mode for agy.
-const settingModel = "model tool_setting\n" +
-	"  id integer primary key\n" +
-	"  tool text not null\n" +
-	"  name text not null\n" +
-	"  value text not null\n" +
-	"  check (tool in ('grok', 'claude', 'codex', 'agy'))\n" +
-	"  index tool_setting_name unique tool name\n"
+type toolSettingRow struct {
+	ID    int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Tool  string `gorm:"column:tool;not null;uniqueIndex:tool_setting_name,priority:1;check:tool_setting_tool_chk,tool in ('grok', 'claude', 'codex', 'agy')"`
+	Name  string `gorm:"column:name;not null;uniqueIndex:tool_setting_name,priority:2"`
+	Value string `gorm:"column:value;not null"`
+}
 
-// tool_binding holds one row per codex scope and action, with the chords as
-// a JSON array. The id keeps file order. The check still admits claude so an
-// older file opens; Open deletes those rows, since claude/keybindings.json in
-// git is the source.
-const bindingModel = "model tool_binding\n" +
-	"  id integer primary key\n" +
-	"  tool text not null\n" +
-	"  scope text not null\n" +
-	"  key text not null\n" +
-	"  value text not null\n" +
-	"  check (tool in ('claude', 'codex'))\n" +
-	"  index tool_binding_key unique tool scope key\n"
+func (toolSettingRow) TableName() string { return "tool_setting" }
 
-// tool_file holds one Vim file. The path is relative to the home directory.
-const fileModel = "model tool_file\n" +
-	"  tool text not null\n" +
-	"  path text not null\n" +
-	"  body text not null\n" +
-	"  check (tool in ('vim'))\n" +
-	"  index tool_file_path unique tool path\n"
+type toolBindingRow struct {
+	ID    int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Tool  string `gorm:"column:tool;not null;uniqueIndex:tool_binding_key,priority:1;check:tool_binding_tool_chk,tool in ('claude', 'codex')"`
+	Scope string `gorm:"column:scope;not null;uniqueIndex:tool_binding_key,priority:2"`
+	Key   string `gorm:"column:key;not null;uniqueIndex:tool_binding_key,priority:3"`
+	Value string `gorm:"column:value;not null"`
+}
+
+func (toolBindingRow) TableName() string { return "tool_binding" }
+
+type toolFileRow struct {
+	ID   int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Tool string `gorm:"column:tool;not null;uniqueIndex:tool_file_path,priority:1;check:tool_file_tool_chk,tool in ('vim')"`
+	Path string `gorm:"column:path;not null;uniqueIndex:tool_file_path,priority:2"`
+	Body string `gorm:"column:body;not null"`
+}
+
+func (toolFileRow) TableName() string { return "tool_file" }
 
 // Record is the whole tool record.
 type Record struct {
@@ -90,73 +89,136 @@ func (st state) empty() bool {
 	return len(st.settings) == 0 && len(st.bindings) == 0
 }
 
-// Store is the opened tesseract-tools database.
+// toolOp is one typed mutation executed inside a single Store transaction.
+type toolOp func(tx *gorm.DB) error
+
+// Store is the opened tesseract-tools database accessed via internal/core/orm.
 type Store struct {
 	path string
+	db   *gorm.DB
 }
 
-// Open prepares the database. A missing local file is fetched from s3 first.
-// Claude binding rows left from before keybindings.json moved into git are
-// deleted, and the file is published again so the backup loses them too.
+// Open prepares the database with versioned migrations and cleans up retired claude bindings.
 func Open() (*Store, error) {
-	path := appdb.File(databaseName)
-	if err := appdb.Prepare(path, databaseName, settingModel+"\n"+bindingModel+"\n"+fileModel); err != nil {
+	db, path, err := appdb.OpenORM(databaseName,
+		orm.Migration{
+			Version: "001_tool_tables",
+			Apply: func(tx *gorm.DB) error {
+				if err := tx.AutoMigrate(&toolSettingRow{}, &toolBindingRow{}, &toolFileRow{}); err != nil {
+					return err
+				}
+				return widenToolCheckTx(tx)
+			},
+		},
+	)
+	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", databaseName, err)
 	}
-	if err := widenToolCheck(path); err != nil {
-		return nil, fmt.Errorf("open %s: %w", databaseName, err)
-	}
-	store := &Store{path: path}
-	var rows []struct {
-		N int `json:"n"`
-	}
-	if err := appdb.QueryJSON(path, "SELECT COUNT(*) AS n FROM tool_binding WHERE tool = 'claude'", &rows); err != nil {
+	store := &Store{path: path, db: db}
+	var claudeBindings int64
+	if err := db.Model(&toolBindingRow{}).Clauses(orm.Eq("tool", "claude")).Count(&claudeBindings).Error; err != nil {
+		_ = orm.Close(db)
 		return nil, err
 	}
-	if len(rows) > 0 && rows[0].N > 0 {
-		if err := store.write([]string{"DELETE FROM tool_binding WHERE tool = 'claude'"}, os.Stderr); err != nil {
+	if claudeBindings > 0 {
+		if err := store.applyOps([]toolOp{func(tx *gorm.DB) error {
+			return tx.Clauses(orm.Eq("tool", "claude")).Delete(&toolBindingRow{}).Error
+		}}, os.Stderr); err != nil {
+			_ = orm.Close(db)
 			return nil, err
 		}
 	}
 	return store, nil
 }
 
-// Load reads the whole record, settings by tool and name, bindings in id
-// order.
-func (s *Store) Load() (Record, error) {
-	var record Record
-	if err := appdb.QueryJSON(s.path, "SELECT tool, name, value FROM tool_setting ORDER BY tool, name", &record.Settings); err != nil {
-		return record, err
-	}
-	err := appdb.QueryJSON(s.path, "SELECT tool, scope, key, value FROM tool_binding ORDER BY id", &record.Bindings)
-	return record, err
-}
-
-// write runs the statements in one transaction and then publishes the file.
-// A failed put is reported on errOut and keeps the local write.
-func (s *Store) write(statements []string, errOut io.Writer) error {
-	if len(statements) == 0 {
+// Close releases the underlying SQLite connection handle.
+func (s *Store) Close() error {
+	if s == nil {
 		return nil
 	}
-	sql := "BEGIN IMMEDIATE;\n" + strings.Join(statements, ";\n") + ";\nCOMMIT;\n"
-	if err := appdb.Exec(s.path, sql); err != nil {
+	return orm.Close(s.db)
+}
+
+// Load reads the whole record, settings by tool and name, bindings in id order.
+func (s *Store) Load() (Record, error) {
+	var record Record
+	var sRows []toolSettingRow
+	if err := s.db.Clauses(orm.OrderAsc("tool", "name")).Limit(1000).Find(&sRows).Error; err != nil {
+		return record, err
+	}
+	for _, r := range sRows {
+		record.Settings = append(record.Settings, Setting{Tool: r.Tool, Name: r.Name, Value: r.Value})
+	}
+	var bRows []toolBindingRow
+	if err := s.db.Clauses(orm.OrderAsc("id")).Limit(1000).Find(&bRows).Error; err != nil {
+		return record, err
+	}
+	for _, r := range bRows {
+		record.Bindings = append(record.Bindings, Binding{Tool: r.Tool, Scope: r.Scope, Key: r.Key, Value: r.Value})
+	}
+	return record, nil
+}
+
+func (s *Store) LoadVimFiles() ([]File, error) {
+	var rows []toolFileRow
+	if err := s.db.Clauses(orm.Eq("tool", "vim"), orm.OrderAsc("path")).Limit(1000).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]File, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, File{Tool: r.Tool, Path: r.Path, Body: r.Body})
+	}
+	return out, nil
+}
+
+func (s *Store) ReplaceVimFiles(files map[string]string, errOut io.Writer) error {
+	return s.applyOps([]toolOp{func(tx *gorm.DB) error {
+		if err := tx.Clauses(orm.Eq("tool", "vim")).Delete(&toolFileRow{}).Error; err != nil {
+			return err
+		}
+		for _, path := range sortedFilePaths(files) {
+			row := toolFileRow{Tool: "vim", Path: path, Body: files[path]}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}}, errOut)
+}
+
+func (s *Store) applyOps(ops []toolOp, errOut io.Writer) error {
+	if len(ops) == 0 {
+		return nil
+	}
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		for _, op := range ops {
+			if err := op(tx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	s.publish(errOut)
 	return nil
 }
 
-// publish copies the file to s3 when the record holds at least one row.
 func (s *Store) publish(errOut io.Writer) {
-	var rows []struct {
-		N int `json:"n"`
-	}
-	query := "SELECT (SELECT COUNT(*) FROM tool_setting) + (SELECT COUNT(*) FROM tool_binding) + (SELECT COUNT(*) FROM tool_file) AS n"
-	if err := appdb.QueryJSON(s.path, query, &rows); err != nil {
+	var sCount, bCount, fCount int64
+	if err := s.db.Model(&toolSettingRow{}).Count(&sCount).Error; err != nil {
 		fmt.Fprintln(errOut, err)
 		return
 	}
-	if len(rows) == 0 || rows[0].N == 0 {
+	if err := s.db.Model(&toolBindingRow{}).Count(&bCount).Error; err != nil {
+		fmt.Fprintln(errOut, err)
+		return
+	}
+	if err := s.db.Model(&toolFileRow{}).Count(&fCount).Error; err != nil {
+		fmt.Fprintln(errOut, err)
+		return
+	}
+	if sCount+bCount+fCount == 0 {
 		return
 	}
 	if err := appdb.PublishObject(s.path, databaseName); err != nil {
@@ -164,62 +226,74 @@ func (s *Store) publish(errOut io.Writer) {
 	}
 }
 
-// replaceSQL replaces every row of tool with st.
-func replaceSQL(tool string, st state) []string {
-	statements := []string{
-		"DELETE FROM tool_setting WHERE tool = " + appdb.Quote(tool),
-		"DELETE FROM tool_binding WHERE tool = " + appdb.Quote(tool),
-	}
-	for _, name := range sortedNames(st.settings) {
-		statements = append(statements, setSettingSQL(tool, name, st.settings[name]))
-	}
-	for _, row := range st.bindings {
-		statements = append(statements, setBindingSQL(row))
-	}
-	return statements
-}
-
-func setSettingSQL(tool, name, value string) string {
-	return "INSERT INTO tool_setting (tool, name, value) VALUES (" + appdb.Quote(tool) + ", " + appdb.Quote(name) + ", " +
-		appdb.Quote(value) + ") ON CONFLICT(tool, name) DO UPDATE SET value = excluded.value"
-}
-
-// setBindingSQL keeps an existing row's id, so a rebound key keeps its place.
-func setBindingSQL(row Binding) string {
-	return "INSERT INTO tool_binding (tool, scope, key, value) VALUES (" + appdb.Quote(row.Tool) + ", " + appdb.Quote(row.Scope) + ", " +
-		appdb.Quote(row.Key) + ", " + appdb.Quote(row.Value) + ") ON CONFLICT(tool, scope, key) DO UPDATE SET value = excluded.value"
-}
-
-func deleteBindingSQL(tool, scope, key string) string {
-	return "DELETE FROM tool_binding WHERE tool = " + appdb.Quote(tool) + " AND scope = " + appdb.Quote(scope) + " AND key = " + appdb.Quote(key)
-}
-
-// widenToolCheck rebuilds tool_setting when an older record still refuses agy.
-// Prepare adds missing columns and does not change a CHECK constraint.
-func widenToolCheck(path string) error {
-	var rows []struct {
-		SQL string `json:"sql"`
-	}
-	if err := appdb.QueryJSON(path, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tool_setting'", &rows); err != nil {
-		return err
-	}
-	if len(rows) == 0 || strings.Contains(rows[0].SQL, "'agy'") {
+func replaceToolOp(tool string, st state) toolOp {
+	return func(tx *gorm.DB) error {
+		if err := tx.Clauses(orm.Eq("tool", tool)).Delete(&toolSettingRow{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Clauses(orm.Eq("tool", tool)).Delete(&toolBindingRow{}).Error; err != nil {
+			return err
+		}
+		for _, name := range sortedNames(st.settings) {
+			if err := setSettingOp(tool, name, st.settings[name])(tx); err != nil {
+				return err
+			}
+		}
+		for _, row := range st.bindings {
+			if err := setBindingOp(row)(tx); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
-	for _, stmt := range []string{
-		`CREATE TABLE tool_setting_agy (
-  id INTEGER PRIMARY KEY,
-  tool TEXT NOT NULL,
-  name TEXT NOT NULL,
-  value TEXT NOT NULL,
-  CHECK (tool in ('grok', 'claude', 'codex', 'agy'))
-)`,
-		`INSERT INTO tool_setting_agy (id, tool, name, value) SELECT id, tool, name, value FROM tool_setting`,
-		`DROP TABLE tool_setting`,
-		`ALTER TABLE tool_setting_agy RENAME TO tool_setting`,
-		`CREATE UNIQUE INDEX tool_setting_name ON tool_setting(tool, name)`,
-	} {
-		if err := appdb.Exec(path, stmt); err != nil {
+}
+
+func setSettingOp(tool, name, value string) toolOp {
+	return func(tx *gorm.DB) error {
+		row := toolSettingRow{Tool: tool, Name: name, Value: value}
+		return tx.Clauses(orm.Upsert([]string{"tool", "name"}, []string{"value"})).Create(&row).Error
+	}
+}
+
+func setBindingOp(row Binding) toolOp {
+	return func(tx *gorm.DB) error {
+		rec := toolBindingRow{Tool: row.Tool, Scope: row.Scope, Key: row.Key, Value: row.Value}
+		return tx.Clauses(orm.Upsert([]string{"tool", "scope", "key"}, []string{"value"})).Create(&rec).Error
+	}
+}
+
+func deleteBindingOp(tool, scope, key string) toolOp {
+	return func(tx *gorm.DB) error {
+		return tx.Clauses(orm.Eq("tool", tool), orm.Eq("scope", scope), orm.Eq("key", key)).Delete(&toolBindingRow{}).Error
+	}
+}
+
+func widenToolCheckTx(tx *gorm.DB) error {
+	var row struct {
+		SQL string `gorm:"column:sql"`
+	}
+	err := tx.Table("sqlite_master").
+		Select("sql").
+		Clauses(orm.Eq("type", "table"), orm.Eq("name", "tool_setting")).
+		First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil || strings.Contains(row.SQL, "'agy'") {
+		return err
+	}
+	var existing []toolSettingRow
+	if err := tx.Limit(1000).Find(&existing).Error; err != nil {
+		return err
+	}
+	if err := tx.Migrator().DropTable(&toolSettingRow{}); err != nil {
+		return err
+	}
+	if err := tx.AutoMigrate(&toolSettingRow{}); err != nil {
+		return err
+	}
+	for _, r := range existing {
+		if err := tx.Create(&r).Error; err != nil {
 			return err
 		}
 	}

@@ -7,8 +7,8 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // taskRequest is a Session on another repo that a Session asks for: c3po

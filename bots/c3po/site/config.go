@@ -12,11 +12,12 @@ type config struct {
 	DatabaseURL string
 	Origin      string
 	MediaDir    string
+	AppEnv      string
 	Secure      bool
 }
 
 func loadConfig() (config, error) {
-	candidates := []string{"config.env", "../config.env", "../../config.env"}
+	candidates := []string{"config.env", "../config.env", "../../config.env", "config.env.example"}
 	if path := strings.TrimSpace(os.Getenv("SITE_CONFIG")); path != "" {
 		candidates = []string{path}
 	}
@@ -34,6 +35,7 @@ func loadConfig() (config, error) {
 		DatabaseURL: first(os.Getenv("DATABASE_URL"), vals["DATABASE_URL"]),
 		Origin:      strings.TrimRight(first(os.Getenv("PUBLIC_ORIGIN"), vals["PUBLIC_ORIGIN"], "http://127.0.0.1:8080"), "/"),
 		MediaDir:    first(os.Getenv("MEDIA_DIR"), vals["MEDIA_DIR"], "data/media"),
+		AppEnv:      first(os.Getenv("APP_ENV"), vals["APP_ENV"], "local"),
 	}
 	if cfg.DatabaseURL == "" {
 		return config{}, errors.New("DATABASE_URL is required")
@@ -59,9 +61,9 @@ func parseEnv(text string) map[string]string {
 }
 
 func first(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return strings.TrimSpace(value)
+	for _, v := range values {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
 		}
 	}
 	return ""

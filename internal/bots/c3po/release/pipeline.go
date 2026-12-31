@@ -11,30 +11,32 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ryangerardwilson/millennium-falcon/internal/bots/c3po/contract"
 	coreconfig "github.com/ryangerardwilson/millennium-falcon/internal/core/config"
 	"github.com/ryangerardwilson/millennium-falcon/internal/core/paths"
 )
 
-// ReleasePayload is sent to ryangerardwilson.com POST /api/v1/releases.
-type ReleasePayload struct {
-	Slug         string   `json:"slug,omitempty"`
-	DateKey      string   `json:"date_key"`
-	Title        string   `json:"title"`
-	Subtitle     string   `json:"subtitle"`
-	Body         string   `json:"body"`
-	Tags         []string `json:"tags"`
-	Repos        []string `json:"repos"`
-	Minutes      int      `json:"minutes,omitempty"`
-	Status       string   `json:"status"`
-	SourceDigest string   `json:"source_digest,omitempty"`
-}
+// ReleaseStatus enumerates allowed publish statuses (TY-7).
+type ReleaseStatus string
 
-// PublishedRelease is the minimal site response needed by the pipeline.
-type PublishedRelease struct {
-	Slug   string `json:"slug"`
-	Title  string `json:"title"`
-	Status string `json:"status"`
-}
+const (
+	StatusDraft     ReleaseStatus = "draft"
+	StatusPublished ReleaseStatus = "published"
+)
+
+// SelectionDecision enumerates Stage 1 selector outcomes (TY-7).
+type SelectionDecision string
+
+const (
+	DecisionPublish SelectionDecision = "publish"
+	DecisionSkip    SelectionDecision = "skip"
+)
+
+// ReleasePayload aliases the OpenAPI-generated Release wire contract (AP-8, TY-9).
+type ReleasePayload = contract.Release
+
+// PublishedRelease aliases the OpenAPI-generated Release wire contract (AP-8, TY-9).
+type PublishedRelease = contract.Release
 
 // Publisher abstracts the ryangerardwilson.com admin API for testing.
 type Publisher interface {

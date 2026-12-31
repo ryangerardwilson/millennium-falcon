@@ -34,6 +34,9 @@ const (
 // rememberRuntime appends one run to the local journal and wakes the
 // detached worker. The command opens neither the runtime sqlite nor the
 // s3 backup. A missing runtime copy wakes a restore instead.
+// PF-2: serves the < 15 ms p95 r2d2 CLI dispatch budget; source of truth is
+// the runtime sqlite plus unflushed usage.json batches; process death before
+// addLocal completes drops only the current invocation's counter increment.
 func rememberRuntime(feature, actor, day string, okAdd int, last int64) error {
 	if err := addLocal(feature, actor, day, okAdd, last); err != nil {
 		return err

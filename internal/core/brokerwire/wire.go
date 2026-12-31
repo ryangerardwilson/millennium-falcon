@@ -1,6 +1,6 @@
-// Package brokerwire is what a process inside a k2so harness sandbox sends to
-// its Session's broker, and how the broker answers. A connection carries one
-// request as a JSON line, then frames of output until a frame is done.
+// Package brokerwire is the single wire contract between a process inside a
+// k2so harness sandbox and its Session's broker (TY-1). A connection carries
+// one request as a JSON line, then frames of output until a frame is done.
 package brokerwire
 
 import (
@@ -15,17 +15,21 @@ import (
 
 const (
 	// SocketEnv names the broker socket inside a sandbox.
-	SocketEnv = "K2SO_BROKER"
-	// LegacySocketEnv is accepted during cutover from pre-monorepo sessions.
-	LegacySocketEnv = "C3PO_BROKER"
+	SocketEnv = "C3PO_BROKER"
+	// K2SOSocketEnv is the preferred Millennium Falcon alias accepted by Socket().
+	K2SOSocketEnv = "K2SO_BROKER"
 	// SessionEnv names the Session inside a sandbox.
-	SessionEnv = "K2SO_SESSION"
-	// LegacySessionEnv is accepted during cutover from pre-monorepo sessions.
-	LegacySessionEnv = "C3PO_SESSION"
-	// RootSocketEnv names the broker of an unconfined root-session agent.
-	RootSocketEnv = "K2SO_ROOT_BROKER"
-	// LegacyRootSocketEnv is accepted during cutover from pre-monorepo sessions.
-	LegacyRootSocketEnv = "C3PO_ROOT_BROKER"
+	SessionEnv = "C3PO_SESSION"
+	// K2SOSessionEnv is the preferred Millennium Falcon alias.
+	K2SOSessionEnv = "K2SO_SESSION"
+	// SuperSocketEnv names the broker of an unconfined super-session agent.
+	SuperSocketEnv = "C3PO_SUPER_BROKER"
+	// K2SOSuperSocketEnv is the preferred Millennium Falcon alias.
+	K2SOSuperSocketEnv = "K2SO_SUPER_BROKER"
+	// RootSocketEnv is the earlier name of SuperSocketEnv.
+	RootSocketEnv = "C3PO_ROOT_BROKER"
+	// K2SORootSocketEnv is the preferred Millennium Falcon alias.
+	K2SORootSocketEnv = "K2SO_ROOT_BROKER"
 )
 
 // Request is one thing a sandboxed process asks its broker to do.
@@ -54,19 +58,21 @@ func Socket() string {
 	if sock := os.Getenv(SocketEnv); sock != "" {
 		return sock
 	}
-	return os.Getenv(LegacySocketEnv)
+	return os.Getenv(K2SOSocketEnv)
 }
 
 // PeerSocket is the broker that answers this process's peer commands: the
-// sandbox's broker, or a root-session agent's, or "".
+// sandbox's broker, or a super/root-session agent's, or "".
 func PeerSocket() string {
 	if sock := Socket(); sock != "" {
 		return sock
 	}
-	if sock := os.Getenv(RootSocketEnv); sock != "" {
-		return sock
+	for _, key := range []string{SuperSocketEnv, K2SOSuperSocketEnv, RootSocketEnv, K2SORootSocketEnv} {
+		if sock := os.Getenv(key); sock != "" {
+			return sock
+		}
 	}
-	return os.Getenv(LegacyRootSocketEnv)
+	return ""
 }
 
 // Call sends req to the broker at socket and copies the broker's output to

@@ -32,12 +32,39 @@ Committed secret-free YAML examples live under `config/examples/`:
 
 Point `MF_ROOT` at a temporary directory to run `mf config validate`, `mf config status`, `mf config migrate`, or `mf bootstrap --skip-crypt --skip-restore --skip-skills` without touching `~/.mf`.
 
-## Running the C-3PO Site Locally
+## One-Command Local Development
+
+Start an isolated local workstation config (`MF_ROOT=.dev/mf`), filesystem S3 substitute (`MF_LOCAL_S3_DIR=.dev/s3`), local PostgreSQL database, deterministic synthetic seed, and the C-3PO site server:
+
+```sh
+bash scripts/dev.sh
+```
+
+Validate the isolated local config without starting Postgres:
+
+```sh
+bash scripts/dev.sh --config-only
+```
+
+## Seeding and Resetting the Local C-3PO Site
+
+The C-3PO site binary exposes explicit `migrate`, `seed`, `reset`, and `serve` subcommands. `seed` and `reset` refuse non-local `DATABASE_URL`, non-local `ORIGIN`, or `APP_ENV=production`.
 
 ```sh
 cd bots/c3po/site
 cp config.env.example config.env
-GOWORK=off go run .
+GOWORK=off go run . seed    # idempotent synthetic local dataset
+GOWORK=off go run . serve   # serves http://127.0.0.1:8080
+GOWORK=off go run . reset   # wipes local rows and re-seeds cleanly
 ```
 
-Point `DATABASE_URL` in `config.env` only at a local database; the server migrates and seeds on startup.
+The local seed provisions a deterministic synthetic API key for curl/TUI testing against `http://127.0.0.1:8080`:
+
+```sh
+export C3PO_TOKEN=rgw_local_dev_00000000000000000000000000000000
+curl -H "Authorization: Bearer $C3PO_TOKEN" http://127.0.0.1:8080/api/v1/releases
+```
+
+## Local S3 Substitute
+
+Set `MF_LOCAL_S3_DIR=/tmp/mf-s3` to route `mf config backup` and `mf config restore` to a local filesystem directory instead of Nebula S3.

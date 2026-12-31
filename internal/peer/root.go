@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
@@ -15,8 +16,10 @@ import (
 // adoptRootSession renames a live root session to super when it is the
 // recorded permanent operator session and super is not already live.
 func adoptRootSession(api *tmux.API) error {
-	if _, err := openDB(); err != nil {
+	if db, _, err := openDB(); err != nil {
 		return err
+	} else {
+		_ = orm.Close(db)
 	}
 	if api.HasSession(SuperSessionName) || !api.HasSession("root") {
 		return nil

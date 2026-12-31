@@ -1,33 +1,32 @@
-// Package peer keeps tesseract's managed sessions: the record of which tmux
-// sessions are managed, the row layout rule that makes "abc 3" an address,
-// and the peer id stamped on each pane. k2so owns peers; tesseract owns
-// layout and asks k2so through its CLI.
+// Package peer keeps managed tmux sessions: the record of which tmux sessions
+// are managed, the row layout rule that makes "abc 3" an address, and the peer
+// id stamped on each pane. k2so owns peers; ship core owns layout.
 package peer
 
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
-// databaseName is the fourth tesseract sqlite file, beside tesseract,
-// tesseract-desktop, and tesseract-tools.
 const databaseName = "tesseract-peers"
 
-// A managed session keeps its id while its name stays. kind is work or
-// super; super is the one permanent super session.
-const managedSessionModel = "model managed_session\n" +
-	"  id text primary key\n" +
-	"  name text not null\n" +
-	"  kind text not null\n" +
-	"  created_at integer not null\n" +
-	"  check (kind in ('work', 'super'))\n" +
-	"  check (id <> '' and name <> '')\n" +
-	"  index managed_session_name unique name\n"
+type managedSessionRow struct {
+	ID        string `gorm:"column:id;primaryKey;check:managed_session_nonempty,id <> '' AND name <> ''"`
+	Name      string `gorm:"column:name;not null;uniqueIndex:managed_session_name"`
+	Kind      string `gorm:"column:kind;not null;check:managed_session_kind,kind IN ('work', 'super')"`
+	CreatedAt int64  `gorm:"column:created_at;not null"`
+}
+
+func (managedSessionRow) TableName() string { return "managed_session" }
 
 // Managed is one managed session record.
 type Managed struct {
@@ -37,44 +36,56 @@ type Managed struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
-func openDB() (string, error) {
-	path := appdb.File(databaseName)
-	if err := appdb.Prepare(path, databaseName, managedSessionModel); err != nil {
-		return "", err
-	}
-	if err := migrateOperatorKind(path); err != nil {
-		return "", err
-	}
-	return path, nil
+func openDB() (*gorm.DB, string, error) {
+	return appdb.OpenORM(databaseName,
+		orm.Migration{
+			Version: "001_managed_session",
+			Apply: func(tx *gorm.DB) error {
+				if err := tx.AutoMigrate(&managedSessionRow{}); err != nil {
+					return err
+				}
+				return migrateOperatorKindTx(tx)
+			},
+		},
+	)
 }
 
-// migrateOperatorKind rebuilds managed_session when its check still allows
-// root, and rewrites a root record to super. The check cannot be altered.
-func migrateOperatorKind(path string) error {
-	var rows []struct {
-		SQL string `json:"sql"`
+func migrateOperatorKindTx(tx *gorm.DB) error {
+	var row struct {
+		SQL string `gorm:"column:sql"`
 	}
-	if err := appdb.QueryJSON(path, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'managed_session'", &rows); err != nil {
-		return err
-	}
-	if len(rows) == 0 || !strings.Contains(rows[0].SQL, "'root'") {
+	err := tx.Table("sqlite_master").
+		Select("sql").
+		Clauses(orm.Eq("type", "table"), orm.Eq("name", "managed_session")).
+		First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil
 	}
-	return appdb.Exec(path, "BEGIN IMMEDIATE;\n"+
-		"CREATE TABLE managed_session_new (\n"+
-		"  id TEXT PRIMARY KEY,\n"+
-		"  name TEXT NOT NULL,\n"+
-		"  kind TEXT NOT NULL CHECK (kind IN ('work', 'super')),\n"+
-		"  created_at INTEGER NOT NULL,\n"+
-		"  CHECK (id <> '' AND name <> '')\n"+
-		");\n"+
-		"INSERT INTO managed_session_new(id, name, kind, created_at) "+
-		"SELECT id, CASE WHEN name = 'root' THEN 'super' ELSE name END, "+
-		"CASE WHEN kind = 'root' THEN 'super' ELSE kind END, created_at FROM managed_session;\n"+
-		"DROP TABLE managed_session;\n"+
-		"ALTER TABLE managed_session_new RENAME TO managed_session;\n"+
-		"CREATE UNIQUE INDEX managed_session_name ON managed_session(name);\n"+
-		"COMMIT;")
+	if err != nil || !strings.Contains(row.SQL, "'root'") {
+		return err
+	}
+	var existing []managedSessionRow
+	if err := tx.Limit(1000).Find(&existing).Error; err != nil {
+		return err
+	}
+	if err := tx.Migrator().DropTable(&managedSessionRow{}); err != nil {
+		return err
+	}
+	if err := tx.AutoMigrate(&managedSessionRow{}); err != nil {
+		return err
+	}
+	for _, r := range existing {
+		if r.Name == "root" {
+			r.Name = "super"
+		}
+		if r.Kind == "root" {
+			r.Kind = "super"
+		}
+		if err := tx.Create(&r).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func newID() string {
@@ -83,77 +94,94 @@ func newID() string {
 	return hex.EncodeToString(b)
 }
 
-// record inserts or keeps the managed session name. A name already
-// recorded keeps its id; its kind is updated. An unchanged record is not
-// written or published again.
+func rowToManaged(r managedSessionRow) Managed {
+	return Managed{ID: r.ID, Name: r.Name, Kind: r.Kind, CreatedAt: r.CreatedAt}
+}
+
 func record(name, kind string) (Managed, error) {
 	if m, ok, err := lookup(name); err != nil || ok && m.Kind == kind {
 		return m, err
 	}
-	path, err := openDB()
+	db, path, err := openDB()
 	if err != nil {
 		return Managed{}, err
 	}
-	sql := fmt.Sprintf("INSERT INTO managed_session(id, name, kind, created_at) VALUES (%s, %s, %s, %d) "+
-		"ON CONFLICT(name) DO UPDATE SET kind = excluded.kind",
-		appdb.Quote(newID()), appdb.Quote(name), appdb.Quote(kind), time.Now().Unix())
-	if err := appdb.Exec(path, sql); err != nil {
+	defer func() { _ = orm.Close(db) }()
+
+	row := managedSessionRow{
+		ID:        newID(),
+		Name:      name,
+		Kind:      kind,
+		CreatedAt: time.Now().UTC().Unix(),
+	}
+	if err := db.Clauses(orm.Upsert([]string{"name"}, []string{"kind"})).Create(&row).Error; err != nil {
 		return Managed{}, err
 	}
 	_ = appdb.PublishObject(path, databaseName)
-	m, ok, err := lookup(name)
-	if err == nil && !ok {
-		err = fmt.Errorf("managed session %s was not recorded", name)
+	var saved managedSessionRow
+	if err := db.Clauses(orm.Eq("name", name)).First(&saved).Error; err != nil {
+		return Managed{}, fmt.Errorf("managed session %s was not recorded: %w", name, err)
 	}
-	return m, err
+	return rowToManaged(saved), nil
 }
 
-// lookup is the record for name.
+// lookup queries managed_session directly by name (DA-8).
 func lookup(name string) (Managed, bool, error) {
-	all, err := list()
+	db, _, err := openDB()
 	if err != nil {
 		return Managed{}, false, err
 	}
-	for _, m := range all {
-		if m.Name == name {
-			return m, true, nil
-		}
+	defer func() { _ = orm.Close(db) }()
+	var row managedSessionRow
+	err = db.Clauses(orm.Eq("name", name)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Managed{}, false, nil
 	}
-	return Managed{}, false, nil
+	if err != nil {
+		return Managed{}, false, err
+	}
+	return rowToManaged(row), true, nil
 }
 
-// list is every managed session record, by name.
 func list() ([]Managed, error) {
-	path, err := openDB()
+	db, _, err := openDB()
 	if err != nil {
 		return nil, err
 	}
-	var rows []Managed
-	err = appdb.QueryJSON(path, "SELECT id, name, kind, created_at FROM managed_session ORDER BY name", &rows)
-	return rows, err
+	defer func() { _ = orm.Close(db) }()
+	var rows []managedSessionRow
+	if err := db.Clauses(orm.OrderAsc("name")).Limit(1000).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]Managed, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, rowToManaged(r))
+	}
+	return out, nil
 }
 
-// forget removes the work record for name, so a new session can take the
-// name. The super record is never removed.
 func forget(name string) error {
-	path, err := openDB()
+	db, path, err := openDB()
 	if err != nil {
 		return err
 	}
-	if err := appdb.Exec(path, "DELETE FROM managed_session WHERE kind = 'work' AND name = "+appdb.Quote(name)); err != nil {
+	defer func() { _ = orm.Close(db) }()
+	if err := db.Clauses(orm.Eq("kind", "work"), orm.Eq("name", name)).Delete(&managedSessionRow{}).Error; err != nil {
 		return err
 	}
 	_ = appdb.PublishObject(path, databaseName)
 	return nil
 }
 
-// rename moves a record to a new name, keeping its id.
 func rename(from, to string) error {
-	path, err := openDB()
+	db, path, err := openDB()
 	if err != nil {
 		return err
 	}
-	if err := appdb.Exec(path, "UPDATE managed_session SET name = "+appdb.Quote(to)+" WHERE name = "+appdb.Quote(from)); err != nil {
+	defer func() { _ = orm.Close(db) }()
+	if err := db.Model(&managedSessionRow{}).
+		Clauses(orm.Eq("name", from)).
+		Update("name", to).Error; err != nil {
 		return err
 	}
 	_ = appdb.PublishObject(path, databaseName)

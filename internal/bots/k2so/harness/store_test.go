@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // Task 2.4: a refused Step has exactly one Check, refused; no Error points

@@ -103,7 +103,13 @@ func TestWriteWhileOfflineSavesPendingAndUploadsOnExitWhenOnline(t *testing.T) {
 		if err := os.WriteFile(editedPath, []byte("offline draft\n"), 0o600); err != nil {
 			return err
 		}
-		time.Sleep(80 * time.Millisecond)
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, ok := m.outbox.path("notes.md"); ok && st.puts.Load() >= 1 {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
 		// Should have tried once, persisted to pending, and NOT spammed puts.
 		if st.puts.Load() != 1 {
 			t.Errorf("expected 1 failed live put while offline, got %d", st.puts.Load())

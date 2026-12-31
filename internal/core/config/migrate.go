@@ -74,9 +74,16 @@ func migrateShip(layout paths.Layout, force bool, rep *MigrateReport) error {
 		}
 	}
 	if raw, err := os.ReadFile(filepath.Join(legacyDir, "desks.json")); err == nil {
-		var desks []DeskConfig
-		if json.Unmarshal(raw, &desks) == nil {
-			cfg.Desks = desks
+		var wrapped struct {
+			Desks []DeskConfig `json:"desks"`
+		}
+		if json.Unmarshal(raw, &wrapped) == nil && len(wrapped.Desks) > 0 {
+			cfg.Desks = wrapped.Desks
+		} else {
+			var desks []DeskConfig
+			if json.Unmarshal(raw, &desks) == nil {
+				cfg.Desks = desks
+			}
 		}
 	}
 	if raw, err := os.ReadFile(filepath.Join(legacyDir, "slack.toml")); err == nil {

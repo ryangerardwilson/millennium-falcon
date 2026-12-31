@@ -15,7 +15,7 @@
 <body data-page="{{.Nav}}">
   <canvas id="starfield" aria-hidden="true"></canvas>
   {{if eq .Nav "home"}}
-  <canvas id="falconStage" class="webgl-stage" aria-label="Interactive monochrome 3D pixel-art spacecraft"></canvas>
+  <canvas id="falconStage" class="webgl-stage" tabindex="0" role="img" aria-label="Interactive monochrome 3D pixel-art spacecraft; drag or use arrow keys to rotate"></canvas>
   {{end}}
   <div class="scanline" aria-hidden="true"></div>
   <div class="reading-bar" id="readingBar" aria-hidden="true"></div>
@@ -34,12 +34,13 @@
         </span>
       </a>
       <nav class="nav" aria-label="Primary">
-        <a href="/" class="nav-link{{if eq .Nav "home"}} is-active{{end}}">[home]</a>
-        <a href="/logs" class="nav-link{{if eq .Nav "logs"}} is-active{{end}}">[notes]</a>
-        <a href="/about" class="nav-link{{if eq .Nav "about"}} is-active{{end}}">[about]</a>
+        <a href="/" class="nav-link{{if eq .Nav "home"}} is-active{{end}}"{{if eq .Nav "home"}} aria-current="page"{{end}}>[home]</a>
+        <a href="/logs" class="nav-link{{if eq .Nav "logs"}} is-active{{end}}"{{if eq .Nav "logs"}} aria-current="page"{{end}}>[notes]</a>
+        <a href="/about" class="nav-link{{if eq .Nav "about"}} is-active{{end}}"{{if eq .Nav "about"}} aria-current="page"{{end}}>[about]</a>
         <a href="/rss.xml" class="nav-link">[rss]</a>
         <button type="button" class="nav-btn" id="openScan" title="Search release notes (/)">[search /]</button>
         <button type="button" class="nav-btn nav-btn-warp" id="warpBtn" title="Speed up starfield">[warp]</button>
+        <button type="button" class="nav-btn" id="motionBtn" aria-pressed="false" title="Pause or resume background motion">[motion: on]</button>
       </nav>
     </div>
   </header>
@@ -68,8 +69,8 @@
         <span class="scan-label">// SEARCH RELEASE NOTES</span>
         <button type="button" class="scan-close" data-close-scan>[ESC]</button>
       </div>
-      <input type="search" id="scanInput" class="scan-input" placeholder="> search notes by topic, concept, tag, or repo..." autocomplete="off">
-      <div id="scanResults" class="scan-results"></div>
+      <input type="search" id="scanInput" class="scan-input" aria-label="Search release notes" placeholder="> search notes by topic, concept, tag, or repo..." autocomplete="off">
+      <div id="scanResults" class="scan-results" aria-live="polite"></div>
     </div>
   </div>
 
@@ -221,12 +222,12 @@
     <h1>Daily Engineering Release Notes</h1>
     <p class="archive-lede">Real commits pushed to <code>main</code>, distilled into practical lessons on growing clean software with coding agents.</p>
     <div class="filter-bar">
-      <input type="search" id="archiveSearch" class="filter-input" placeholder="> filter notes by title, concept, tag, or repo..." autocomplete="off">
+      <input type="search" id="archiveSearch" class="filter-input" aria-label="Filter release notes" placeholder="> filter notes by title, concept, tag, or repo..." autocomplete="off">
       {{if .AllTags}}
-      <div class="tag-pills" id="tagPills">
-        <button type="button" class="tag-pill is-active" data-tag="">[all]</button>
+      <div class="tag-pills" id="tagPills" role="group" aria-label="Filter by tag">
+        <button type="button" class="tag-pill is-active" aria-pressed="true" data-tag="">[all]</button>
         {{range .AllTags}}
-        <button type="button" class="tag-pill" data-tag="{{.}}">#{{.}}</button>
+        <button type="button" class="tag-pill" aria-pressed="false" data-tag="{{.}}">#{{.}}</button>
         {{end}}
       </div>
       {{end}}

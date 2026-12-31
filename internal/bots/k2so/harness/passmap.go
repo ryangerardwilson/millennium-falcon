@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/pass"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // passMap prints the operator's credential map, which credential name

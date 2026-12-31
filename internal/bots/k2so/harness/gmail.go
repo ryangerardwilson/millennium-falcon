@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 const gmailWait = 2 * time.Minute

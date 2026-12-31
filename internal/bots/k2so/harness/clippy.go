@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/clippy"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // clippyOp copies req.Stdin to the operator's Wayland clipboard outside the

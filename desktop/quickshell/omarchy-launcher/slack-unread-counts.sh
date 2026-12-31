@@ -14,12 +14,27 @@ if [[ -z "${TESSERACT_DESKS:-}" && ! -r "$desks_file" ]]; then
 fi
 
 command -v "$slk_bin" >/dev/null 2>&1 || [[ -x "$slk_bin" ]] || exit 1
-[[ -r "$desks_file" ]] || {
+cfg_json=''
+if [[ -n "${TESSERACT_DESKS:-}" ]]; then
+  [[ -r "$desks_file" ]] && cfg_json="$(cat "$desks_file")"
+else
+  mf_bin="${MF_BIN:-mf}"
+  if command -v "$mf_bin" >/dev/null 2>&1 || [[ -x "$mf_bin" ]]; then
+    projected="$($mf_bin config desks 2>/dev/null || true)"
+    if [[ -n "$projected" ]] && jq -e '(.desks | type) == "array" and (.desks | length) > 0' >/dev/null 2>&1 <<<"$projected"; then
+      cfg_json="$projected"
+    fi
+  fi
+  if [[ -z "$cfg_json" && -r "$desks_file" ]]; then
+    cfg_json="$(cat "$desks_file")"
+  fi
+fi
+[[ -n "$cfg_json" ]] || {
   printf '%s\n' '{"contract_id":"omarchy_slack_desk_counts","schema_version":2,"ok":true,"updated_at":null,"desks":[]}'
   exit 0
 }
 
-"$slk_bin" slack show | jq -c --slurpfile cfg "$desks_file" '
+"$slk_bin" slack show | jq -c --argjson cfg_obj "$cfg_json" '
   def rows(preset):
     [ .workspaces[]?
       | select(.preset == preset)
@@ -33,7 +48,7 @@ command -v "$slk_bin" >/dev/null 2>&1 || [[ -x "$slk_bin" ]] || exit 1
     end;
   . as $board
   | ($board | stamp) as $updated
-  | [($cfg[0].desks // [])[] | select(.slack_preset != null and .slack_preset != "") | . as $desk | {
+  | [($cfg_obj.desks // [])[] | select(.slack_preset != null and .slack_preset != "") | . as $desk | {
       id: $desk.id,
       title: ($desk.title // $desk.id),
       ok: true,

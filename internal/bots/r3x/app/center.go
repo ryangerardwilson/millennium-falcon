@@ -21,8 +21,10 @@ type watchers interface {
 	Watching() bool
 }
 
-// served is the model as musica serve runs it for the Tesseract Musica
-// center: nothing is drawn, and each update goes to the watchers as a frame.
+// served is the model as musica serve runs it for the Musica center: nothing
+// is drawn, and each update goes to the watchers as a frame.
+// PF-2: serves the 20 FPS (<= 50 ms/frame) stream budget; `model` is the source
+// of truth; frames dropped by slow watchers or lost on crash are ephemeral.
 type served struct {
 	model
 	out watchers

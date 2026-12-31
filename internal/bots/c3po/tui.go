@@ -40,6 +40,8 @@ type model struct {
 	mode     inputMode
 	cursor   int
 	status   string
+	loading  bool
+	busy     bool
 	help     bool
 	width    int
 	height   int
@@ -52,13 +54,35 @@ type model struct {
 }
 
 type (
-	keyLoadedMsg      struct{ token string; err error }
-	releasesLoadedMsg struct{ items []Release; err error }
-	landingLoadedMsg  struct{ item Landing; err error }
-	pagesLoadedMsg    struct{ items []Page; err error }
-	keysLoadedMsg     struct{ items []Key; err error }
-	actionDoneMsg     struct{ status string; err error; reload screen }
-	vimDoneMsg        struct{ err error; path, before string }
+	keyLoadedMsg struct {
+		token string
+		err   error
+	}
+	releasesLoadedMsg struct {
+		items []Release
+		err   error
+	}
+	landingLoadedMsg struct {
+		item Landing
+		err  error
+	}
+	pagesLoadedMsg struct {
+		items []Page
+		err   error
+	}
+	keysLoadedMsg struct {
+		items []Key
+		err   error
+	}
+	actionDoneMsg struct {
+		status string
+		err    error
+		reload screen
+	}
+	vimDoneMsg struct {
+		err          error
+		path, before string
+	}
 )
 
 func newModel(origin, token string, read func() (string, error)) model {
@@ -94,16 +118,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.status = "holonet link established"
 		return m, nil
 	case releasesLoadedMsg:
+		m.loading = false
 		if v.err != nil {
-			m.status = v.err.Error()
+			m.status = friendlyErr(v.err)
 			return m, nil
 		}
 		m.releases = v.items
 		m.clamp(len(m.releases))
 		return m, nil
 	case landingLoadedMsg:
+		m.loading = false
 		if v.err != nil {
-			m.status = v.err.Error()
+			m.status = friendlyErr(v.err)
 			return m, nil
 		}
 		l := v.item
@@ -111,27 +137,31 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clamp(len(m.landingRows()))
 		return m, nil
 	case pagesLoadedMsg:
+		m.loading = false
 		if v.err != nil {
-			m.status = v.err.Error()
+			m.status = friendlyErr(v.err)
 			return m, nil
 		}
 		m.pages = v.items
 		m.clamp(len(m.pages))
 		return m, nil
 	case keysLoadedMsg:
+		m.loading = false
 		if v.err != nil {
-			m.status = v.err.Error()
+			m.status = friendlyErr(v.err)
 			return m, nil
 		}
 		m.keys = v.items
 		m.clamp(len(m.keys))
 		return m, nil
 	case actionDoneMsg:
+		m.busy = false
 		if v.err != nil {
-			m.status = v.err.Error()
+			m.status = friendlyErr(v.err)
 			return m, nil
 		}
 		m.status = v.status
+		m.loading = v.reload != scrMenu
 		return m, m.loadScreen(v.reload)
 	case vimDoneMsg:
 		return m.handleVimDone(v)
@@ -188,14 +218,30 @@ func (m model) handleListKey(k string) (tea.Model, tea.Cmd) {
 		m.status = "opened " + m.origin
 		return m, nil
 	case "r":
+		if m.loading || m.busy {
+			return m, nil
+		}
+		m.loading = m.screen != scrMenu
 		return m, m.loadScreen(m.screen)
 	case "enter", "l", "right":
+		if m.busy {
+			return m, nil
+		}
 		return m.openSelected()
 	case "n":
+		if m.busy {
+			return m, nil
+		}
 		return m.startNew()
 	case "p":
+		if m.busy {
+			return m, nil
+		}
 		return m.togglePublishOrPhoto()
 	case "x":
+		if m.busy {
+			return m, nil
+		}
 		return m.startDelete()
 	}
 	return m, nil
@@ -212,6 +258,7 @@ func (m model) openSelected() (tea.Model, tea.Cmd) {
 			m.screen = targets[m.cursor]
 			m.cursor = 0
 			m.status = ""
+			m.loading = true
 			return m, m.loadScreen(m.screen)
 		}
 		return m, nil
@@ -287,6 +334,7 @@ func (m model) togglePublishOrPhoto() (tea.Model, tea.Cmd) {
 		} else {
 			rel.Status = "published"
 		}
+		m.busy = true
 		c := m.client
 		return m, func() tea.Msg {
 			updated, err := c.UpdateRelease(rel.Slug, rel)
@@ -371,6 +419,7 @@ func (m model) submitPrompt(val string) (tea.Model, tea.Cmd) {
 		if m.landing == nil {
 			return m, nil
 		}
+		m.busy = true
 		next := *m.landing
 		setLandingField(&next, m.target, val)
 		return m, func() tea.Msg {
@@ -384,6 +433,7 @@ func (m model) submitPrompt(val string) (tea.Model, tea.Cmd) {
 		if val == "" {
 			return m, nil
 		}
+		m.busy = true
 		return m, func() tea.Msg {
 			raw, err := os.ReadFile(val)
 			if err != nil {
@@ -405,6 +455,7 @@ func (m model) submitPrompt(val string) (tea.Model, tea.Cmd) {
 		if val == "" {
 			return m, nil
 		}
+		m.busy = true
 		return m, func() tea.Msg {
 			k, err := c.CreateKey(val)
 			if err != nil {
@@ -425,6 +476,7 @@ func (m model) handleConfirmKey(k string) (tea.Model, tea.Cmd) {
 	c := m.client
 	switch m.action {
 	case "delete-release":
+		m.busy = true
 		slug := m.target
 		return m, func() tea.Msg {
 			if err := c.DeleteRelease(slug); err != nil {
@@ -433,6 +485,7 @@ func (m model) handleConfirmKey(k string) (tea.Model, tea.Cmd) {
 			return actionDoneMsg{status: "deleted " + slug, reload: scrReleases}
 		}
 	case "delete-page":
+		m.busy = true
 		slug := m.target
 		return m, func() tea.Msg {
 			if err := c.DeletePage(slug); err != nil {
@@ -441,6 +494,7 @@ func (m model) handleConfirmKey(k string) (tea.Model, tea.Cmd) {
 			return actionDoneMsg{status: "deleted " + slug, reload: scrPages}
 		}
 	case "delete-key":
+		m.busy = true
 		id := m.targetID
 		return m, func() tea.Msg {
 			if err := c.DeleteKey(id); err != nil {
@@ -472,6 +526,7 @@ func (m model) handleVimDone(msg vimDoneMsg) (tea.Model, tea.Cmd) {
 			m.status = perr.Error()
 			return m, nil
 		}
+		m.busy = true
 		isNew := m.action == "new-release"
 		slug := m.target
 		return m, func() tea.Msg {
@@ -488,6 +543,7 @@ func (m model) handleVimDone(msg vimDoneMsg) (tea.Model, tea.Cmd) {
 			return actionDoneMsg{status: "saved " + out.Slug, reload: scrReleases}
 		}
 	case "edit-page":
+		m.busy = true
 		title, body := splitTitleBody(text)
 		slug := m.target
 		return m, func() tea.Msg {
@@ -529,40 +585,13 @@ func (m model) View() string {
 	case scrMenu:
 		m.writeChoices(&b, []string{"Ship's Log (Releases)", "Landing", "Pages", "API keys"})
 	case scrReleases:
-		if len(m.releases) == 0 {
-			b.WriteString("  (no releases)\n")
-		}
-		for i, r := range m.releases {
-			mark := "  "
-			if i == m.cursor {
-				mark = "> "
-			}
-			fmt.Fprintf(&b, "%s%-10s  %-9s  %s\n", mark, r.DateKey, r.Status, r.Title)
-		}
+		m.renderReleases(&b)
 	case scrLanding:
-		for i, row := range m.landingRows() {
-			mark := "  "
-			if i == m.cursor {
-				mark = "> "
-			}
-			fmt.Fprintf(&b, "%s%-16s  %s\n", mark, row.label, row.value)
-		}
+		m.renderLanding(&b)
 	case scrPages:
-		for i, p := range m.pages {
-			mark := "  "
-			if i == m.cursor {
-				mark = "> "
-			}
-			fmt.Fprintf(&b, "%s%-16s  %s\n", mark, p.Slug, p.Title)
-		}
+		m.renderPages(&b)
 	case scrKeys:
-		for i, k := range m.keys {
-			mark := "  "
-			if i == m.cursor {
-				mark = "> "
-			}
-			fmt.Fprintf(&b, "%s%-16s  %s\n", mark, k.Name, k.Prefix)
-		}
+		m.renderKeys(&b)
 	}
 	if m.mode == modePrompt {
 		fmt.Fprintf(&b, "\n%s: %s", m.prompt, m.draft)
@@ -570,11 +599,87 @@ func (m model) View() string {
 	if m.mode == modeConfirm {
 		fmt.Fprintf(&b, "\n%s", m.prompt)
 	}
-	if m.status != "" {
+	if m.busy {
+		b.WriteString("\nworking...")
+	} else if m.status != "" {
 		fmt.Fprintf(&b, "\n%s", m.status)
 	}
 	b.WriteString("\n")
 	return b.String()
+}
+
+func (m model) cursorMark(i int) string {
+	if i == m.cursor {
+		return "> "
+	}
+	return "  "
+}
+
+func (m model) renderReleases(b *strings.Builder) {
+	if m.loading && len(m.releases) == 0 {
+		b.WriteString("  (loading releases...)\n")
+		return
+	}
+	if len(m.releases) == 0 {
+		b.WriteString("  (no releases — press n to write one)\n")
+		return
+	}
+	for i, r := range m.releases {
+		fmt.Fprintf(b, "%s%-10s  %-9s  %s\n", m.cursorMark(i), r.DateKey, r.Status, r.Title)
+	}
+}
+
+func (m model) renderLanding(b *strings.Builder) {
+	if m.loading && m.landing == nil {
+		b.WriteString("  (loading landing...)\n")
+		return
+	}
+	for i, row := range m.landingRows() {
+		fmt.Fprintf(b, "%s%-16s  %s\n", m.cursorMark(i), row.label, row.value)
+	}
+}
+
+func (m model) renderPages(b *strings.Builder) {
+	if m.loading && len(m.pages) == 0 {
+		b.WriteString("  (loading pages...)\n")
+		return
+	}
+	if len(m.pages) == 0 {
+		b.WriteString("  (no pages — press n to create one)\n")
+		return
+	}
+	for i, p := range m.pages {
+		fmt.Fprintf(b, "%s%-16s  %s\n", m.cursorMark(i), p.Slug, p.Title)
+	}
+}
+
+func (m model) renderKeys(b *strings.Builder) {
+	if m.loading && len(m.keys) == 0 {
+		b.WriteString("  (loading API keys...)\n")
+		return
+	}
+	if len(m.keys) == 0 {
+		b.WriteString("  (no API keys — press n to create one)\n")
+		return
+	}
+	for i, k := range m.keys {
+		fmt.Fprintf(b, "%s%-16s  %s\n", m.cursorMark(i), k.Name, k.Prefix)
+	}
+}
+
+// friendlyErr turns raw HTTP or transport errors into plain-language TUI guidance (UI-7).
+func friendlyErr(err error) string {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "401"):
+		return "authentication failed: check your C-3PO API key"
+	case strings.Contains(msg, "404"):
+		return "item not found on server (press r to refresh)"
+	case strings.Contains(msg, "connection refused"):
+		return "cannot reach site server — is it running?"
+	default:
+		return msg
+	}
 }
 
 func (m model) writeChoices(b *strings.Builder, labels []string) {

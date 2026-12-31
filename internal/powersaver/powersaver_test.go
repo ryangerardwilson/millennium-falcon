@@ -15,20 +15,18 @@ func TestOnOffToggleStatus(t *testing.T) {
 	t.Setenv("POWERSAVER_STATE_FILE", "")
 
 	refreshed := 0
-	prev := refreshLive
-	refreshLive = func(string) { refreshed++ }
-	t.Cleanup(func() { refreshLive = prev })
+	ctrl := Controller{Refresh: func(string) { refreshed++ }}
 
 	var out, errOut bytes.Buffer
 
 	// Default is off.
-	if code := Run(nil, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
+	if code := ctrl.Run(nil, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
 		t.Fatalf("default status: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 
 	// Turn on.
 	out.Reset()
-	if code := Run([]string{"on"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
+	if code := ctrl.Run([]string{"on"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
 		t.Fatalf("on: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if !Enabled("") || refreshed != 1 {
@@ -37,13 +35,13 @@ func TestOnOffToggleStatus(t *testing.T) {
 
 	// Status reports on.
 	out.Reset()
-	if code := Run([]string{"status"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
+	if code := ctrl.Run([]string{"status"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
 		t.Fatalf("status on: code=%d out=%q", code, out.String())
 	}
 
 	// Turn off.
 	out.Reset()
-	if code := Run([]string{"off"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
+	if code := ctrl.Run([]string{"off"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
 		t.Fatalf("off: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	if Enabled("") || refreshed != 2 {
@@ -52,11 +50,11 @@ func TestOnOffToggleStatus(t *testing.T) {
 
 	// Toggle off -> on -> off.
 	out.Reset()
-	if code := Run([]string{"toggle"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
+	if code := ctrl.Run([]string{"toggle"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver on" {
 		t.Fatalf("toggle 1: code=%d out=%q", code, out.String())
 	}
 	out.Reset()
-	if code := Run([]string{"toggle"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
+	if code := ctrl.Run([]string{"toggle"}, &out, &errOut); code != 0 || strings.TrimSpace(out.String()) != "powersaver off" {
 		t.Fatalf("toggle 2: code=%d out=%q", code, out.String())
 	}
 }

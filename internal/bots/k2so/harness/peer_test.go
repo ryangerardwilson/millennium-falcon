@@ -7,14 +7,14 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // fakeDesk stands in for tesseract: panes and addresses map to peer ids.
 type fakeDesk struct {
-	mu        sync.Mutex
+	mu           sync.Mutex
 	panes        map[string]string
 	addresses    map[string]string
 	addressPanes map[string]string

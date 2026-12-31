@@ -28,7 +28,9 @@ jobs:
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Test
-        run: go test ./...
+        run: |
+          GOWORK=off go test ./...
+          (cd bots/c3po/site && GOWORK=off go test ./...)
 
       - name: Build release bundle
         run: |

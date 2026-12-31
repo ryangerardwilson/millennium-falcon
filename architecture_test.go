@@ -21,7 +21,7 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		"":                             nil,
 		"cmd/mf":                       {"internal/bootstrap", "internal/bots/c3po", "internal/bots/k2so", "internal/bots/l337", "internal/bots/r2d2", "internal/bots/r3x/cli", "internal/cli", "internal/cockpit", "internal/core/config"},
 		"cmd/tesseract":                {"internal/cli"},
-		"internal/appdb":               nil,
+		"internal/appdb":               {"internal/core/orm"},
 		"internal/assets":              {""},
 		"internal/bootstrap":           {"internal/cockpit/looptab/catalog", "internal/cockpit/skills/store", "internal/core/config", "internal/core/paths"},
 		"internal/browser":             {"internal/quickshell", "internal/snapshot", "internal/space", "internal/tmux"},
@@ -29,12 +29,13 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		"internal/core/brokerwire":     nil,
 		"internal/core/clihelp":        nil,
 		"internal/core/config":         {"internal/core/paths"},
+		"internal/core/orm":            nil,
 		"internal/core/paths":          nil,
 		"internal/cli":                 {"internal/assets", "internal/browser", "internal/clean", "internal/core/clihelp", "internal/desktop", "internal/display", "internal/gitgate", "internal/keyd", "internal/bots/r3x/cli", "internal/peer", "internal/powersaver", "internal/quickshell", "internal/reboot", "internal/slack", "internal/sleepwatch", "internal/snapshot", "internal/space", "internal/spacenav", "internal/tmux", "internal/tool", "internal/version"},
 		"internal/slack":               {"internal/slack/app"},
-		"internal/slack/app":           {"internal/version"},
+		"internal/slack/app":           {"internal/core/orm", "internal/version"},
 		"internal/sleepwatch":          nil,
-		"internal/desktop":             {"internal/appdb", "internal/assets", "internal/gitgate", "internal/tool"},
+		"internal/desktop":             {"internal/appdb", "internal/assets", "internal/core/orm", "internal/gitgate", "internal/tool"},
 		"internal/display":             nil,
 		"internal/gitgate":             nil,
 		"internal/keyd":                {"internal/core/clihelp", "internal/version"},
@@ -46,19 +47,19 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		"internal/bots/r3x/library":    nil,
 		"internal/bots/r3x/player":     nil,
 		"internal/bots/r3x/session":    nil,
-		"internal/bots/r3x/store":      nil,
+		"internal/bots/r3x/store":      {"internal/core/orm"},
 		"internal/bots/r3x/visualizer": nil,
-		"internal/peer":                {"internal/appdb", "internal/snapshot", "internal/tmux"},
+		"internal/peer":                {"internal/appdb", "internal/core/orm", "internal/snapshot", "internal/tmux"},
 		"internal/powersaver":          {"internal/core/clihelp", "internal/core/paths", "internal/version"},
 		"internal/quickshell":          {"internal/assets", "internal/snapshot", "internal/tmux"},
 		"internal/reboot":              {"internal/appdb", "internal/snapshot", "internal/tmux"},
-		"internal/snapshot":            {"internal/appdb", "internal/tmux"},
+		"internal/snapshot":            {"internal/appdb", "internal/core/orm", "internal/tmux"},
 		"internal/space":               nil,
 		"internal/spacenav":            {"internal/browser", "internal/space"},
 		"internal/tmux":                nil,
-		"internal/tool":                {"internal/appdb"},
+		"internal/tool":                {"internal/appdb", "internal/core/orm"},
 		"internal/version":             nil,
-		"player":                       {"internal/bots/r3x/cli"},
+		"tools/oapigen":                nil,
 	}
 
 	// The terminal browser and the musica player may use a UI framework.
@@ -68,6 +69,15 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		"internal/bots/r3x/app":      true,
 		"internal/bots/r3x/download": true,
 		"internal/core/config":       true,
+		"internal/core/orm":          true,
+		"internal/bots/r3x/store":    true,
+		"tools/oapigen":              true,
+		"internal/appdb":             true,
+		"internal/desktop":           true,
+		"internal/peer":              true,
+		"internal/tool":              true,
+		"internal/slack/app":         true,
+		"internal/snapshot":          true,
 	}
 
 	imports := moduleImports(t)
@@ -155,30 +165,39 @@ func importedDependency(path string) (string, bool) {
 }
 
 // checkSubsystemBoundary enforces Millennium Falcon bot and cockpit
-// dependency direction (BD-1..BD-5):
+// dependency direction and declared third-party adapters (BD-1..BD-5, BD-12):
 // - internal/bots/r2d2/* depends only on itself and internal/core/*
 // - internal/bots/k2so/* depends only on itself, internal/bots/r2d2/*, and internal/core/*
 // - internal/bots/c3po/* depends only on itself, internal/core/*, and internal/version
-// - internal/cockpit/* depends only on itself, internal/bots/r2d2/*, player, internal/keyd, internal/core/*, and internal/version (never c3po or k2so)
+// - internal/cockpit/* depends only on itself, internal/bots/r2d2/*, internal/bots/l337, internal/bots/r3x/cli, internal/keyd, internal/core/*, and internal/version (never c3po or k2so)
 func checkSubsystemBoundary(t *testing.T, pkg string, deps []string) bool {
 	t.Helper()
 	var allowedPrefixes []string
+	var allowedThirdParty []string
 	switch {
 	case pkg == "internal/bots/r2d2" || strings.HasPrefix(pkg, "internal/bots/r2d2/"):
 		allowedPrefixes = []string{"internal/bots/r2d2", "internal/core/", "internal/version"}
+		allowedThirdParty = []string{"github.com/BurntSushi/toml", "github.com/charmbracelet/bubbletea", "golang.org/x/", "gorm.io/gorm", "modernc.org/sqlite"}
 	case pkg == "internal/bots/k2so" || strings.HasPrefix(pkg, "internal/bots/k2so/"):
 		allowedPrefixes = []string{"internal/bots/k2so", "internal/bots/r2d2", "internal/core/", "internal/version"}
+		allowedThirdParty = []string{"github.com/BurntSushi/toml", "golang.org/x/", "gorm.io/gorm"}
 	case pkg == "internal/bots/c3po" || strings.HasPrefix(pkg, "internal/bots/c3po/"):
 		allowedPrefixes = []string{"internal/bots/c3po", "internal/core/", "internal/version"}
+		allowedThirdParty = []string{"github.com/charmbracelet/bubbletea", "github.com/ryangerardwilson/nebula", "golang.org/x/"}
 	case pkg == "internal/bots/l337" || strings.HasPrefix(pkg, "internal/bots/l337/"):
 		allowedPrefixes = []string{"internal/bots/l337", "internal/core/", "internal/version"}
+		allowedThirdParty = []string{"github.com/BurntSushi/toml", "github.com/ryangerardwilson/nebula", "gorm.io/gorm"}
 	case pkg == "internal/cockpit" || strings.HasPrefix(pkg, "internal/cockpit/"):
-		allowedPrefixes = []string{"internal/cockpit", "internal/bots/r2d2", "internal/bots/l337", "internal/core/", "internal/keyd", "internal/version", "player"}
+		allowedPrefixes = []string{"internal/cockpit", "internal/bots/r2d2", "internal/bots/l337", "internal/bots/r3x/cli", "internal/core/", "internal/keyd", "internal/version"}
+		allowedThirdParty = []string{"github.com/charmbracelet/bubbletea", "github.com/charmbracelet/lipgloss", "github.com/charmbracelet/x/", "github.com/robfig/cron", "github.com/ryangerardwilson/nebula", "golang.org/x/", "gopkg.in/yaml.v3"}
 	default:
 		return false
 	}
 	for _, dep := range deps {
-		if strings.HasPrefix(dep, "third-party:") {
+		if tp, ok := strings.CutPrefix(dep, "third-party:"); ok {
+			if !matchesAnyPrefix(tp, allowedThirdParty) {
+				t.Errorf("package %q imports undeclared third-party module %q", pkg, tp)
+			}
 			continue
 		}
 		if !matchesAnyPrefix(dep, allowedPrefixes) {

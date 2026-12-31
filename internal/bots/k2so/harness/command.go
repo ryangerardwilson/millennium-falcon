@@ -17,7 +17,7 @@ import (
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/landlock"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/seal"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // NewBroker is the broker for this machine: the running k2so binary, the

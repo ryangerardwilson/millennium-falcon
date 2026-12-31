@@ -14,8 +14,8 @@ import (
 	"sync"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/seal"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r2d2/ast"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // Broker runs outside every sandbox and is the only writer of its Sessions'

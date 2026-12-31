@@ -1,10 +1,6 @@
 // Package desktop keeps the operator's desktop record: the look Omarchy
-// applies and the shell plugins. Hyprland binds and layer rules are not in
-// it: ~/.config/hypr/tesseract.lua is a whole file tesseract owns, so its
-// source is hypr/tesseract.lua in git, and install.sh installs it.
-// The record lives in its own sqlite database, tesseract-desktop, kept by
-// internal/appdb beside the session database. The record is the source of
-// truth. A value Omarchy's menu changes is drift that apply puts back.
+// applies and the shell plugins. The record lives in tesseract-desktop.sqlite,
+// accessed through internal/appdb + internal/core/orm.
 package desktop
 
 import (
@@ -12,36 +8,28 @@ import (
 	"io"
 	"os"
 	"sort"
-	"strings"
+
+	"gorm.io/gorm"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
 const databaseName = "tesseract-desktop"
 
-// desktop_setting holds one row per named value: theme, theme_source, font,
-// and background. theme_source is the git URL omarchy theme install takes.
-const settingModel = "model desktop_setting\n" +
-	"  name text primary key\n" +
-	"  value text not null\n"
-
-// shell_plugin holds each Omarchy shell plugin and where it comes from: a
-// git URL or a local path.
-const pluginModel = "model shell_plugin\n" +
-	"  id text primary key\n" +
-	"  source text not null\n"
-
-func models() string {
-	return settingModel + "\n" + pluginModel
+type desktopSettingRow struct {
+	Name  string `gorm:"column:name;primaryKey"`
+	Value string `gorm:"column:value;not null"`
 }
 
-// movedToGit drops what the record held before those files moved into git:
-// the hypr_override table, now hypr/tesseract.lua, and the keyd_config
-// setting, now keyd/keyd.config. The same bytes are never kept in both.
-var movedToGit = []string{
-	"DROP TABLE IF EXISTS hypr_override",
-	"DELETE FROM desktop_setting WHERE name = 'keyd_config'",
+func (desktopSettingRow) TableName() string { return "desktop_setting" }
+
+type shellPluginRow struct {
+	ID     string `gorm:"column:id;primaryKey"`
+	Source string `gorm:"column:source;not null"`
 }
+
+func (shellPluginRow) TableName() string { return "shell_plugin" }
 
 // Setting names.
 const (
@@ -63,88 +51,152 @@ type Plugin struct {
 	Source string `json:"source"`
 }
 
+// settingChange represents one typed mutation inside a Store transaction.
+type settingChange struct {
+	name   string
+	value  string
+	remove bool
+}
+
 // Store is the opened tesseract-desktop database.
 type Store struct {
 	path string
+	db   *gorm.DB
 }
 
-// Open prepares the database. A missing local file is fetched from s3 first,
-// and an s3 error other than not found fails without creating a file. A
-// record that still holds the moved rows loses them, and the file is
-// published again so the backup loses them too.
+// Open prepares the database via internal/core/orm with versioned migrations
+// and removes moved-to-git legacy rows (hypr_override, keyd_config).
 func Open() (*Store, error) {
-	path := appdb.File(databaseName)
-	if err := appdb.Prepare(path, databaseName, models()); err != nil {
+	db, path, err := appdb.OpenORM(databaseName,
+		orm.Migration{
+			Version: "001_desktop_tables",
+			Apply: func(tx *gorm.DB) error {
+				return tx.AutoMigrate(&desktopSettingRow{}, &shellPluginRow{})
+			},
+		},
+	)
+	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", databaseName, err)
 	}
-	store := &Store{path: path}
-	moved, err := store.holdsMoved()
-	if err != nil {
+	store := &Store{path: path, db: db}
+	if err := store.cleanupMovedToGit(os.Stderr); err != nil {
+		_ = orm.Close(db)
 		return nil, err
-	}
-	if moved {
-		if err := store.write(movedToGit, os.Stderr); err != nil {
-			return nil, err
-		}
 	}
 	return store, nil
 }
 
-// holdsMoved reports whether the hypr_override table or a keyd_config row is
-// still in the record.
-func (s *Store) holdsMoved() (bool, error) {
-	var rows []struct {
-		N int `json:"n"`
+// Close releases the underlying SQLite connection handle.
+func (s *Store) Close() error {
+	if s == nil {
+		return nil
 	}
-	query := "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'hypr_override') + " +
-		"(SELECT COUNT(*) FROM desktop_setting WHERE name = 'keyd_config') AS n"
-	if err := appdb.QueryJSON(s.path, query, &rows); err != nil {
-		return false, err
-	}
-	return len(rows) > 0 && rows[0].N > 0, nil
+	return orm.Close(s.db)
 }
 
-// Load reads the whole record.
-func (s *Store) Load() (Record, error) {
-	record := Record{Settings: map[string]string{}}
-	var settings []struct {
-		Name  string `json:"name"`
-		Value string `json:"value"`
+func (s *Store) cleanupMovedToGit(errOut io.Writer) error {
+	var hyprCount, keydCount int64
+	_ = s.db.Table("sqlite_master").
+		Clauses(orm.Eq("type", "table"), orm.Eq("name", "hypr_override")).
+		Count(&hyprCount).Error
+	_ = s.db.Model(&desktopSettingRow{}).
+		Clauses(orm.Eq("name", "keyd_config")).
+		Count(&keydCount).Error
+	if hyprCount == 0 && keydCount == 0 {
+		return nil
 	}
-	if err := appdb.QueryJSON(s.path, "SELECT name, value FROM desktop_setting ORDER BY name", &settings); err != nil {
-		return record, err
-	}
-	for _, row := range settings {
-		record.Settings[row.Name] = row.Value
-	}
-	if err := appdb.QueryJSON(s.path, "SELECT id, source FROM shell_plugin ORDER BY id", &record.Plugins); err != nil {
-		return record, err
-	}
-	return record, nil
-}
-
-// write runs the statements in one transaction and then publishes the file.
-// A failed put is reported on errOut and keeps the local write.
-func (s *Store) write(statements []string, errOut io.Writer) error {
-	sql := "BEGIN IMMEDIATE;\n" + strings.Join(statements, ";\n") + ";\nCOMMIT;\n"
-	if err := appdb.Exec(s.path, sql); err != nil {
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		if hyprCount > 0 {
+			if err := tx.Migrator().DropTable("hypr_override"); err != nil {
+				return err
+			}
+		}
+		if keydCount > 0 {
+			if err := tx.Clauses(orm.Eq("name", "keyd_config")).Delete(&desktopSettingRow{}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	s.publish(errOut)
 	return nil
 }
 
-// publish copies the file to s3 when the record holds at least one row.
-func (s *Store) publish(errOut io.Writer) {
-	var rows []struct {
-		N int `json:"n"`
+// Load reads the whole record through typed GORM queries.
+func (s *Store) Load() (Record, error) {
+	record := Record{Settings: map[string]string{}}
+	var settings []desktopSettingRow
+	if err := s.db.Clauses(orm.OrderAsc("name")).Limit(500).Find(&settings).Error; err != nil {
+		return record, err
 	}
-	query := "SELECT (SELECT COUNT(*) FROM desktop_setting) + (SELECT COUNT(*) FROM shell_plugin) AS n"
-	if err := appdb.QueryJSON(s.path, query, &rows); err != nil {
+	for _, row := range settings {
+		record.Settings[row.Name] = row.Value
+	}
+	var plugins []shellPluginRow
+	if err := s.db.Clauses(orm.OrderAsc("id")).Limit(500).Find(&plugins).Error; err != nil {
+		return record, err
+	}
+	for _, row := range plugins {
+		record.Plugins = append(record.Plugins, Plugin{ID: row.ID, Source: row.Source})
+	}
+	return record, nil
+}
+
+func (s *Store) ApplySettings(changes []settingChange, errOut io.Writer) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		for _, ch := range changes {
+			if ch.remove {
+				if err := tx.Clauses(orm.Eq("name", ch.name)).Delete(&desktopSettingRow{}).Error; err != nil {
+					return err
+				}
+				continue
+			}
+			row := desktopSettingRow{Name: ch.name, Value: ch.value}
+			if err := tx.Clauses(orm.Upsert([]string{"name"}, []string{"value"})).Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	s.publish(errOut)
+	return nil
+}
+
+func (s *Store) UpsertPlugin(id, source string, errOut io.Writer) error {
+	row := shellPluginRow{ID: id, Source: source}
+	if err := s.db.Clauses(orm.Upsert([]string{"id"}, []string{"source"})).Create(&row).Error; err != nil {
+		return err
+	}
+	s.publish(errOut)
+	return nil
+}
+
+func (s *Store) DeletePlugin(id string, errOut io.Writer) error {
+	if err := s.db.Clauses(orm.Eq("id", id)).Delete(&shellPluginRow{}).Error; err != nil {
+		return err
+	}
+	s.publish(errOut)
+	return nil
+}
+
+func (s *Store) publish(errOut io.Writer) {
+	var sCount, pCount int64
+	if err := s.db.Model(&desktopSettingRow{}).Count(&sCount).Error; err != nil {
 		fmt.Fprintln(errOut, err)
 		return
 	}
-	if len(rows) == 0 || rows[0].N == 0 {
+	if err := s.db.Model(&shellPluginRow{}).Count(&pCount).Error; err != nil {
+		fmt.Fprintln(errOut, err)
+		return
+	}
+	if sCount+pCount == 0 {
 		return
 	}
 	if err := appdb.PublishObject(s.path, databaseName); err != nil {
@@ -152,17 +204,6 @@ func (s *Store) publish(errOut io.Writer) {
 	}
 }
 
-func setSettingSQL(name, value string) string {
-	return "INSERT INTO desktop_setting (name, value) VALUES (" + appdb.Quote(name) + ", " + appdb.Quote(value) +
-		") ON CONFLICT(name) DO UPDATE SET value = excluded.value"
-}
-
-func deleteSettingSQL(name string) string {
-	return "DELETE FROM desktop_setting WHERE name = " + appdb.Quote(name)
-}
-
-// listLines is the record as list desktop prints it, one tab-separated row
-// per line.
 func listLines(record Record) []string {
 	var lines []string
 	names := make([]string, 0, len(record.Settings))

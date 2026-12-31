@@ -11,12 +11,18 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/config"
 )
 
+func stubRunApp(t *testing.T, fn func(config.AppConfig) int) {
+	t.Helper()
+	prev := runApp
+	runApp = fn
+	t.Cleanup(func() { runApp = prev })
+}
+
 func TestHelpAndVersionDoNotStartApp(t *testing.T) {
-	restore := SetRunAppForTest(func(config.AppConfig) int {
+	stubRunApp(t, func(config.AppConfig) int {
 		t.Fatal("runApp should not be called")
 		return 1
 	})
-	defer restore()
 
 	var stdout, stderr bytes.Buffer
 	if code := Main([]string{"help"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
@@ -61,11 +67,10 @@ func TestServeBootstrapsConfigAndServesThePlayer(t *testing.T) {
 	t.Setenv("S3_ROOT", filepath.Join(tmp, "s3"))
 	t.Setenv("S3_SSH", "")
 
-	restore := SetRunAppForTest(func(config.AppConfig) int {
+	stubRunApp(t, func(config.AppConfig) int {
 		t.Fatal("musica serve must not open the terminal player")
 		return 1
 	})
-	defer restore()
 	previous := serveApp
 	defer func() { serveApp = previous }()
 	called := false
@@ -119,11 +124,10 @@ func TestConfigAdoptsTheMusicaConfigBeforeEditing(t *testing.T) {
 }
 
 func TestEndStopsRunningSessionWithoutStartingApp(t *testing.T) {
-	restore := SetRunAppForTest(func(config.AppConfig) int {
+	stubRunApp(t, func(config.AppConfig) int {
 		t.Fatal("runApp should not be called")
 		return 1
 	})
-	defer restore()
 
 	previous := endSession
 	defer func() { endSession = previous }()

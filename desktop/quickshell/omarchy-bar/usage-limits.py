@@ -14,6 +14,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+# PF-2: serves the 60 FPS Quickshell top-bar poll budget; remote provider usage
+# APIs are the source of truth; a killed background refresh leaves stale cached
+# readings in $XDG_RUNTIME_DIR/omarchy-bar-usage.json until the next refresh.
 CACHE_TTL = 90
 RUNTIME = Path("/run/user/1000")
 if not RUNTIME.is_dir():
@@ -278,28 +281,14 @@ def grok_auth() -> dict:
     return chosen
 
 
-def refresh_grok_auth() -> None:
-    grok = Path.home() / ".grok" / "bin" / "grok"
-    if not grok.is_file():
-        return
-    try:
-        subprocess.run(
-            [str(grok), "models"],
-            check=False,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=15,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-
-
 def grok_token(force_refresh: bool = False) -> str:
+    # SO-1: ~/.grok/auth.json is externally owned by the grok CLI; read it
+    # read-only rather than invoking grok to mutate credentials from the bar.
+    _ = force_refresh
     auth = grok_auth()
     expires_at = iso_to_ts(str(auth.get("expires_at") or ""))
-    if auth and (force_refresh or (expires_at and expires_at <= int(time.time()) + 300)):
-        refresh_grok_auth()
-        auth = grok_auth()
+    if expires_at and expires_at <= int(time.time()):
+        return ""
     return str(auth.get("key") or "")
 
 
@@ -403,22 +392,9 @@ def claude_oauth() -> dict | None:
     return oauth if isinstance(oauth, dict) else None
 
 
-def write_claude_credentials(oauth: dict) -> None:
-    creds = load_json(CLAUDE_CREDENTIALS) or {}
-    if not isinstance(creds, dict):
-        creds = {}
-    creds["claudeAiOauth"] = oauth
-    tmp = CLAUDE_CREDENTIALS.with_name(CLAUDE_CREDENTIALS.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.write(fd, json.dumps(creds, separators=(",", ":")).encode())
-    finally:
-        os.close(fd)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, CLAUDE_CREDENTIALS)
-
-
 def claude_access_token(force: bool = False) -> tuple[str, str]:
+    # SO-1: ~/.claude/.credentials.json is owned by Claude Code; read it
+    # read-only and report unauthenticated/expired status instead of mutating it.
     oauth = claude_oauth()
     if oauth is None:
         return "", ""
@@ -430,82 +406,7 @@ def claude_access_token(force: bool = False) -> tuple[str, str]:
         expires_ms = 0
     if token and not force and expires_ms > (time.time() + 60) * 1000:
         return token, level
-    refresh = str(oauth.get("refreshToken") or "")
-    if not refresh:
-        return "", level
-    scopes = oauth.get("scopes")
-    if not isinstance(scopes, list) or not scopes or not all(isinstance(item, str) for item in scopes):
-        scopes = [
-            "user:file_upload",
-            "user:inference",
-            "user:mcp_servers",
-            "user:plugins",
-            "user:profile",
-            "user:sessions:claude_code",
-        ]
-    body = json.dumps(
-        {
-            "grant_type": "refresh_token",
-            "refresh_token": refresh,
-            "client_id": CLAUDE_CLIENT_ID,
-            "scope": " ".join(scopes),
-        }
-    ).encode()
-    try:
-        payload = http_json(
-            CLAUDE_TOKEN_URL,
-            {
-                "Content-Type": "application/json",
-                "Accept": "application/json, text/plain, */*",
-                "User-Agent": CLAUDE_TOKEN_USER_AGENT,
-            },
-            data=body,
-            timeout=15,
-        )
-    except urllib.error.HTTPError as error:
-        if error.code == 429:
-            mark_claude_cooldown(retry_after_seconds(error, CLAUDE_COOLDOWN_SECONDS))
-        return "", level
-    except Exception:
-        return "", level
-    if not isinstance(payload, dict):
-        return "", level
-    access = str(payload.get("access_token") or "")
-    if not access:
-        return "", level
-    new_refresh = str(payload.get("refresh_token") or refresh)
-    try:
-        expires_at = int(time.time() * 1000 + float(payload.get("expires_in")) * 1000)
-    except (TypeError, ValueError):
-        expires_at = int((time.time() + 3600) * 1000)
-    try:
-        refresh_expires = int(time.time() * 1000 + float(payload.get("refresh_token_expires_in")) * 1000)
-    except (TypeError, ValueError):
-        refresh_expires = oauth.get("refreshTokenExpiresAt")
-    scope_raw = payload.get("scope")
-    new_scopes = scope_raw.split() if isinstance(scope_raw, str) and scope_raw.strip() else list(scopes)
-    latest = claude_oauth() or oauth
-    latest_refresh = str(latest.get("refreshToken") or "")
-    if latest_refresh and latest_refresh != refresh:
-        try:
-            other_exp = float(latest.get("expiresAt") or 0)
-        except (TypeError, ValueError):
-            other_exp = 0
-        other = str(latest.get("accessToken") or "")
-        if other and other_exp > time.time() * 1000:
-            return other, str(latest.get("subscriptionType") or level)
-    stored = dict(latest)
-    stored["accessToken"] = access
-    stored["refreshToken"] = new_refresh
-    stored["expiresAt"] = expires_at
-    if refresh_expires:
-        stored["refreshTokenExpiresAt"] = refresh_expires
-    stored["scopes"] = new_scopes
-    try:
-        write_claude_credentials(stored)
-    except OSError:
-        return "", level
-    return access, str(stored.get("subscriptionType") or level)
+    return "", level
 
 
 def absent_claude_window(mark: str, window_label: str = "") -> dict:

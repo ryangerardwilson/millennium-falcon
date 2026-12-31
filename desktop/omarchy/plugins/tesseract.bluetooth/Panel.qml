@@ -396,12 +396,26 @@ Panel {
     }
   }
 
-  // 'x' forgets remembered devices. For connected devices this first
-  // disconnects, then removes the BlueZ pairing record via omarchy-bluetooth-device.
+  // Two-press confirmation state before forgetting a paired Bluetooth device (UI-6).
+  property string confirmForgetAddress: ""
+  property double confirmForgetUntil: 0
+
+  // 'x' forgets remembered devices after a second confirming press within 3.5s.
+  // For connected devices this first disconnects, then removes the BlueZ pairing
+  // record via omarchy-bluetooth-device.
   function deleteSelected() {
     if (focusSection !== "known" && focusSection !== "connected") return
     var dev = deviceAt(focusSection, selectedIndex)
     if (!dev) return
+    var addr = dev.address || ""
+    var now = Date.now()
+    if (confirmForgetAddress !== addr || now > confirmForgetUntil) {
+      confirmForgetAddress = addr
+      confirmForgetUntil = now + 3500
+      return
+    }
+    confirmForgetAddress = ""
+    confirmForgetUntil = 0
     forgetDevice(dev)
   }
 

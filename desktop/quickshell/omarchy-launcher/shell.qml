@@ -990,10 +990,24 @@ ShellRoot {
         shaderLauncher.running = true;
     }
 
+    property string confirmDeleteSession: ""
+    property double confirmDeleteUntil: 0
+
     function deleteSession(session) {
         if (!session || !session.name || tmuxAction.running)
             return ;
 
+        // Two-press confirmation guard for destructive session deletion (UI-6).
+        const now = Date.now();
+        if (root.confirmDeleteSession !== session.name || now > root.confirmDeleteUntil) {
+            root.confirmDeleteSession = session.name;
+            root.confirmDeleteUntil = now + 3500;
+            root.browserMessage = "Press x again to delete " + session.name;
+            return ;
+        }
+        root.confirmDeleteSession = "";
+        root.confirmDeleteUntil = 0;
+        root.browserMessage = "";
         root.tmuxActionKind = "delete";
         tmuxAction.command = [Quickshell.shellDir + "/tesseract-sessions.sh", "delete", session.name];
         tmuxAction.running = true;

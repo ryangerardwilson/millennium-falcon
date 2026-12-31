@@ -12,7 +12,7 @@ import (
 
 func noPlayer(t *testing.T) func() {
 	t.Helper()
-	restoreRun := SetRunAppForTest(func(config.AppConfig) int {
+	stubRunApp(t, func(config.AppConfig) int {
 		t.Fatal("bare musica must not open the terminal player")
 		return 1
 	})
@@ -22,7 +22,6 @@ func noPlayer(t *testing.T) func() {
 		return 1
 	}
 	return func() {
-		restoreRun()
 		serveApp = previous
 	}
 }

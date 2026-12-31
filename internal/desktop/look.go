@@ -109,28 +109,29 @@ func setLook(argv []string, out io.Writer, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	var statements []string
+	defer func() { _ = store.Close() }()
+	var changes []settingChange
 	switch {
 	case kind == "theme" && (len(argv) == 3 || len(argv) == 5 && argv[3] == "--from"):
-		statements, err = setTheme(record, value, argv[3:], errOut)
+		changes, err = setTheme(record, value, argv[3:], errOut)
 	case kind == "font" && len(argv) == 3:
-		statements, err = []string{setSettingSQL(settingFont, value)}, runOmarchy(errOut, "font", "set", value)
+		changes, err = []settingChange{{name: settingFont, value: value}}, runOmarchy(errOut, "font", "set", value)
 	case kind == "background" && len(argv) == 3:
-		statements, err = setBackground(value, errOut)
+		changes, err = setBackground(value, errOut)
 	default:
 		return usageError()
 	}
 	if err != nil {
 		return err
 	}
-	if err := store.write(statements, errOut); err != nil {
+	if err := store.ApplySettings(changes, errOut); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "set %s %s\n", kind, value)
 	return nil
 }
 
-func setTheme(record Record, name string, from []string, errOut io.Writer) ([]string, error) {
+func setTheme(record Record, name string, from []string, errOut io.Writer) ([]settingChange, error) {
 	id := themeID(name)
 	source := ""
 	if len(from) == 2 {
@@ -146,17 +147,17 @@ func setTheme(record Record, name string, from []string, errOut io.Writer) ([]st
 	} else if err := ensureTheme(id, source, errOut); err != nil {
 		return nil, err
 	}
-	statements := []string{setSettingSQL(settingTheme, id)}
+	changes := []settingChange{{name: settingTheme, value: id}}
 	switch {
 	case source != "":
-		statements = append(statements, setSettingSQL(settingThemeSource, source))
+		changes = append(changes, settingChange{name: settingThemeSource, value: source})
 	case record.Settings[settingTheme] != id:
-		statements = append(statements, deleteSettingSQL(settingThemeSource))
+		changes = append(changes, settingChange{name: settingThemeSource, remove: true})
 	}
-	return statements, nil
+	return changes, nil
 }
 
-func setBackground(path string, errOut io.Writer) ([]string, error) {
+func setBackground(path string, errOut io.Writer) ([]settingChange, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
@@ -167,5 +168,5 @@ func setBackground(path string, errOut io.Writer) ([]string, error) {
 	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
 		abs = resolved
 	}
-	return []string{setSettingSQL(settingBackground, abs)}, nil
+	return []settingChange{{name: settingBackground, value: abs}}, nil
 }

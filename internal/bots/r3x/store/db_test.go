@@ -55,11 +55,11 @@ func TestClaimNextSkipsRunningJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	claimed, ok, err := db.ClaimNext()
-	if err != nil || !ok || claimed.ID != first.ID || claimed.Status != "running" {
+	if err != nil || !ok || claimed.ID != first.ID || claimed.Status != string(StatusClaimed) {
 		t.Fatalf("claimed = %+v ok=%v err=%v", claimed, ok, err)
 	}
-	if claimed.PID != -1 {
-		t.Fatalf("claim pid = %d, want -1", claimed.PID)
+	if claimed.PID != 0 {
+		t.Fatalf("claim pid = %d, want 0", claimed.PID)
 	}
 	if err := db.SetPID(claimed.ID, 7); err != nil {
 		t.Fatal(err)

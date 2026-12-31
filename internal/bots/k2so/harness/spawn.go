@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // spawnRequest is a child a Session asks for: k2so harness spawn <agent>

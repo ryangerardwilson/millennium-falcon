@@ -1,6 +1,8 @@
 package config
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -166,6 +168,59 @@ release_notes:
 	}
 	if len(eff.Sources) != 2 || eff.Sources[0].Branch != "main" || eff.Sources[0].Visibility != "auto" || eff.Sources[1].Visibility != "abstract" {
 		t.Fatalf("unexpected sources: %+v", eff.Sources)
+	}
+}
+
+func TestLocalS3AndConfigDesks(t *testing.T) {
+	root := t.TempDir()
+	s3Dir := t.TempDir()
+	t.Setenv("MF_ROOT", root)
+	t.Setenv("MF_LOCAL_S3_DIR", s3Dir)
+
+	layout := paths.Resolve("")
+	ship := DefaultShipConfig()
+	ship.Desks = []DeskConfig{{
+		ID:               "primary",
+		Title:            "PRIMARY",
+		SlackPreset:      "1",
+		ClickUpTokenEnv:  "CLICKUP_TOKEN_PRIMARY",
+		ClickUpWorkspace: "Main",
+	}}
+	if err := SaveYAMLFile(layout.ShipConfig(), ship); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	if code := Run([]string{"desks"}, &out, &errOut); code != 0 {
+		t.Fatalf("mf config desks: code=%d err=%s", code, errOut.String())
+	}
+	var projected struct {
+		Desks []DeskConfig `json:"desks"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &projected); err != nil {
+		t.Fatalf("decode desks json: %v (%q)", err, out.String())
+	}
+	if len(projected.Desks) != 1 || projected.Desks[0].ID != "primary" || projected.Desks[0].SlackPreset != "1" {
+		t.Fatalf("unexpected projected desks: %+v", projected.Desks)
+	}
+
+	out.Reset()
+	errOut.Reset()
+	if code := Run([]string{"backup"}, &out, &errOut); code != 0 {
+		t.Fatalf("mf config backup via LocalS3: code=%d err=%s", code, errOut.String())
+	}
+	// Wipe config and restore from MF_LOCAL_S3_DIR.
+	if err := os.RemoveAll(layout.ConfigDir()); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := Run([]string{"restore"}, &out, &errOut); code != 0 {
+		t.Fatalf("mf config restore via LocalS3: code=%d err=%s", code, errOut.String())
+	}
+	restored, err := LoadShip(layout)
+	if err != nil || len(restored.Desks) != 1 || restored.Desks[0].ID != "primary" {
+		t.Fatalf("restored ship = %+v, %v", restored, err)
 	}
 }
 

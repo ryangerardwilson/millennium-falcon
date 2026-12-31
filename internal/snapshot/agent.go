@@ -1,9 +1,11 @@
 package snapshot
 
 import (
-	"fmt"
-	"strings"
 	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
 // AgentActivity is what one quickshell poll saw in a session.
@@ -89,7 +91,7 @@ func RecordAgentActivity(home string, activity []AgentActivity, now time.Time) (
 		return nil, err
 	}
 	unseen := map[string]bool{}
-	var updates strings.Builder
+	pending := map[string]agentState{}
 	for _, current := range activity {
 		prev, ok := saved[current.Name]
 		if !ok {
@@ -98,13 +100,13 @@ func RecordAgentActivity(home string, activity []AgentActivity, now time.Time) (
 		next := nextAgentState(prev, current, now.Unix())
 		unseen[current.Name] = agentUnseen(next, current)
 		if next != prev {
-			writeAgentUpdate(&updates, current.Name, next)
+			pending[current.Name] = next
 		}
 	}
-	if updates.Len() == 0 {
+	if len(pending) == 0 {
 		return unseen, nil
 	}
-	if err := sqliteExec(dbPath, "BEGIN IMMEDIATE;\n"+updates.String()+"COMMIT;\n"); err != nil {
+	if err := saveAgentStates(dbPath, pending); err != nil {
 		return nil, err
 	}
 	return unseen, nil
@@ -117,8 +119,6 @@ func MarkRestoredSeen(home string, sessions []string, now time.Time) error {
 	return markRestoredSeen(home, sessions, now)
 }
 
-// markRestoredSeen marks each session that restore brought back as seen at
-// now. A session restore skipped or did not reach keeps its state.
 func markRestoredSeen(home string, restored []string, now time.Time) error {
 	if len(restored) == 0 {
 		return nil
@@ -131,52 +131,91 @@ func markRestoredSeen(home string, restored []string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	var updates strings.Builder
+	pending := map[string]agentState{}
 	for _, name := range restored {
 		prev, ok := saved[name]
 		if !ok {
 			continue
 		}
-		writeAgentUpdate(&updates, name, restoredAgentState(prev, now.Unix()))
+		pending[name] = restoredAgentState(prev, now.Unix())
 	}
-	if updates.Len() == 0 {
+	if len(pending) == 0 {
 		return nil
 	}
-	return sqliteExec(dbPath, "BEGIN IMMEDIATE;\n"+updates.String()+"COMMIT;\n")
+	return saveAgentStates(dbPath, pending)
 }
 
-// readAgentStates returns the agent state of every saved session. A session
-// the poll has not written yet has the zero state.
 func readAgentStates(dbPath string) (map[string]agentState, error) {
-	var rows []agentRow
-	if err := sqliteQueryJSON(dbPath, "SELECT s.name, a.was_working, a.settled_at, a.seen_at, a.restored_at FROM session_snapshot AS s LEFT JOIN session_agent AS a ON a.session_id = s.id", &rows); err != nil {
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
 		return nil, err
 	}
-	saved := make(map[string]agentState, len(rows))
-	for _, row := range rows {
-		saved[row.Name] = agentState{
-			WasWorking: derefInt(row.WasWorking) != 0,
-			SettledAt:  derefInt(row.SettledAt),
-			SeenAt:     derefInt(row.SeenAt),
-			RestoredAt: derefInt(row.RestoredAt),
+	defer func() { _ = orm.Close(db) }()
+	var sessions []sessionRow
+	if err := db.Limit(500).Find(&sessions).Error; err != nil {
+		return nil, err
+	}
+	var agents []sessionAgentDBRow
+	if err := db.Limit(500).Find(&agents).Error; err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]sessionAgentDBRow, len(agents))
+	for _, a := range agents {
+		byID[a.SessionID] = a
+	}
+	saved := make(map[string]agentState, len(sessions))
+	for _, s := range sessions {
+		a := byID[s.ID]
+		saved[s.Name] = agentState{
+			WasWorking: a.WasWorking != 0,
+			SettledAt:  derefInt(a.SettledAt),
+			SeenAt:     derefInt(a.SeenAt),
+			RestoredAt: derefInt(a.RestoredAt),
 		}
 	}
 	return saved, nil
 }
 
-func writeAgentUpdate(b *strings.Builder, name string, state agentState) {
-	wasWorking := int64(0)
-	if state.WasWorking {
-		wasWorking = 1
+func saveAgentStates(dbPath string, pending map[string]agentState) error {
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
+		return err
 	}
-	fmt.Fprintf(b, "INSERT INTO session_agent(session_id, was_working, settled_at, seen_at, restored_at) SELECT id, %d, %s, %s, %s FROM session_snapshot WHERE name = %s\n"+
-		"ON CONFLICT(session_id) DO UPDATE SET was_working = excluded.was_working, settled_at = excluded.settled_at, seen_at = excluded.seen_at, restored_at = excluded.restored_at;\n",
-		wasWorking,
-		sqlIntOrNull(state.SettledAt),
-		sqlIntOrNull(state.SeenAt),
-		sqlIntOrNull(state.RestoredAt),
-		sqlString(name),
-	)
+	defer func() { _ = orm.Close(db) }()
+	return db.Transaction(func(tx *gorm.DB) error {
+		var sessions []sessionRow
+		if err := tx.Limit(500).Find(&sessions).Error; err != nil {
+			return err
+		}
+		idByName := make(map[string]int64, len(sessions))
+		for _, s := range sessions {
+			idByName[s.Name] = s.ID
+		}
+		for name, st := range pending {
+			sid, ok := idByName[name]
+			if !ok {
+				continue
+			}
+			wasWorking := int64(0)
+			if st.WasWorking {
+				wasWorking = 1
+			}
+			row := sessionAgentDBRow{
+				SessionID:  sid,
+				WasWorking: wasWorking,
+				SettledAt:  intPtrOrNil(st.SettledAt),
+				SeenAt:     intPtrOrNil(st.SeenAt),
+				RestoredAt: intPtrOrNil(st.RestoredAt),
+			}
+			if err := tx.Clauses(orm.Upsert(
+				[]string{"session_id"},
+				[]string{"was_working", "settled_at", "seen_at", "restored_at"},
+			)).Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func derefInt(value *int64) int64 {

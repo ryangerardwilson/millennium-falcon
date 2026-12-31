@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
-  title: ryangerardwilson.com Admin API (C-3PO)
-  version: 2.0.0
+  title: ryangerardwilson.com HTTP API (C-3PO)
+  version: 2.1.0
   description: >
     Canonical HTTP contract between the ryangerardwilson.com server (bots/c3po/site)
     and the Millennium Falcon C-3PO website & daily release-notes bot (internal/bots/c3po).
+    Server and client Go packages are generated from this document via `go generate ./internal/bots/c3po/contract`.
 servers:
   - url: https://ryangerardwilson.com
 security:
@@ -20,13 +21,20 @@ components:
       required: [error]
       properties:
         error: { type: string }
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
     Social:
       type: object
+      required: [label, url]
       properties:
         label: { type: string }
         url: { type: string }
     CrewMember:
       type: object
+      required: [code, role, summary]
       properties:
         code: { type: string }
         role: { type: string }
@@ -56,7 +64,7 @@ components:
       type: object
       required: [date_key, title, body]
       properties:
-        id: { type: integer }
+        id: { type: integer, format: int64 }
         slug: { type: string }
         date_key: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         stardate: { type: string }
@@ -73,6 +81,25 @@ components:
         status: { type: string, enum: [draft, published] }
         source_digest: { type: string }
         published_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SearchEntry:
+      type: object
+      required: [slug, date_key, title]
+      properties:
+        slug: { type: string }
+        stardate: { type: string }
+        date_key: { type: string }
+        title: { type: string }
+        subtitle: { type: string }
+        excerpt: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        repos:
+          type: array
+          items: { type: string }
+        minutes: { type: integer }
     Page:
       type: object
       required: [slug, title, body]
@@ -80,22 +107,72 @@ components:
         slug: { type: string }
         title: { type: string }
         body: { type: string }
+        updated_at: { type: string, format: date-time }
+    CreateKeyRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
     Key:
       type: object
+      required: [id, name, prefix]
       properties:
-        id: { type: integer }
+        id: { type: integer, format: int64 }
         name: { type: string }
         prefix: { type: string }
+        created_at: { type: string }
         token: { type: string }
 paths:
   /healthz:
     get:
+      operationId: getHealth
       security: []
       summary: Database health check
       responses:
-        '200': { description: ok }
+        '200':
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthStatus' }
+              example: { status: ok }
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: database unavailable }
+  /search.json:
+    get:
+      operationId: listSearchEntries
+      security: []
+      summary: Public search index of published release notes
+      responses:
+        '200':
+          description: Published release note summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SearchEntry' }
+              example:
+                - slug: 2026-12-27-growing-with-taste
+                  stardate: '2026-12-27'
+                  date_key: '2026-12-27'
+                  title: Growing With Taste
+                  subtitle: Why boundaries beat churn.
+                  excerpt: Boundaries hold when tests enforce them.
+                  tags: [architecture]
+                  repos: [ryangerardwilson/millennium-falcon]
+                  minutes: 4
+        '500':
+          description: Search index unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: search unavailable }
   /api/v1/landing:
     get:
+      operationId: getLanding
       summary: Read landing page copy and metadata
       responses:
         '200':
@@ -103,32 +180,117 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Landing' }
+              example:
+                brand_full: EXAMPLE ENGINEER
+                brand_short: SOFTWARE & AI SYSTEMS
+                hero: Growing codebases with agents.
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: could not load landing }
     put:
+      operationId: putLanding
       summary: Update landing page copy and metadata
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/Landing' }
+            example:
+              brand_full: EXAMPLE ENGINEER
+              hero: Growing codebases with agents.
       responses:
         '200':
           description: Updated landing settings
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Landing' }
+              example:
+                brand_full: EXAMPLE ENGINEER
+                hero: Growing codebases with agents.
+        '400':
+          description: Invalid payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: invalid JSON body }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: could not save landing }
   /api/v1/media/{name}:
     put:
+      operationId: putMedia
       summary: Upload portrait or cover image
       parameters:
         - name: name
           in: path
           required: true
           schema: { type: string, enum: [portrait, cover] }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
       responses:
-        '200': { description: Updated landing metadata }
+        '200':
+          description: Updated landing metadata with new media path
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Landing' }
+              example:
+                portrait: /media/portrait.jpg
+        '400':
+          description: Invalid image or media name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: photo must be portrait or cover }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: could not save landing }
   /api/v1/releases:
     get:
-      summary: List release notes (optional ?status=published)
+      operationId: listReleases
+      summary: List release notes with optional status filter and pagination
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [draft, published] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
       responses:
         '200':
           description: Release notes list
@@ -137,18 +299,90 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Release' }
+              example:
+                - id: 1
+                  slug: 2026-12-27-growing-with-taste
+                  date_key: '2026-12-27'
+                  title: Growing With Taste
+                  body: Body text.
+                  status: published
+        '400':
+          description: Invalid query parameter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: invalid status query }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: could not list releases }
     post:
+      operationId: createRelease
       summary: Create a release note (idempotent on source_digest)
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/Release' }
+            example:
+              date_key: '2026-12-27'
+              title: Growing With Taste
+              body: Body text.
+              status: published
       responses:
-        '201': { description: Created }
-        '200': { description: Existing release matched source_digest }
+        '201':
+          description: Created release note
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+              example:
+                id: 1
+                slug: 2026-12-27-growing-with-taste
+                date_key: '2026-12-27'
+                title: Growing With Taste
+                body: Body text.
+                status: published
+        '200':
+          description: Existing release matched source_digest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+              example:
+                id: 1
+                slug: 2026-12-27-growing-with-taste
+                date_key: '2026-12-27'
+                title: Growing With Taste
+                body: Body text.
+                status: published
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: title is required }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: release slug already exists }
   /api/v1/releases/{slug}:
     get:
+      operationId: getRelease
       summary: Read one release note
       parameters:
         - name: slug
@@ -156,18 +390,81 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200': { description: Release note }
-        '404': { description: Not found }
+        '200':
+          description: Release note
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+              example:
+                id: 1
+                slug: 2026-12-27-growing-with-taste
+                date_key: '2026-12-27'
+                title: Growing With Taste
+                body: Body text.
+                status: published
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: release not found }
     put:
+      operationId: putRelease
       summary: Update a release note
       parameters:
         - name: slug
           in: path
           required: true
           schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Release' }
+            example:
+              date_key: '2026-12-27'
+              title: Growing With Taste
+              body: Updated body text.
+              status: published
       responses:
-        '200': { description: Updated release note }
+        '200':
+          description: Updated release note
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+              example:
+                id: 1
+                slug: 2026-12-27-growing-with-taste
+                date_key: '2026-12-27'
+                title: Growing With Taste
+                body: Updated body text.
+                status: published
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: body is required }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: release not found }
     delete:
+      operationId: deleteRelease
       summary: Delete a release note
       parameters:
         - name: slug
@@ -175,14 +472,54 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '204': { description: Deleted }
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: release not found }
   /api/v1/pages:
     get:
+      operationId: listPages
       summary: List static pages
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
       responses:
-        '200': { description: Static pages }
+        '200':
+          description: Static pages
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Page' }
+              example:
+                - slug: about
+                  title: About
+                  body: About copy.
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
   /api/v1/pages/{slug}:
     get:
+      operationId: getPage
       summary: Read one static page
       parameters:
         - name: slug
@@ -190,17 +527,68 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200': { description: Page }
+        '200':
+          description: Static page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Page' }
+              example:
+                slug: about
+                title: About
+                body: About copy.
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: page not found }
     put:
+      operationId: putPage
       summary: Upsert one static page
       parameters:
         - name: slug
           in: path
           required: true
           schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Page' }
+            example:
+              slug: about
+              title: About
+              body: Updated copy.
       responses:
-        '200': { description: Saved page }
+        '200':
+          description: Saved page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Page' }
+              example:
+                slug: about
+                title: About
+                body: Updated copy.
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: page body is required }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
     delete:
+      operationId: deletePage
       summary: Delete one static page
       parameters:
         - name: slug
@@ -208,23 +596,104 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '204': { description: Deleted }
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: page not found }
   /api/v1/keys:
     get:
+      operationId: listKeys
       summary: List API keys
       responses:
-        '200': { description: Keys }
+        '200':
+          description: API keys
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Key' }
+              example:
+                - id: 1
+                  name: local-dev
+                  prefix: rgw_local_de
+                  created_at: '2026-12-27T00:00:00Z'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
     post:
+      operationId: createKey
       summary: Create API key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateKeyRequest' }
+            example:
+              name: laptop-cli
       responses:
-        '201': { description: Created key with one-time token }
+        '201':
+          description: Created key with one-time token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Key' }
+              example:
+                id: 2
+                name: laptop-cli
+                prefix: rgw_12345678
+                created_at: '2026-12-27T00:00:00Z'
+                token: rgw_1234567890abcdef
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: name is required }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
   /api/v1/keys/{id}:
     delete:
+      operationId: deleteKey
       summary: Revoke API key
       parameters:
         - name: id
           in: path
           required: true
-          schema: { type: integer }
+          schema: { type: integer, format: int64 }
       responses:
-        '204': { description: Deleted }
+        '204':
+          description: Deleted
+        '400':
+          description: Invalid key id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: invalid key id }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: api key required }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: key not found }

@@ -156,14 +156,8 @@ func (b *Broker) open(o openSpec) (*Session, error) {
 	}
 	if s.ParentID == "" {
 		s.TaskID = newID()
-		if err := insertTask(s.TaskID, s.Repo, s.RequestedBy, s.BaseBranch); err != nil {
-			return nil, err
-		}
 	}
-	if err := insertSession(s); err != nil {
-		return nil, err
-	}
-	return s, recordSessionHook(s)
+	return s, openSessionTx(s)
 }
 
 // brokeredTools are the programs whose shim in a Session's bin runs c3po

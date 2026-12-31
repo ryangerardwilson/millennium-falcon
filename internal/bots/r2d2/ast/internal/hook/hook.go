@@ -75,7 +75,7 @@ func Evaluate(req Request, cfg config.Config, cwd, rootOverride string) (Decisio
 	if tool == "rgwast" {
 		return allow(), nil
 	}
-	j := &judge{cfg: cfg, override: rootOverride, measured: map[string]bool{}}
+	j := &judge{cfg: cfg, override: rootOverride, measured: map[string]bool{}, lstat: os.Lstat}
 
 	input := toolInput(req)
 	if readTools[tool] {
@@ -88,7 +88,7 @@ func Evaluate(req Request, cfg config.Config, cwd, rootOverride string) (Decisio
 			target = absPath(".", cwd) // no path given: judge the session directory
 		}
 		if createTools[tool] {
-			if _, err := os.Lstat(target); os.IsNotExist(err) {
+			if _, err := j.stat(target); os.IsNotExist(err) {
 				dec, err, stop := j.gateNewFile(target, input)
 				if err != nil || stop {
 					return dec, err
@@ -324,6 +324,14 @@ type judge struct {
 	cfg      config.Config
 	override string
 	measured map[string]bool
+	lstat    func(string) (os.FileInfo, error)
+}
+
+func (j *judge) stat(path string) (os.FileInfo, error) {
+	if j.lstat != nil {
+		return j.lstat(path)
+	}
+	return os.Lstat(path)
 }
 
 func (j *judge) enforced(target string) (string, bool, error) {

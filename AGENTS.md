@@ -1,3 +1,4 @@
+<!-- Exception DC-6: AGENTS.md lives at the repository root because OpenSpec and coding-agent harnesses require this exact path; remove only if those tools support docs/AGENTS.md. -->
 # AGENTS.md
 
 This tool is part of a harness for 0→1 product engineering with AI agents. Prefer the smallest system that keeps rules visible and recoverable.

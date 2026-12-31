@@ -72,9 +72,9 @@ const createMeta = `CREATE TABLE IF NOT EXISTS meta (
 
 const createRun = `CREATE TABLE IF NOT EXISTS run (
   "id" INTEGER PRIMARY KEY,
-  "run_id" TEXT NOT NULL,
+  "run_id" TEXT NOT NULL UNIQUE,
   "job_id" TEXT NOT NULL,
-  "line" INTEGER NOT NULL,
+  "line" INTEGER NOT NULL CHECK ("line" >= 0),
   "schedule" TEXT NOT NULL,
   "timezone" TEXT,
   "cwd" TEXT,
@@ -83,26 +83,28 @@ const createRun = `CREATE TABLE IF NOT EXISTS run (
   "command" TEXT,
   "started_at" TEXT NOT NULL,
   "finished_at" TEXT NOT NULL,
-  "duration_millis" INTEGER NOT NULL,
-  "status" TEXT NOT NULL,
+  "duration_millis" INTEGER NOT NULL CHECK ("duration_millis" >= 0),
+  "status" TEXT NOT NULL CHECK ("status" <> ''),
   "exit_code" INTEGER NOT NULL,
   "summary" TEXT,
   "error" TEXT,
   "output_path" TEXT
-)`
+);
+CREATE INDEX IF NOT EXISTS idx_run_job_id ON run("job_id")`
 
 const createNowClaim = `CREATE TABLE IF NOT EXISTS now_claim (
   "id" INTEGER PRIMARY KEY,
-  "claim_key" TEXT NOT NULL,
+  "claim_key" TEXT NOT NULL UNIQUE,
   "job_id" TEXT NOT NULL,
   "load_id" TEXT,
   "loaded_at" TEXT,
-  "line" INTEGER NOT NULL,
+  "line" INTEGER NOT NULL CHECK ("line" >= 0),
   "schedule" TEXT NOT NULL,
   "cwd" TEXT,
   "prompt" TEXT,
   "claimed_at" TEXT NOT NULL
-)`
+);
+CREATE INDEX IF NOT EXISTS idx_now_claim_job_id ON now_claim("job_id")`
 
 // Open creates the looptab database and schema when missing.
 // The default state directory uses $SQLX_ROOT/data (or ~/.sqlx) and writes

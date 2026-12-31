@@ -1,10 +1,31 @@
 let warpUntil = 0;
+const prefersReducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+let motionPaused = prefersReducedMotion;
+const motionListeners = [];
+
+function setMotionPaused(paused) {
+  motionPaused = !!paused;
+  document.documentElement.dataset.motion = motionPaused ? "paused" : "running";
+  const btn = document.getElementById("motionBtn");
+  if (btn) {
+    btn.textContent = motionPaused ? "[motion: off]" : "[motion: on]";
+    btn.setAttribute("aria-pressed", motionPaused ? "true" : "false");
+  }
+  for (const fn of motionListeners) fn(motionPaused);
+}
 
 function triggerWarp(durationMs = 1650) {
+  if (motionPaused) return;
   warpUntil = performance.now() + durationMs;
 }
 
-if (!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+setMotionPaused(prefersReducedMotion);
+const motionBtn = document.getElementById("motionBtn");
+if (motionBtn) {
+  motionBtn.addEventListener("click", () => setMotionPaused(!motionPaused));
+}
+
+if (!motionPaused) {
   triggerWarp(1350);
 }
 
@@ -46,10 +67,12 @@ window.addEventListener("scroll", updateScrollState, { passive: true });
     }));
   }
 
+  let rafId = 0;
   function frame() {
+    rafId = 0;
     const now = performance.now();
-    const warping = now < warpUntil;
-    const speed = warping ? 11 : (reduced ? 0.08 : 0.28);
+    const warping = !motionPaused && now < warpUntil;
+    const speed = motionPaused ? 0 : (warping ? 11 : (reduced ? 0.08 : 0.28));
 
     ctx.fillStyle = warping ? "rgba(5, 5, 5, 0.34)" : "rgba(5, 5, 5, 0.72)";
     ctx.fillRect(0, 0, w, h);
@@ -85,12 +108,15 @@ window.addEventListener("scroll", updateScrollState, { passive: true });
         ctx.fillRect(sx, sy, sz, sz);
       }
     }
-    requestAnimationFrame(frame);
+    if (!motionPaused) {
+      rafId = requestAnimationFrame(frame);
+    }
   }
 
   resize();
-  window.addEventListener("resize", resize);
-  requestAnimationFrame(frame);
+  window.addEventListener("resize", () => { resize(); if (motionPaused) frame(); });
+  motionListeners.push((paused) => { if (!paused && !rafId) rafId = requestAnimationFrame(frame); });
+  frame();
 })();
 
 // 2. Full-Viewport Scroll-Choreographed Three.js Bayer-Dithered Pixel-Art Millennium Falcon + 4D Tesseract
@@ -310,6 +336,17 @@ async function initPixelFalcon() {
 
   window.addEventListener("pointerup", () => { dragStart = null; }, { passive: true });
 
+  // Keyboard rotation when the spacecraft stage is focused (UI-8).
+  canvas.addEventListener("keydown", (e) => {
+    const step = 0.22;
+    if (e.key === "ArrowLeft") { parallax.x = Math.max(-1.4, parallax.x - step); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { parallax.x = Math.min(1.4, parallax.x + step); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { parallax.y = Math.max(-0.9, parallax.y - step); e.preventDefault(); }
+    else if (e.key === "ArrowDown") { parallax.y = Math.min(0.9, parallax.y + step); e.preventDefault(); }
+    else return;
+    if (motionPaused) animate();
+  });
+
   function resizeStage() {
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight);
@@ -317,6 +354,7 @@ async function initPixelFalcon() {
     renderer.setSize(Math.max(180, Math.floor(w / 3)), Math.max(110, Math.floor(h / 3)), false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (motionPaused) animate();
   }
   resizeStage();
   window.addEventListener("resize", resizeStage);
@@ -324,11 +362,15 @@ async function initPixelFalcon() {
   const dummy = new THREE.Object3D();
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let t = 0;
+  let stageRaf = 0;
 
   function animate() {
+    stageRaf = 0;
     const now = performance.now();
-    const warping = now < warpUntil;
-    t += reduced ? 0.004 : (warping ? 0.036 : 0.011);
+    const warping = !motionPaused && now < warpUntil;
+    if (!motionPaused) {
+      t += reduced ? 0.004 : (warping ? 0.036 : 0.011);
+    }
 
     // Scroll-driven camera pullback & opacity fade (hero showcases Falcon prominently, then pulls back calmly)
     const zoom = valMap(scrollNorm, 0, 1.0, 0, 1);
@@ -336,9 +378,10 @@ async function initPixelFalcon() {
     const targetCamY = valMap(zoom, 0, 1, 1.6, 3.4);
     const targetCamX = (parallax.x * 1.9 + pointerX * 0.45) * valMap(zoom, 0, 1, 0.6, 1.05);
 
-    camera.position.x += (targetCamX - camera.position.x) * 0.07;
-    camera.position.y += ((targetCamY - parallax.y * 0.9 - pointerY * 0.25) - camera.position.y) * 0.07;
-    camera.position.z += (targetCamZ - camera.position.z) * 0.08;
+    const lerp = motionPaused ? 1.0 : 0.07;
+    camera.position.x += (targetCamX - camera.position.x) * lerp;
+    camera.position.y += ((targetCamY - parallax.y * 0.9 - pointerY * 0.25) - camera.position.y) * lerp;
+    camera.position.z += (targetCamZ - camera.position.z) * (motionPaused ? 1.0 : 0.08);
     camera.lookAt(0, valMap(zoom, 0, 1, 0.35, 0.0), 0);
 
     // Center the Falcon prominently in the open upper 65% of the arrival viewport, then sweep calmly as chapters rise
@@ -366,7 +409,9 @@ async function initPixelFalcon() {
 
     for (let i = 0; i < starCount; i++) {
       const s = starData[i];
-      s.z += warping ? s.speed * 15 : s.speed * (reduced ? 0.25 : 1.0);
+      if (!motionPaused) {
+        s.z += warping ? s.speed * 15 : s.speed * (reduced ? 0.25 : 1.0);
+      }
       if (s.z > 7) {
         s.z = -20 - Math.random() * 6;
         s.x = (Math.random() - 0.5) * 18;
@@ -380,13 +425,16 @@ async function initPixelFalcon() {
     starField.instanceMatrix.needsUpdate = true;
 
     if (telem) {
-      telem.textContent = warping ? "WARP SPEED" : (zoom > 0.5 ? "ORBIT VIEW" : "CRUISING");
+      telem.textContent = motionPaused ? "MOTION PAUSED" : (warping ? "WARP SPEED" : (zoom > 0.5 ? "ORBIT VIEW" : "CRUISING"));
     }
 
     renderer.render(scene, camera);
-    requestAnimationFrame(animate);
+    if (!motionPaused) {
+      stageRaf = requestAnimationFrame(animate);
+    }
   }
-  requestAnimationFrame(animate);
+  motionListeners.push((paused) => { if (!paused && !stageRaf) stageRaf = requestAnimationFrame(animate); else if (paused) animate(); });
+  animate();
 }
 
 initPixelFalcon();
@@ -408,12 +456,11 @@ initPixelFalcon();
   let allLogsCache = null;
   async function loadAllLogs() {
     if (allLogsCache) return allLogsCache;
-    try {
-      const res = await fetch("/search.json");
-      allLogsCache = res.ok ? await res.json() : [];
-    } catch {
-      allLogsCache = [];
+    const res = await fetch("/search.json");
+    if (!res.ok) {
+      throw new Error(`unable to load release notes index (HTTP ${res.status})`);
     }
+    allLogsCache = await res.json();
     return allLogsCache;
   }
 
@@ -597,11 +644,17 @@ initPixelFalcon();
 
   boot();
 
+  const execCommand = (val) => {
+    runCommand(val).catch((err) => {
+      print(`error: ${err && err.message ? err.message : "request failed"}`, "term-line-dim");
+    });
+  };
+
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const val = input.value;
     input.value = "";
-    runCommand(val);
+    execCommand(val);
   });
 
   out.addEventListener("click", () => input.focus());
@@ -628,7 +681,7 @@ initPixelFalcon();
       const btn = e.target.closest(".crt-chip");
       if (!btn) return;
       const cmd = btn.dataset.cmd || "";
-      if (cmd) runCommand(cmd);
+      if (cmd) execCommand(cmd);
       input.focus();
     });
   }
@@ -697,7 +750,11 @@ if (archiveList) {
       const pill = e.target.closest(".tag-pill");
       if (!pill) return;
       activeTag = (pill.dataset.tag || "").toLowerCase();
-      tagPills.querySelectorAll(".tag-pill").forEach((b) => b.classList.toggle("is-active", b === pill));
+      tagPills.querySelectorAll(".tag-pill").forEach((b) => {
+        const active = b === pill;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      });
       applyFilter();
     });
   }
@@ -712,13 +769,22 @@ let indexCache = null;
 
 async function ensureIndex() {
   if (indexCache) return indexCache;
-  try {
-    const res = await fetch("/search.json");
-    indexCache = res.ok ? await res.json() : [];
-  } catch {
-    indexCache = [];
+  const res = await fetch("/search.json");
+  if (!res.ok) {
+    throw new Error(`Search index unavailable (HTTP ${res.status}).`);
   }
+  indexCache = await res.json();
   return indexCache;
+}
+
+function renderScanMessage(text) {
+  if (!scanResults) return;
+  scanResults.innerHTML = "";
+  const msg = document.createElement("div");
+  msg.className = "scan-hit-sub";
+  msg.style.padding = "0.8rem";
+  msg.textContent = text;
+  scanResults.appendChild(msg);
 }
 
 function renderHits(entries, query) {
@@ -757,27 +823,59 @@ function renderHits(entries, query) {
   }
 }
 
+async function refreshModalHits() {
+  if (!indexCache) renderScanMessage("Loading release notes index...");
+  try {
+    renderHits(await ensureIndex(), scanInput ? scanInput.value : "");
+  } catch (err) {
+    renderScanMessage(err && err.message ? err.message : "Could not load search index. Try again.");
+  }
+}
+
+let modalReturnFocus = null;
+
 async function openModal() {
   if (!modal) return;
+  modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : openScan;
   modal.hidden = false;
   modal.setAttribute("aria-hidden", "false");
-  renderHits(await ensureIndex(), scanInput ? scanInput.value : "");
   if (scanInput) scanInput.focus();
+  await refreshModalHits();
 }
 
 function closeModal() {
   if (!modal) return;
   modal.hidden = true;
   modal.setAttribute("aria-hidden", "true");
+  if (modalReturnFocus && typeof modalReturnFocus.focus === "function") {
+    modalReturnFocus.focus();
+  }
+  modalReturnFocus = null;
 }
 
 if (openScan) openScan.addEventListener("click", openModal);
 if (modal) modal.querySelectorAll("[data-close-scan]").forEach((el) => el.addEventListener("click", closeModal));
-if (scanInput) scanInput.addEventListener("input", async () => renderHits(await ensureIndex(), scanInput.value));
+if (scanInput) scanInput.addEventListener("input", refreshModalHits);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && modal && !modal.hidden) {
-    closeModal();
-    return;
+  if (modal && !modal.hidden) {
+    if (e.key === "Escape") {
+      closeModal();
+      return;
+    }
+    if (e.key === "Tab") {
+      const focusable = Array.from(modal.querySelectorAll("button, input, a[href], [tabindex]:not([tabindex='-1'])")).filter((el) => !el.hidden && !el.disabled);
+      if (focusable.length > 0) {
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
   }
   const tag = document.activeElement && document.activeElement.tagName;
   if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
@@ -874,9 +972,12 @@ document.addEventListener("keydown", (e) => {
       let tick = 0;
       let lastDraw = 0;
 
+      let portraitRaf = 0;
       function render(now) {
-        if (!reduced && now - lastDraw < 65) {
-          requestAnimationFrame(render);
+        portraitRaf = 0;
+        const frozen = reduced || motionPaused;
+        if (!frozen && now - lastDraw < 65) {
+          portraitRaf = requestAnimationFrame(render);
           return;
         }
         lastDraw = now;
@@ -920,12 +1021,13 @@ document.addEventListener("keydown", (e) => {
         }
         ctx.putImageData(frameImg, 0, 0);
 
-        if (!reduced) {
-          requestAnimationFrame(render);
+        if (!reduced && !motionPaused) {
+          portraitRaf = requestAnimationFrame(render);
         }
       }
 
-      requestAnimationFrame(render);
+      motionListeners.push((paused) => { if (!paused && !reduced && !portraitRaf) portraitRaf = requestAnimationFrame(render); });
+      portraitRaf = requestAnimationFrame(render);
     }
 
     if (img.complete && img.naturalWidth > 0) {

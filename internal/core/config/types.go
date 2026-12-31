@@ -14,9 +14,15 @@ type ShipConfig struct {
 
 // DeskConfig describes one managed workspace desk on the ship.
 type DeskConfig struct {
-	Name      string   `yaml:"name"`
-	Workspace int      `yaml:"workspace,omitempty"`
-	Apps      []string `yaml:"apps,omitempty"`
+	ID               string   `yaml:"id,omitempty" json:"id,omitempty"`
+	Title            string   `yaml:"title,omitempty" json:"title,omitempty"`
+	Name             string   `yaml:"name,omitempty" json:"name,omitempty"`
+	Workspace        int      `yaml:"workspace,omitempty" json:"workspace,omitempty"`
+	Apps             []string `yaml:"apps,omitempty" json:"apps,omitempty"`
+	SlackPreset      string   `yaml:"slack_preset,omitempty" json:"slack_preset,omitempty"`
+	ClickUpTokenEnv  string   `yaml:"clickup_token_env,omitempty" json:"clickup_token_env,omitempty"`
+	ClickUpOp        string   `yaml:"clickup_op,omitempty" json:"clickup_op,omitempty"`
+	ClickUpWorkspace string   `yaml:"clickup_workspace,omitempty" json:"clickup_workspace,omitempty"`
 }
 
 // SlackBarCfg configures the ship's Slack top-bar refresher.
@@ -344,7 +350,6 @@ func (r C3POReleaseNotesConfig) OpenSpecEnabled() bool {
 	}
 	return *r.OpenSpec.Enabled
 }
-
 
 // R3XConfig is ~/.mf/config/bots/r3x/config.yaml.
 type R3XConfig struct {

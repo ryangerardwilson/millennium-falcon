@@ -5,8 +5,6 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
-
-	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 )
 
 // errHyprInGit answers register and unregister of a bind or layer rule.
@@ -147,9 +145,8 @@ func registerPlugin(id string, rest []string, out io.Writer, errOut io.Writer) e
 	if err != nil {
 		return err
 	}
-	statement := "INSERT INTO shell_plugin (id, source) VALUES (" + appdb.Quote(id) + ", " + appdb.Quote(source) +
-		") ON CONFLICT(id) DO UPDATE SET source = excluded.source"
-	if err := store.write([]string{statement}, errOut); err != nil {
+	defer func() { _ = store.Close() }()
+	if err := store.UpsertPlugin(id, source, errOut); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "registered plugin %s from %s; mf apply desktop enables it\n", id, source)
@@ -161,6 +158,7 @@ func unregisterPlugin(id string, out io.Writer, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = store.Close() }()
 	record, err := store.Load()
 	if err != nil {
 		return err
@@ -172,7 +170,7 @@ func unregisterPlugin(id string, out io.Writer, errOut io.Writer) error {
 	if !found {
 		return fmt.Errorf("the record has no plugin %s", id)
 	}
-	if err := store.write([]string{"DELETE FROM shell_plugin WHERE id = " + appdb.Quote(id)}, errOut); err != nil {
+	if err := store.DeletePlugin(id, errOut); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "unregistered plugin %s; Omarchy keeps it as it is\n", id)
@@ -199,19 +197,20 @@ func snapshotLook(out io.Writer, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = store.Close() }()
 	record, err := store.Load()
 	if err != nil {
 		return err
 	}
-	statements := []string{
-		setSettingSQL(settingTheme, theme),
-		setSettingSQL(settingFont, font),
-		setSettingSQL(settingBackground, background),
+	changes := []settingChange{
+		{name: settingTheme, value: theme},
+		{name: settingFont, value: font},
+		{name: settingBackground, value: background},
 	}
 	if record.Settings[settingTheme] != theme {
-		statements = append(statements, deleteSettingSQL(settingThemeSource))
+		changes = append(changes, settingChange{name: settingThemeSource, remove: true})
 	}
-	if err := store.write(statements, errOut); err != nil {
+	if err := store.ApplySettings(changes, errOut); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "recorded theme %s, font %s, background %s\n", theme, font, background)

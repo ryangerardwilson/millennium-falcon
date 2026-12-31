@@ -185,21 +185,22 @@ func snapshot(names []string, explicit bool, out io.Writer, errOut io.Writer) er
 	if err != nil {
 		return err
 	}
-	var statements []string
+	var ops []toolOp
 	var summary []string
 	for _, name := range names {
 		st, err := agents[name].snapshot(home)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		statements = append(statements, replaceSQL(name, st)...)
+		ops = append(ops, replaceToolOp(name, st))
 		summary = append(summary, fmt.Sprintf("%s: %d settings, %d bindings", name, len(st.settings), len(st.bindings)))
 	}
 	store, err := Open()
 	if err != nil {
 		return err
 	}
-	if err := store.write(statements, errOut); err != nil {
+	defer func() { _ = store.Close() }()
+	if err := store.applyOps(ops, errOut); err != nil {
 		return err
 	}
 	for _, line := range summary {
@@ -269,7 +270,7 @@ func apply(names []string, explicit bool, out io.Writer, errOut io.Writer) error
 // change runs one set, bind, or unbind. A tool with no rows yet is read from
 // its files first, so the first change keeps what the files hold. The files
 // are planned before the record is written, and written after.
-func change(name string, edit func(st *state) ([]string, error), out io.Writer, errOut io.Writer) error {
+func change(name string, edit func(st *state) ([]toolOp, error), out io.Writer, errOut io.Writer) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -278,17 +279,18 @@ func change(name string, edit func(st *state) ([]string, error), out io.Writer, 
 	if err != nil {
 		return err
 	}
+	defer func() { _ = store.Close() }()
 	record, err := store.Load()
 	if err != nil {
 		return err
 	}
 	st := record.state(name)
-	var statements []string
+	var ops []toolOp
 	if st.empty() {
 		if st, err = agents[name].snapshot(home); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		statements = replaceSQL(name, st)
+		ops = append(ops, replaceToolOp(name, st))
 	}
 	more, err := edit(&st)
 	if err != nil {
@@ -298,7 +300,7 @@ func change(name string, edit func(st *state) ([]string, error), out io.Writer, 
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
-	if err := store.write(append(statements, more...), errOut); err != nil {
+	if err := store.applyOps(append(ops, more...), errOut); err != nil {
 		return err
 	}
 	return commit([]string{name}, writes, out)
@@ -317,9 +319,9 @@ func set(name, word, value string, out io.Writer, errOut io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", name, word, err)
 	}
-	return change(name, func(st *state) ([]string, error) {
+	return change(name, func(st *state) ([]toolOp, error) {
 		st.settings[setting.name] = value
-		return []string{setSettingSQL(name, setting.name, value)}, nil
+		return []toolOp{setSettingOp(name, setting.name, value)}, nil
 	}, out, errOut)
 }
 
@@ -328,15 +330,15 @@ func bind(args []string, out io.Writer, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return change(row.Tool, func(st *state) ([]string, error) {
+	return change(row.Tool, func(st *state) ([]toolOp, error) {
 		for i := range st.bindings {
 			if st.bindings[i].Scope == row.Scope && st.bindings[i].Key == row.Key {
 				st.bindings[i].Value = row.Value
-				return []string{setBindingSQL(row)}, nil
+				return []toolOp{setBindingOp(row)}, nil
 			}
 		}
 		st.bindings = append(st.bindings, row)
-		return []string{setBindingSQL(row)}, nil
+		return []toolOp{setBindingOp(row)}, nil
 	}, out, errOut)
 }
 
@@ -389,11 +391,11 @@ func unbind(args []string, out io.Writer, errOut io.Writer) error {
 	default:
 		return usageError()
 	}
-	return change(name, func(st *state) ([]string, error) {
+	return change(name, func(st *state) ([]toolOp, error) {
 		for i, row := range st.bindings {
 			if row.Scope == scope && row.Key == key {
 				st.bindings = append(st.bindings[:i:i], st.bindings[i+1:]...)
-				return []string{deleteBindingSQL(name, scope, key)}, nil
+				return []toolOp{deleteBindingOp(name, scope, key)}, nil
 			}
 		}
 		return nil, fmt.Errorf("%s has no binding %s %s", name, scope, key)

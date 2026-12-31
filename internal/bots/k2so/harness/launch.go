@@ -14,7 +14,7 @@ import (
 	"syscall"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/landlock"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // Launcher starts one agent: k2so claude, k2so codex, or k2so grok.

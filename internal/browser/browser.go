@@ -12,20 +12,22 @@ import (
 )
 
 type model struct {
-	api          *tmux.API
-	theme        Theme
-	allSessions  []tmux.Session
-	sessions     []tmux.Session
-	selected     int
-	mode         string
-	filter       string
-	input        textinput.Model
-	width        int
-	height       int
-	status       string
-	errText      string
-	attachTarget string
-	lastSnapshot time.Time
+	api           *tmux.API
+	theme         Theme
+	allSessions   []tmux.Session
+	sessions      []tmux.Session
+	selected      int
+	mode          string
+	filter        string
+	input         textinput.Model
+	width         int
+	height        int
+	status        string
+	errText       string
+	attachTarget  string
+	confirmDelete string
+	confirmUntil  time.Time
+	lastSnapshot  time.Time
 }
 
 type refreshMsg struct {
@@ -133,6 +135,10 @@ func (m model) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.mode != "select" {
 		return m.handleInputKey(key)
 	}
+	if key.String() != "d" {
+		m.confirmDelete = ""
+		m.confirmUntil = time.Time{}
+	}
 	switch key.String() {
 	case "q", "ctrl+c":
 		return m, tea.Quit
@@ -162,6 +168,16 @@ func (m model) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "d":
 		if session := m.selectedSession(); session != "" {
+			// Two-press confirmation before deleting a tmux session (UI-6).
+			now := time.Now()
+			if m.confirmDelete != session || now.After(m.confirmUntil) {
+				m.confirmDelete = session
+				m.confirmUntil = now.Add(4 * time.Second)
+				m.status = "Press d again to delete " + session
+				return m, nil
+			}
+			m.confirmDelete = ""
+			m.confirmUntil = time.Time{}
 			if _, err := quickshell.DeleteSessionPayload(m.api, session); err != nil {
 				m.errText = err.Error()
 				return m, nil

@@ -30,6 +30,83 @@ type S3Client interface {
 	List(uri string) ([]string, error)
 }
 
+// LocalS3 stores objects on the local filesystem under Dir, providing a
+// non-test local-development substitute for Nebula S3 (LD-2) when
+// MF_LOCAL_S3_DIR is set.
+type LocalS3 struct {
+	Dir string
+}
+
+func (l LocalS3) resolve(uri string) (string, error) {
+	trimmed := strings.TrimPrefix(strings.TrimSpace(uri), "s3://")
+	clean := filepath.Clean(filepath.FromSlash(trimmed))
+	if clean == "." || clean == "" || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+		return "", fmt.Errorf("local s3: unsafe uri %q", uri)
+	}
+	return filepath.Join(l.Dir, clean), nil
+}
+
+func (l LocalS3) Put(localPath, uri string) error {
+	dst, err := l.resolve(uri)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(localPath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	tmp := dst + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
+func (l LocalS3) Get(uri, localPath string) error {
+	src, err := l.resolve(uri)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(localPath), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(localPath, data, 0o600)
+}
+
+func (l LocalS3) List(uri string) ([]string, error) {
+	base, err := l.resolve(uri)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	err = filepath.WalkDir(base, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			if errors.Is(walkErr, os.ErrNotExist) {
+				return nil
+			}
+			return walkErr
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(l.Dir, path)
+		if err != nil {
+			return err
+		}
+		keys = append(keys, filepath.ToSlash(rel))
+		return nil
+	})
+	sort.Strings(keys)
+	return keys, err
+}
+
 // NebulaS3 shells out to the installed nebula CLI.
 type NebulaS3 struct {
 	Bin string

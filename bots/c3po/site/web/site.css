@@ -9,15 +9,33 @@
   --ink: #ededed;
   --ink-bright: #ffffff;
   --ink-dim: #a3a3a3;
-  --ink-faint: #6e6e6e;
+  --ink-faint: #828282;
   --surface-hover: rgba(255, 255, 255, 0.08);
   --surface-tint: rgba(255, 255, 255, 0.04);
+  --surface-dialog: #0a0a0a;
+  --surface-hit: #0e0e0e;
+  --surface-hit-hover: #171717;
+  --dur-fast: 140ms;
+  --dur-med: 250ms;
+  --focus-ring: 2px solid var(--ink-bright);
   --font-term: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius: 2px;
   --max: 980px;
 }
 
 * { box-sizing: border-box; }
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+html[data-motion="paused"] *,
+html[data-motion="paused"] *::before,
+html[data-motion="paused"] *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0.01ms !important;
+}
 
 html {
   background: var(--bg);
@@ -419,6 +437,14 @@ html[data-scroll="true"] .scroll-cue {
     transform: none;
     transition: none;
   }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .eyebrow,
@@ -482,7 +508,6 @@ html[data-scroll="true"] .scroll-cue {
   color: var(--ink);
   white-space: pre-wrap;
   word-break: break-word;
-  outline: none;
 }
 
 .term-line { margin: 0 0 0.24rem; }
@@ -515,10 +540,9 @@ html[data-scroll="true"] .scroll-cue {
   min-width: 0;
   background: transparent;
   border: 0;
-  outline: none;
   color: var(--ink-bright);
   font-size: 0.78rem;
-  caret-color: #ffffff;
+  caret-color: var(--ink-bright);
 }
 
 .crt-input::placeholder { color: var(--ink-faint); }
@@ -831,11 +855,14 @@ html[data-scroll="true"] .scroll-cue {
   border: 1px solid var(--border-strong);
   background: var(--bg-well);
   color: var(--ink-bright);
-  outline: none;
 }
 
-.filter-input:focus,
-.scan-input:focus { border-color: var(--ink-bright); }
+.filter-input:focus-visible,
+.scan-input:focus-visible {
+  border-color: var(--ink-bright);
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
 
 .tag-pills {
   display: flex;
@@ -1118,7 +1145,7 @@ html[data-scroll="true"] .scroll-cue {
 .scan-dialog {
   position: relative;
   width: min(620px, calc(100% - 2rem));
-  background: #0a0a0a;
+  background: var(--surface-dialog);
   border: 1px solid var(--ink-bright);
   border-radius: var(--radius);
   padding: 1rem;
@@ -1156,10 +1183,11 @@ html[data-scroll="true"] .scroll-cue {
   padding: 0.7rem 0.8rem;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: #0e0e0e;
+  background: var(--surface-hit);
 }
 
-.scan-hit:hover { border-color: var(--ink-bright); background: #171717; }
+.scan-hit:hover,
+.scan-hit:focus-visible { border-color: var(--ink-bright); background: var(--surface-hit-hover); }
 .scan-hit-meta { font-size: 0.7rem; color: var(--ink-dim); }
 .scan-hit-title { font-size: 0.9rem; font-weight: 600; color: var(--ink-bright); margin: 0.15rem 0; }
 .scan-hit-sub { font-size: 0.78rem; color: var(--ink-dim); }

@@ -20,9 +20,15 @@ import (
 // Usage is the CLI shape for mf powersaver.
 const Usage = "mf powersaver on | mf powersaver off | mf powersaver toggle | mf powersaver status"
 
-// refreshLive notifies running Quickshell overlays to pick up the new
-// powersaver state immediately. Replaced in tests.
-var refreshLive = notifyQuickshell
+// Controller manages powersaver state with explicit dependencies (SO-10).
+type Controller struct {
+	Refresh func(home string)
+}
+
+// DefaultController returns a Controller wired to the live Quickshell notifier.
+func DefaultController() Controller {
+	return Controller{Refresh: notifyQuickshell}
+}
 
 // StatePath returns the persistent state file path for powersaver.
 func StatePath(home string) string {
@@ -43,6 +49,11 @@ func Enabled(home string) bool {
 
 // Set persists powersaver mode and triggers an immediate live refresh.
 func Set(home string, on bool) error {
+	return DefaultController().Set(home, on)
+}
+
+// Set persists powersaver mode and invokes c.Refresh.
+func (c Controller) Set(home string, on bool) error {
 	path := StatePath(home)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("create powersaver state directory: %w", err)
@@ -54,7 +65,9 @@ func Set(home string, on bool) error {
 	if err := os.WriteFile(path, []byte(val), 0o600); err != nil {
 		return fmt.Errorf("write powersaver state: %w", err)
 	}
-	refreshLive(home)
+	if c.Refresh != nil {
+		c.Refresh(home)
+	}
 	return nil
 }
 
@@ -85,6 +98,11 @@ func HelpDoc() clihelp.Doc {
 
 // Run executes `mf powersaver [args...]`.
 func Run(argv []string, out, errOut io.Writer) int {
+	return DefaultController().Run(argv, out, errOut)
+}
+
+// Run executes `mf powersaver [args...]` with c's notifier.
+func (c Controller) Run(argv []string, out, errOut io.Writer) int {
 	if len(argv) == 0 || (len(argv) == 1 && argv[0] == "status") {
 		printState(out, Enabled(""))
 		return 0
@@ -96,19 +114,19 @@ func Run(argv []string, out, errOut io.Writer) int {
 	if len(argv) == 1 {
 		switch argv[0] {
 		case "on":
-			return applyAndPrint(true, out, errOut)
+			return c.applyAndPrint(true, out, errOut)
 		case "off":
-			return applyAndPrint(false, out, errOut)
+			return c.applyAndPrint(false, out, errOut)
 		case "toggle":
-			return applyAndPrint(!Enabled(""), out, errOut)
+			return c.applyAndPrint(!Enabled(""), out, errOut)
 		}
 	}
 	fmt.Fprintf(errOut, "valid shape: %s\n", Usage)
 	return 2
 }
 
-func applyAndPrint(on bool, out, errOut io.Writer) int {
-	if err := Set("", on); err != nil {
+func (c Controller) applyAndPrint(on bool, out, errOut io.Writer) int {
+	if err := c.Set("", on); err != nil {
 		fmt.Fprintf(errOut, "mf powersaver: %v\n", err)
 		return 1
 	}

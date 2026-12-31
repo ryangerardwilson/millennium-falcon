@@ -12,7 +12,7 @@ import (
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/landlock"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/harness/internal/seal"
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // agentReadWords are the one-word agent commands that only print: help and

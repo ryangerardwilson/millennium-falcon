@@ -131,6 +131,12 @@ func TestRefreshKeepsProspectiveFocus(t *testing.T) {
 		Grok: glm, ConfigPath: config, StateDir: state,
 		Now: func() time.Time { return now }, HTTP: server.Client(),
 	}
+	focus := assertInitialProspectiveRefresh(t, deps, &queries, promptPath, state, countPath, tsDM, tsAware)
+	assertOpenAndMarkRead(t, dir, deps, focus, &queries, state, config, countPath, tsDM, now)
+}
+
+func assertInitialProspectiveRefresh(t *testing.T, deps Deps, queries *[]string, promptPath, state, countPath, tsDM, tsAware string) focusState {
+	t.Helper()
 	board, err := Refresh(deps)
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +151,7 @@ func TestRefreshKeepsProspectiveFocus(t *testing.T) {
 	if !ws.DMs[0].Unread || ws.Aware[0].Why != "production deploy failed" {
 		t.Fatalf("dm unread %v why %q", ws.DMs[0].Unread, ws.Aware[0].Why)
 	}
-	joined := strings.Join(queries, "\n")
+	joined := strings.Join(*queries, "\n")
 	if strings.Contains(joined, "unread") || !strings.Contains(joined, "after:2023-11-13") || !strings.Contains(joined, "is:dm") {
 		t.Fatalf("search queries = %q", joined)
 	}
@@ -170,20 +176,25 @@ func TestRefreshKeepsProspectiveFocus(t *testing.T) {
 	if count := readCount(t, countPath); count != 2 {
 		t.Fatalf("glm ran again: %d", count)
 	}
+	return focus
+}
+
+func assertOpenAndMarkRead(t *testing.T, dir string, deps Deps, focus focusState, queries *[]string, state, config, countPath, tsDM string, now time.Time) {
+	t.Helper()
 	focus.Teams = []focusTeam{{Preset: "1", URL: "https://acme.slack.com/", TeamID: "T0ACME0001"}}
 	if err := saveFocus(state, focus); err != nil {
 		t.Fatal(err)
 	}
 	browser, openedURL := writeBrowser(t, dir)
-	beforeOpen := len(queries)
+	beforeOpen := len(*queries)
 	if err := openConversation(state, config, "1", "D1:"+tsDM, browser, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := waitText(t, openedURL); got != "https://app.slack.com/client/T0ACME0001/D1/1700000001.000" {
 		t.Fatalf("opened %q", got)
 	}
-	if len(queries) != beforeOpen {
-		t.Fatalf("open searched Slack: %q", queries[beforeOpen:])
+	if len(*queries) != beforeOpen {
+		t.Fatalf("open searched Slack: %q", (*queries)[beforeOpen:])
 	}
 	opened, err := loadBoard(state)
 	if err != nil || len(opened.Workspaces[0].DMs) != 1 {
@@ -202,7 +213,7 @@ func TestRefreshKeepsProspectiveFocus(t *testing.T) {
 	if focus, err = loadFocus(state); err != nil || len(focus.Read) != 1 || focus.Read[0].MessageID != "D1:"+tsDM {
 		t.Fatalf("read set = %#v err %v", focus.Read, err)
 	}
-	board, err = Refresh(deps)
+	board, err := Refresh(deps)
 	if err != nil {
 		t.Fatal(err)
 	}

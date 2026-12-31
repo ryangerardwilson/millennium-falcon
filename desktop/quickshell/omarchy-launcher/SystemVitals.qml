@@ -135,7 +135,7 @@ Item {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: cell.modelData.label
-                        color: "#707070"
+                        color: "#8a8a8a"
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 9
                         font.capitalization: Font.SmallCaps
@@ -180,7 +180,7 @@ Item {
                             visible: cell.modelData.available
                             anchors.baseline: readingValue.baseline
                             text: cell.modelData.charging ? "%+" : "%"
-                            color: "#707070"
+                            color: "#8a8a8a"
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 9
                             font.features: {
@@ -194,7 +194,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
                         text: cell.modelData.sub
-                        color: "#707070"
+                        color: "#8a8a8a"
                         font.family: "JetBrainsMono Nerd Font"
                         font.pixelSize: 9
                         font.letterSpacing: 0.5

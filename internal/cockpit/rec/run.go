@@ -197,7 +197,10 @@ func runScreen(client Client, stdout io.Writer) (Result, int, error) {
 	if err != nil {
 		return Result{}, 0, err
 	}
-	m, _ := final.(model)
+	m, ok := final.(model)
+	if !ok {
+		return Result{}, 0, fmt.Errorf("unexpected rec screen model %T", final)
+	}
 	return m.final, m.exit, nil
 }
 

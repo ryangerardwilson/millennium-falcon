@@ -58,9 +58,14 @@ func keepCalls(t *testing.T, log string) []string {
 
 func TestOpenRestoresAMissingFileThroughKeep(t *testing.T) {
 	backup := filepath.Join(t.TempDir(), "backup.sqlite")
-	if err := sqliteExec(backup, createSQL+`INSERT INTO settings (key, value) VALUES ('music_dir', '/music/kept');`); err != nil {
+	bdb, err := openAt(backup, false)
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := bdb.PutSetting("music_dir", "/music/kept"); err != nil {
+		t.Fatal(err)
+	}
+	_ = bdb.Close()
 	path, log := runtimeKeep(t, "restored")
 	t.Setenv("FAKE_KEEP_SRC", backup)
 	if FilePath() != path {

@@ -4,6 +4,9 @@ set -uo pipefail
 api_base="${CLICKUP_API_BASE_URL:-https://api.clickup.com/api/v2}"
 curl_bin="${CLICKUP_CURL_BIN:-curl}"
 request_timeout="${CLICKUP_REQUEST_TIMEOUT:-10}"
+# PF-2: serves the 60 FPS Quickshell launcher open budget; ClickUp API is the
+# source of truth; a killed background refresh only leaves stale cached counts
+# until the next --refresh run.
 cache_path="${CLICKUP_COUNT_CACHE_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-launcher/clickup-assigned-counts.json}"
 now="${CLICKUP_NOW_EPOCH:-$(date +%s)}"
 mode="${1:---refresh}"
@@ -202,8 +205,21 @@ entry_for() {
 }
 
 desks_json='[]'
-if [[ -r "$desks_file" ]]; then
-  desks_json="$(jq -c '.desks // []' "$desks_file")"
+if [[ -n "${TESSERACT_DESKS:-}" ]]; then
+  if [[ -r "$desks_file" ]]; then
+    desks_json="$(jq -c '.desks // []' "$desks_file")"
+  fi
+else
+  mf_bin="${MF_BIN:-mf}"
+  if command -v "$mf_bin" >/dev/null 2>&1 || [[ -x "$mf_bin" ]]; then
+    projected="$($mf_bin config desks 2>/dev/null || true)"
+    if [[ -n "$projected" ]] && jq -e '(.desks | type) == "array" and (.desks | length) > 0' >/dev/null 2>&1 <<<"$projected"; then
+      desks_json="$(jq -c '.desks' <<<"$projected")"
+    fi
+  fi
+  if [[ "$desks_json" == '[]' && -r "$desks_file" ]]; then
+    desks_json="$(jq -c '.desks // []' "$desks_file")"
+  fi
 fi
 
 built='[]'

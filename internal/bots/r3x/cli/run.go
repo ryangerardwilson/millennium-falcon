@@ -215,11 +215,3 @@ func readerIsTerminal(reader io.Reader) bool {
 	}
 	return info.Mode()&os.ModeCharDevice != 0
 }
-
-func SetRunAppForTest(fn func(config.AppConfig) int) func() {
-	previous := runApp
-	runApp = fn
-	return func() {
-		runApp = previous
-	}
-}

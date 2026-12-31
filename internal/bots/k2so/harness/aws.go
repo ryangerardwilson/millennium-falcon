@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/brokerwire"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/brokerwire"
 )
 
 // awsWait bounds one aws run; an s3 sync can take a while.

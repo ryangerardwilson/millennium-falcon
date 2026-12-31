@@ -175,52 +175,82 @@ func runKM(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) int {
 	return 1
 }
 
-func dispatch(argv []string, api *tmux.API, out io.Writer) error {
-	if len(argv) > 0 && argv[0] == "quickshell" {
+func dispatchInternal(argv []string, api *tmux.API, out io.Writer) (bool, error) {
+	if len(argv) == 0 {
+		return false, nil
+	}
+	switch argv[0] {
+	case "quickshell":
 		payload, err := quickshell.APIPayload(api, argv[1:])
 		if err != nil {
-			return err
+			return true, err
 		}
-		return json.NewEncoder(out).Encode(payload)
-	}
-	if len(argv) == 1 && argv[0] == "__picker-payload" {
+		return true, json.NewEncoder(out).Encode(payload)
+	case "__picker-payload":
+		if len(argv) != 1 {
+			return false, nil
+		}
 		payload, err := quickshell.Payload(api, "")
 		if err != nil {
-			return err
+			return true, err
 		}
-		return json.NewEncoder(out).Encode(payload)
-	}
-	if len(argv) == 3 && argv[0] == "__picker-create" {
+		return true, json.NewEncoder(out).Encode(payload)
+	case "__picker-create":
+		if len(argv) != 3 {
+			return false, nil
+		}
 		_, err := quickshell.CreateSessionForPicker(api, argv[1], argv[2])
-		return err
-	}
-	if len(argv) == 3 && argv[0] == "__picker-delete" {
+		return true, err
+	case "__picker-delete":
+		if len(argv) != 3 {
+			return false, nil
+		}
 		_, err := quickshell.DeleteSessionForPicker(api, argv[1], argv[2])
-		return err
-	}
-	if len(argv) == 4 && argv[0] == "__picker-rename" {
+		return true, err
+	case "__picker-rename":
+		if len(argv) != 4 {
+			return false, nil
+		}
 		_, err := quickshell.RenameSessionForPicker(api, argv[1], argv[2], argv[3])
-		return err
-	}
-	if len(argv) == 2 && argv[0] == "__desktop-select" {
+		return true, err
+	case "__desktop-select":
+		if len(argv) != 2 {
+			return false, nil
+		}
 		_, err := quickshell.DesktopSelectSession(api, argv[1])
-		return err
-	}
-	if len(argv) == 1 && argv[0] == "__commit" {
-		return writeCommit(out)
-	}
-	if len(argv) == 2 && argv[0] == "__install-assets" {
-		return assets.Write(argv[1])
-	}
-	if len(argv) == 4 && argv[0] == "__render-tmux-config" {
-		return assets.RenderTmuxConfig(argv[1], argv[2], argv[3])
-	}
-	if len(argv) == 1 && argv[0] == "__ensure-grok-sidebar" {
+		return true, err
+	case "__commit":
+		if len(argv) != 1 {
+			return false, nil
+		}
+		return true, writeCommit(out)
+	case "__install-assets":
+		if len(argv) != 2 {
+			return false, nil
+		}
+		return true, assets.Write(argv[1])
+	case "__render-tmux-config":
+		if len(argv) != 4 {
+			return false, nil
+		}
+		return true, assets.RenderTmuxConfig(argv[1], argv[2], argv[3])
+	case "__ensure-grok-sidebar":
+		if len(argv) != 1 {
+			return false, nil
+		}
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return err
+			return true, err
 		}
-		return tool.EnsureGrokSidebarOff(home)
+		return true, tool.EnsureGrokSidebarOff(home)
+	default:
+		return false, nil
+	}
+}
+
+func dispatch(argv []string, api *tmux.API, out io.Writer) error {
+	if handled, err := dispatchInternal(argv, api, out); handled {
+		return err
 	}
 
 	parsed, err := parseArgs(argv)

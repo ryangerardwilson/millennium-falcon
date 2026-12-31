@@ -3,41 +3,47 @@ package app
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
-// focusDatabaseName is the desk sqlite database and its nebula keep name,
-// s3://backups/tesseract-slack.sqlite.
 const focusDatabaseName = "tesseract-slack"
 
-const focusORM = `model meta
-  id integer primary key
-  key text not null
-  value text
+type focusMetaRow struct {
+	ID    int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Key   string `gorm:"column:key;not null"`
+	Value string `gorm:"column:value"`
+}
 
-model focus_read
-  id integer primary key
-  preset text not null
-  message_id text not null
-  index focus_read_message unique preset message_id
+func (focusMetaRow) TableName() string { return "meta" }
 
-model focus_team
-  id integer primary key
-  preset text not null
-  url text not null
-  team_id text
-`
+type focusReadRow struct {
+	ID        int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Preset    string `gorm:"column:preset;not null;uniqueIndex:focus_read_message,priority:1"`
+	MessageID string `gorm:"column:message_id;not null;uniqueIndex:focus_read_message,priority:2"`
+}
 
-// productionStateDir holds board.json and the desk lock.
+func (focusReadRow) TableName() string { return "focus_read" }
+
+type focusTeamRow struct {
+	ID     int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	Preset string `gorm:"column:preset;not null"`
+	URL    string `gorm:"column:url;not null"`
+	TeamID string `gorm:"column:team_id"`
+}
+
+func (focusTeamRow) TableName() string { return "focus_team" }
+
 func productionStateDir() string {
 	return filepath.Join(stateHome(), "tesseract", "slack")
 }
 
-// stateHome is $XDG_STATE_HOME, or ~/.local/state.
 func stateHome() string {
 	if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
 		return dir
@@ -56,8 +62,12 @@ func focusExists(dir string) bool {
 	if err != nil || info.IsDir() || info.Size() == 0 {
 		return false
 	}
-	cols, err := tableColumns(path, "meta")
-	return err == nil && len(cols) > 0
+	db, err := orm.OpenSQLite(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = orm.Close(db) }()
+	return db.Migrator().HasTable(&focusMetaRow{})
 }
 
 func loadFocus(dir string) (focusState, error) {
@@ -77,7 +87,6 @@ func loadFocus(dir string) (focusState, error) {
 	return focus, nil
 }
 
-// importFocusJSON runs only when nebula keep has no backup of the focus database.
 func importFocusJSON(dir string) (focusState, error) {
 	for _, path := range focusJSONCandidates(dir) {
 		raw, readErr := os.ReadFile(path)
@@ -106,57 +115,87 @@ func focusJSONCandidates(dir string) []string {
 	return []string{filepath.Join(dir, "focus.json")}
 }
 
-func saveFocus(dir string, focus focusState) error {
+func openFocusORM(dir string) (*gorm.DB, string, error) {
 	if err := ensureFocusDB(dir); err != nil {
+		return nil, "", err
+	}
+	path := dbFile(focusDatabaseName)
+	db, err := orm.OpenSQLite(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return db, path, nil
+}
+
+func saveFocus(dir string, focus focusState) error {
+	db, path, err := openFocusORM(dir)
+	if err != nil {
 		return err
 	}
+	defer func() { _ = orm.Close(db) }()
 	if focus.Read == nil {
 		focus.Read = []focusRead{}
 	}
-	var b strings.Builder
-	b.WriteString("BEGIN;\nDELETE FROM focus_read;\nDELETE FROM focus_team;\nDELETE FROM meta WHERE key IN ('since', 'after');\n")
-	fmt.Fprintf(&b, "INSERT INTO meta(key, value) VALUES ('since', %s);\n", sqlQuote(focus.Since))
-	fmt.Fprintf(&b, "INSERT INTO meta(key, value) VALUES ('after', %s);\n", sqlQuote(focus.After))
-	for _, row := range focus.Read {
-		fmt.Fprintf(&b, "INSERT INTO focus_read(preset, message_id) VALUES (%s, %s);\n", sqlQuote(row.Preset), sqlQuote(row.MessageID))
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&focusReadRow{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&focusTeamRow{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Clauses(orm.IN("key", "since", "after")).Delete(&focusMetaRow{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&focusMetaRow{Key: "since", Value: focus.Since}).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&focusMetaRow{Key: "after", Value: focus.After}).Error; err != nil {
+			return err
+		}
+		for _, row := range focus.Read {
+			rec := focusReadRow{Preset: row.Preset, MessageID: row.MessageID}
+			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&rec).Error; err != nil {
+				return err
+			}
+		}
+		for _, team := range focus.Teams {
+			rec := focusTeamRow{Preset: team.Preset, URL: team.URL, TeamID: team.TeamID}
+			if err := tx.Create(&rec).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
-	for _, team := range focus.Teams {
-		fmt.Fprintf(&b, "INSERT INTO focus_team(preset, url, team_id) VALUES (%s, %s, %s);\n", sqlQuote(team.Preset), sqlQuote(team.URL), sqlQuote(team.TeamID))
-	}
-	b.WriteString("COMMIT;\n")
-	return execSQL(dir, b.String())
+	wakeBackup(path)
+	return nil
 }
 
-// readFocusDB restores a missing runtime database through nebula keep and reads it as is.
-// It returns errNotFound when there is no backup.
 func readFocusDB(dir string) (focusState, bool, error) {
 	_ = dir
-	if err := restoreFocus(dbFile(focusDatabaseName)); err != nil {
+	path := dbFile(focusDatabaseName)
+	if err := restoreFocus(path); err != nil {
 		return focusState{}, false, err
 	}
-	var meta []struct {
-		Key   string `json:"key"`
-		Value string `json:"value"`
-	}
-	if err := queryJSON("", "SELECT key, value FROM meta WHERE key IN ('since', 'after')", &meta); err != nil {
-		if strings.Contains(err.Error(), "does not exist") || strings.Contains(err.Error(), "no such table") {
-			return focusState{}, false, nil
-		}
+	db, err := orm.OpenSQLite(path)
+	if err != nil {
 		return focusState{}, false, err
 	}
-	var reads []struct {
-		Preset    string `json:"preset"`
-		MessageID string `json:"message_id"`
+	defer func() { _ = orm.Close(db) }()
+	if !db.Migrator().HasTable(&focusMetaRow{}) {
+		return focusState{}, false, nil
 	}
-	if err := queryJSON("", "SELECT preset, message_id FROM focus_read ORDER BY id", &reads); err != nil {
+	var meta []focusMetaRow
+	if err := db.Clauses(orm.IN("key", "since", "after")).Find(&meta).Error; err != nil {
 		return focusState{}, false, err
 	}
-	var teams []struct {
-		Preset string `json:"preset"`
-		URL    string `json:"url"`
-		TeamID string `json:"team_id"`
+	var reads []focusReadRow
+	if err := db.Clauses(orm.OrderAsc("id")).Limit(5000).Find(&reads).Error; err != nil {
+		return focusState{}, false, err
 	}
-	if err := queryJSON("", "SELECT preset, url, team_id FROM focus_team ORDER BY id", &teams); err != nil {
+	var teams []focusTeamRow
+	if err := db.Clauses(orm.OrderAsc("id")).Limit(500).Find(&teams).Error; err != nil {
 		return focusState{}, false, err
 	}
 	if len(meta) == 0 && len(reads) == 0 && len(teams) == 0 {
@@ -180,11 +219,6 @@ func readFocusDB(dir string) (focusState, bool, error) {
 	return focus, true, nil
 }
 
-// preparedDB remembers, for this process, the database files whose schema
-// is already current. Models only add tables, columns, and indexes, so the
-// answer cannot go stale while the process runs. It is package state on
-// purpose (statute 2.11): every desk command is one short process, and the
-// cache spares each write six sqlite3 runs.
 var preparedDB sync.Map
 
 func ensureFocusDB(dir string) error {
@@ -193,53 +227,66 @@ func ensureFocusDB(dir string) error {
 	if _, ok := preparedDB.Load(path); ok {
 		return nil
 	}
-	if err := prepareAppDB(path, focusDatabaseName, focusORM, restoreFocus, dropDuplicateReads); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		if err := restoreFocus(path); err != nil && !errors.Is(err, errNotFound) {
+			return err
+		}
+	}
+	db, err := orm.OpenSQLite(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+	if err := orm.Migrate(db, orm.Migration{
+		Version: "001_slack_focus",
+		Apply: func(tx *gorm.DB) error {
+			if tx.Migrator().HasTable(&focusReadRow{}) && !tx.Migrator().HasIndex(&focusReadRow{}, "focus_read_message") {
+				if err := dedupeFocusReadsTx(tx); err != nil {
+					return err
+				}
+			}
+			return tx.AutoMigrate(&focusMetaRow{}, &focusReadRow{}, &focusTeamRow{})
+		},
+	}); err != nil {
+		return err
+	}
+	_ = os.Chmod(path, 0o600)
 	preparedDB.Store(path, true)
 	return nil
 }
 
-// dropDuplicateReads keeps the first row of each (preset, message_id) before
-// the unique index exists. It is the backfill for that index: the code
-// already refused duplicates, so it normally deletes nothing. Rollback is
-// DROP INDEX focus_read_message.
-func dropDuplicateReads(path string) error {
-	var rows []struct {
-		Table int `json:"t"`
-		Index int `json:"i"`
-	}
-	query := "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'focus_read') AS t, " +
-		"(SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'focus_read_message') AS i"
-	if err := sqliteQueryJSON(path, query, &rows); err != nil {
+func dedupeFocusReadsTx(tx *gorm.DB) error {
+	var rows []focusReadRow
+	if err := tx.Clauses(orm.OrderAsc("id")).Find(&rows).Error; err != nil {
 		return err
 	}
-	if len(rows) == 0 || rows[0].Table == 0 || rows[0].Index > 0 {
+	seen := map[string]bool{}
+	var dropIDs []any
+	for _, r := range rows {
+		k := r.Preset + "\x00" + r.MessageID
+		if seen[k] {
+			dropIDs = append(dropIDs, r.ID)
+			continue
+		}
+		seen[k] = true
+	}
+	if len(dropIDs) == 0 {
 		return nil
 	}
-	return sqliteExec(path, "DELETE FROM focus_read WHERE id NOT IN (SELECT MIN(id) FROM focus_read GROUP BY preset, message_id)")
+	return tx.Clauses(orm.IN("id", dropIDs...)).Delete(&focusReadRow{}).Error
 }
 
-// addRead records one read. The unique index makes a repeat a no-op.
 func addRead(dir, preset, messageID string) error {
-	if err := ensureFocusDB(dir); err != nil {
+	db, path, err := openFocusORM(dir)
+	if err != nil {
 		return err
 	}
-	return execSQL(dir, "INSERT OR IGNORE INTO focus_read(preset, message_id) VALUES ("+sqlQuote(preset)+", "+sqlQuote(messageID)+");\n")
-}
-
-func queryJSON(dbPath, sql string, dest any) error {
-	_ = dbPath
-	return sqliteQueryJSON(dbFile(focusDatabaseName), sql, dest)
-}
-
-// execSQL commits sql to the desk database and returns. The backup is not
-// part of the write: wakeBackup tells nebula keep the file changed, and
-// keep uploads a snapshot after this command has returned.
-func execSQL(dbPath, sql string) error {
-	_ = dbPath
-	path := dbFile(focusDatabaseName)
-	if err := sqliteExec(path, sql); err != nil {
+	defer func() { _ = orm.Close(db) }()
+	rec := focusReadRow{Preset: preset, MessageID: messageID}
+	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&rec).Error; err != nil {
 		return err
 	}
 	wakeBackup(path)

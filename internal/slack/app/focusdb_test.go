@@ -8,6 +8,24 @@ import (
 	"time"
 )
 
+const focusORM = `model meta
+  id integer primary key
+  key text not null
+  value text
+
+model focus_read
+  id integer primary key
+  preset text not null
+  message_id text not null
+  index focus_read_message unique preset message_id
+
+model focus_team
+  id integer primary key
+  preset text not null
+  url text not null
+  team_id text
+`
+
 const (
 	legacyAfter = "1792135300.765609"
 	novAfter    = "1794976200.000000"

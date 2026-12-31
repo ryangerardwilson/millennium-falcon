@@ -124,13 +124,13 @@ func parseAccount(preset string, raw any, path string, dirs paths.Dirs) (Account
 	if !ok {
 		return Account{}, invalid(path, fmt.Sprintf("accounts['%s'] must be an object", preset))
 	}
-	email, _ := value["email"].(string)
-	if strings.TrimSpace(email) == "" {
-		return Account{}, invalid(path, fmt.Sprintf("accounts['%s'].email is required", preset))
+	email, ok := value["email"].(string)
+	if !ok || strings.TrimSpace(email) == "" {
+		return Account{}, invalid(path, fmt.Sprintf("accounts['%s'].email must be a non-empty string", preset))
 	}
-	secret, _ := value["client_secret_file"].(string)
-	if strings.TrimSpace(secret) == "" {
-		return Account{}, invalid(path, fmt.Sprintf("accounts['%s'].client_secret_file is required", preset))
+	secret, ok := value["client_secret_file"].(string)
+	if !ok || strings.TrimSpace(secret) == "" {
+		return Account{}, invalid(path, fmt.Sprintf("accounts['%s'].client_secret_file must be a non-empty string", preset))
 	}
 	secretPath := filepath.Clean(dirs.Expand(secret))
 	if _, err := os.Stat(secretPath); err != nil {

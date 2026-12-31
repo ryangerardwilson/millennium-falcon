@@ -8,19 +8,19 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/ryangerardwilson/millennium-falcon/player"
+	r3xcli "github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/cli"
 )
 
-// runMusica is r2d2 musica. With no arguments it shows the Tesseract Musica
+// runMusica is mf cockpit musica. With no arguments it shows the Musica
 // center through the launcher's open.sh musica, as bare musica does. It does
-// not call player.Run for that, because that no-argument call opens the center
-// on its own. end, play, open, config, help, and download-worker pass to
-// player.Run from github.com/ryangerardwilson/millennium-falcon/player.
+// not call r3xcli.Main for that, because that no-argument call opens the center
+// on its own. end, play, open, config, help, and download-worker pass directly
+// to internal/bots/r3x/cli.Main.
 func runMusica(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		return openMusicaCenter(stderr)
 	}
-	return player.Run(args, os.Stdin, stdout, stderr)
+	return r3xcli.Main(args, os.Stdin, stdout, stderr)
 }
 
 // startMusicaCenter starts the launcher script in its own session and does

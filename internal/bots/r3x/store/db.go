@@ -1,36 +1,59 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
+
+	"gorm.io/gorm"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
-const createSQL = `
-CREATE TABLE IF NOT EXISTS downloads (
-  id TEXT PRIMARY KEY,
-  url TEXT NOT NULL,
-  title TEXT NOT NULL,
-  dest_dir TEXT NOT NULL,
-  filename TEXT NOT NULL,
-  status TEXT NOT NULL,
-  percent REAL NOT NULL DEFAULT 0,
-  speed TEXT NOT NULL DEFAULT '',
-  eta TEXT NOT NULL DEFAULT '',
-  error TEXT NOT NULL DEFAULT '',
-  pid INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS settings (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-`
+const maxListLimit = 500
 
-// Job is one YouTube audio download. Status is queued, running, done, failed, or cancelled.
+// JobStatus enumerates valid YouTube download job lifecycle states (DM-5, DM-6, TY-7).
+type JobStatus string
+
+const (
+	StatusQueued    JobStatus = "queued"
+	StatusClaimed   JobStatus = "claimed"
+	StatusRunning   JobStatus = "running"
+	StatusDone      JobStatus = "done"
+	StatusFailed    JobStatus = "failed"
+	StatusCancelled JobStatus = "cancelled"
+)
+
+type downloadRow struct {
+	ID        string  `gorm:"column:id;primaryKey"`
+	URL       string  `gorm:"column:url;not null"`
+	Title     string  `gorm:"column:title;not null"`
+	DestDir   string  `gorm:"column:dest_dir;not null"`
+	Filename  string  `gorm:"column:filename;not null"`
+	Status    string  `gorm:"column:status;not null;index:idx_downloads_status_created,priority:1;check:downloads_status_chk,status IN ('queued','claimed','running','done','failed','cancelled')"`
+	Percent   float64 `gorm:"column:percent;not null;default:0;check:downloads_percent_chk,percent >= 0 AND percent <= 100"`
+	Speed     string  `gorm:"column:speed;not null;default:''"`
+	ETA       string  `gorm:"column:eta;not null;default:''"`
+	Error     string  `gorm:"column:error;not null;default:''"`
+	PID       int     `gorm:"column:pid;not null;default:0;check:downloads_pid_chk,pid >= 0"`
+	CreatedAt string  `gorm:"column:created_at;not null;index:idx_downloads_status_created,priority:2"`
+	UpdatedAt string  `gorm:"column:updated_at;not null"`
+}
+
+func (downloadRow) TableName() string { return "downloads" }
+
+type settingRow struct {
+	Key   string `gorm:"column:key;primaryKey"`
+	Value string `gorm:"column:value;not null"`
+}
+
+func (settingRow) TableName() string { return "settings" }
+
+// Job is one YouTube audio download. Status is queued, claimed, running, done, failed, or cancelled.
 type Job struct {
 	ID        string  `json:"id"`
 	URL       string  `json:"url"`
@@ -47,35 +70,65 @@ type Job struct {
 	UpdatedAt string  `json:"updated_at"`
 }
 
-// DB is the application sqlite file. When sync is set, nebula keep stores a copy.
+// DB is the application sqlite file accessed through internal/core/orm.
+// When sync is set, nebula keep stores a durable backup copy.
 type DB struct {
 	path string
 	sync bool
+	gorm *gorm.DB
 }
 
 func Open() (*DB, error) {
 	path, syncRemote := locate()
+	return openAt(path, syncRemote)
+}
+
+func openAt(path string, syncRemote bool) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
 	if err := ensureFile(path, syncRemote); err != nil {
 		return nil, err
 	}
-	db := &DB{path: path, sync: syncRemote}
-	if err := sqliteExec(path, createSQL); err != nil {
+	gdb, err := orm.OpenSQLite(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := orm.Migrate(gdb, orm.Migration{
+		Version: "001_r3x_downloads_settings",
+		Apply: func(tx *gorm.DB) error {
+			return tx.AutoMigrate(&downloadRow{}, &settingRow{})
+		},
+	}); err != nil {
+		_ = orm.Close(gdb)
 		return nil, err
 	}
 	if err := os.Chmod(path, 0o600); err != nil {
+		_ = orm.Close(gdb)
 		return nil, err
 	}
-	return db, nil
+	return &DB{path: path, sync: syncRemote, gorm: gdb}, nil
+}
+
+// Close releases the underlying SQLite connection handle.
+func (db *DB) Close() error {
+	if db == nil {
+		return nil
+	}
+	return orm.Close(db.gorm)
+}
+
+// IsBusy reports that sqlite gave up while another process held the database.
+func IsBusy(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "database is locked") || strings.Contains(msg, "sqlite_busy")
 }
 
 // ensureFile makes a missing database file. The runtime file comes back
 // through nebula keep, which makes an empty one only when no backup exists.
-// When the backup is out of reach keep makes no file and neither does musica,
-// so an empty database never stands in for the backup. MUSICA_DB and
-// SQLX_ROOT start empty.
 func ensureFile(path string, syncRemote bool) error {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		return err
@@ -113,8 +166,6 @@ func locate() (string, bool) {
 	return filepath.Join(base, "musica.sqlite"), true
 }
 
-// publish tells nebula keep the file changed. The upload follows in nebula's
-// own worker, and the commit stands whether or not the mark lands.
 func (db *DB) publish() {
 	if db == nil || !db.sync {
 		return
@@ -122,121 +173,179 @@ func (db *DB) publish() {
 	_ = keepMark(db.path)
 }
 
+func rowToJob(r downloadRow) Job {
+	return Job{
+		ID:        r.ID,
+		URL:       r.URL,
+		Title:     r.Title,
+		DestDir:   r.DestDir,
+		Filename:  r.Filename,
+		Status:    r.Status,
+		Percent:   r.Percent,
+		Speed:     r.Speed,
+		ETA:       r.ETA,
+		Error:     r.Error,
+		PID:       r.PID,
+		CreatedAt: r.CreatedAt,
+		UpdatedAt: r.UpdatedAt,
+	}
+}
+
 func (db *DB) InsertJob(url, title, destDir, filename string) (Job, error) {
 	now := stamp()
-	id := fmt.Sprintf("%d", time.Now().UnixNano())
-	statement := fmt.Sprintf(
-		`INSERT INTO downloads (id, url, title, dest_dir, filename, status, percent, speed, eta, error, pid, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, 'queued', 0, '', '', '', 0, %s, %s)`,
-		quote(id), quote(url), quote(title), quote(destDir), quote(filename), quote(now), quote(now),
-	)
-	if err := sqliteExec(db.path, statement); err != nil {
+	row := downloadRow{
+		ID:        fmt.Sprintf("%d", time.Now().UnixNano()),
+		URL:       url,
+		Title:     title,
+		DestDir:   destDir,
+		Filename:  filename,
+		Status:    string(StatusQueued),
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := db.gorm.Create(&row).Error; err != nil {
 		return Job{}, err
 	}
 	db.publish()
-	job, ok, err := db.Get(id)
-	if err != nil {
-		return Job{}, err
-	}
-	if !ok {
-		return Job{}, fmt.Errorf("inserted download %s was not readable", id)
-	}
-	return job, nil
+	return rowToJob(row), nil
 }
 
 func (db *DB) List() ([]Job, error) {
-	return queryJobs(db.path, `SELECT * FROM downloads ORDER BY created_at ASC`)
+	var rows []downloadRow
+	if err := db.gorm.Clauses(orm.OrderAsc("created_at")).Limit(maxListLimit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]Job, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, rowToJob(r))
+	}
+	return out, nil
 }
 
 func (db *DB) Get(id string) (Job, bool, error) {
-	jobs, err := queryJobs(db.path, `SELECT * FROM downloads WHERE id = `+quote(id))
+	var row downloadRow
+	err := db.gorm.Clauses(orm.Eq("id", id)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Job{}, false, nil
+	}
 	if err != nil {
 		return Job{}, false, err
 	}
-	if len(jobs) == 0 {
-		return Job{}, false, nil
-	}
-	return jobs[0], true, nil
+	return rowToJob(row), true, nil
 }
 
 func (db *DB) MarkProgress(id string, percent float64, speed, eta string) error {
-	statement := fmt.Sprintf(
-		`UPDATE downloads SET percent = %f, speed = %s, eta = %s, updated_at = %s WHERE id = %s`,
-		percent, quote(speed), quote(eta), quote(stamp()), quote(id),
-	)
-	return sqliteExec(db.path, statement)
+	return db.gorm.Model(&downloadRow{}).
+		Clauses(orm.Eq("id", id)).
+		Updates(map[string]any{
+			"percent":    percent,
+			"speed":      speed,
+			"eta":        eta,
+			"updated_at": stamp(),
+		}).Error
 }
 
 func (db *DB) SetPID(id string, pid int) error {
-	statement := fmt.Sprintf(
-		`UPDATE downloads SET pid = %d, updated_at = %s WHERE id = %s`,
-		pid, quote(stamp()), quote(id),
-	)
-	return sqliteExec(db.path, statement)
+	if pid < 0 {
+		return fmt.Errorf("invalid pid %d", pid)
+	}
+	return db.gorm.Model(&downloadRow{}).
+		Clauses(orm.Eq("id", id)).
+		Updates(map[string]any{
+			"pid":        pid,
+			"status":     string(StatusRunning),
+			"updated_at": stamp(),
+		}).Error
 }
 
 func (db *DB) MarkStatus(id, status, errText string) error {
-	statement := fmt.Sprintf(
-		`UPDATE downloads SET status = %s, error = %s, updated_at = %s WHERE id = %s`,
-		quote(status), quote(errText), quote(stamp()), quote(id),
-	)
-	if err := sqliteExec(db.path, statement); err != nil {
+	if err := db.gorm.Model(&downloadRow{}).
+		Clauses(orm.Eq("id", id)).
+		Updates(map[string]any{
+			"status":     status,
+			"error":      errText,
+			"updated_at": stamp(),
+		}).Error; err != nil {
 		return err
 	}
 	db.publish()
 	return nil
 }
 
+// ClaimNext atomically transitions the oldest queued download to status='claimed'
+// in one transaction (replacing the legacy pid=-1 sentinel, DM-6, DA-10).
 func (db *DB) ClaimNext() (Job, bool, error) {
-	statement := fmt.Sprintf(
-		`UPDATE downloads SET status = 'running', updated_at = %s WHERE id = (SELECT id FROM downloads WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1)`,
-		quote(stamp()),
-	)
-	if err := sqliteExec(db.path, statement); err != nil {
-		return Job{}, false, err
-	}
-	jobs, err := queryJobs(db.path, `SELECT * FROM downloads WHERE status = 'running' AND pid = 0 ORDER BY updated_at DESC LIMIT 1`)
-	if err != nil {
-		return Job{}, false, err
-	}
-	if len(jobs) == 0 {
-		return Job{}, false, nil
-	}
-	// pid -1 is the claim token. Another claim skips this row, and a worker
-	// that dies before the real pid is stored requeues it.
-	job := jobs[0]
-	if err := db.SetPID(job.ID, -1); err != nil {
-		return Job{}, false, err
-	}
-	job.PID = -1
-	return job, true, nil
-}
-
-func (db *DB) RequeueDead() error {
-	jobs, err := queryJobs(db.path, `SELECT * FROM downloads WHERE status = 'running'`)
-	if err != nil {
-		return err
-	}
-	for _, job := range jobs {
-		if processAlive(job.PID) {
-			continue
+	var claimed downloadRow
+	var ok bool
+	err := db.gorm.Transaction(func(tx *gorm.DB) error {
+		err := tx.Clauses(
+			orm.Eq("status", string(StatusQueued)),
+			orm.OrderAsc("created_at"),
+		).First(&claimed).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
 		}
-		statement := fmt.Sprintf(
-			`UPDATE downloads SET status = 'queued', pid = 0, updated_at = %s WHERE id = %s`,
-			quote(stamp()), quote(job.ID),
-		)
-		if err := sqliteExec(db.path, statement); err != nil {
+		if err != nil {
 			return err
 		}
+		now := stamp()
+		res := tx.Model(&downloadRow{}).
+			Clauses(orm.Eq("id", claimed.ID), orm.Eq("status", string(StatusQueued))).
+			Updates(map[string]any{
+				"status":     string(StatusClaimed),
+				"pid":        0,
+				"updated_at": now,
+			})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return nil
+		}
+		claimed.Status = string(StatusClaimed)
+		claimed.PID = 0
+		claimed.UpdatedAt = now
+		ok = true
+		return nil
+	})
+	if err != nil || !ok {
+		return Job{}, false, err
 	}
-	return nil
+	return rowToJob(claimed), true, nil
+}
+
+// RequeueDead resets claimed/running jobs whose worker process is no longer alive
+// in a single batched update inside one transaction (DA-8, DA-10).
+func (db *DB) RequeueDead() error {
+	return db.gorm.Transaction(func(tx *gorm.DB) error {
+		var rows []downloadRow
+		if err := tx.Clauses(orm.IN("status", string(StatusRunning), string(StatusClaimed))).
+			Limit(maxListLimit).
+			Find(&rows).Error; err != nil {
+			return err
+		}
+		deadIDs := make([]any, 0, len(rows))
+		for _, r := range rows {
+			if !processAlive(r.PID) {
+				deadIDs = append(deadIDs, r.ID)
+			}
+		}
+		if len(deadIDs) == 0 {
+			return nil
+		}
+		return tx.Model(&downloadRow{}).
+			Clauses(orm.IN("id", deadIDs...)).
+			Updates(map[string]any{
+				"status":     string(StatusQueued),
+				"pid":        0,
+				"updated_at": stamp(),
+			}).Error
+	})
 }
 
 func (db *DB) PutSetting(key, value string) error {
-	statement := fmt.Sprintf(
-		`INSERT INTO settings (key, value) VALUES (%s, %s) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-		quote(key), quote(value),
-	)
-	if err := sqliteExec(db.path, statement); err != nil {
+	row := settingRow{Key: key, Value: value}
+	if err := db.gorm.Clauses(orm.Upsert([]string{"key"}, []string{"value"})).Create(&row).Error; err != nil {
 		return err
 	}
 	db.publish()
@@ -244,24 +353,15 @@ func (db *DB) PutSetting(key, value string) error {
 }
 
 func (db *DB) Setting(key string) (string, bool, error) {
-	raw, err := sqliteRun(db.path, `SELECT value FROM settings WHERE key = `+quote(key), true)
+	var row settingRow
+	err := db.gorm.Clauses(orm.Eq("key", key)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", false, nil
+	}
 	if err != nil {
 		return "", false, err
 	}
-	raw = trimJSON(raw)
-	if raw == "" {
-		return "", false, nil
-	}
-	var rows []struct {
-		Value string `json:"value"`
-	}
-	if err := unmarshalSetting(raw, &rows); err != nil {
-		return "", false, err
-	}
-	if len(rows) == 0 {
-		return "", false, nil
-	}
-	return rows[0].Value, true, nil
+	return row.Value, true, nil
 }
 
 func RememberMusicDir(dir string) error {
@@ -272,6 +372,7 @@ func RememberMusicDir(dir string) error {
 	if err != nil {
 		return err
 	}
+	defer func() { _ = db.Close() }()
 	return db.PutSetting("music_dir", dir)
 }
 
@@ -280,6 +381,7 @@ func SavedMusicDir() (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	defer func() { _ = db.Close() }()
 	value, ok, err := db.Setting("music_dir")
 	if err != nil || !ok {
 		return "", false

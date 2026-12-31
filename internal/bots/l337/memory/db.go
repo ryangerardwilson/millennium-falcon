@@ -1,7 +1,9 @@
 package memory
 
 import (
-	"database/sql"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,66 +11,98 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
-const schemaSQL = `
-CREATE TABLE IF NOT EXISTS cursors (
-	agent TEXT NOT NULL,
-	session_id TEXT NOT NULL,
-	source_path TEXT NOT NULL,
-	byte_offset INTEGER NOT NULL DEFAULT 0,
-	line_count INTEGER NOT NULL DEFAULT 0,
-	cwd TEXT NOT NULL DEFAULT '',
-	updated_at TEXT NOT NULL,
-	PRIMARY KEY (agent, session_id)
-);
-
-CREATE TABLE IF NOT EXISTS dream_runs (
-	scope TEXT PRIMARY KEY,
-	last_dream_at TEXT NOT NULL,
-	inbox_processed INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS meta (
-	key TEXT PRIMARY KEY,
-	value TEXT NOT NULL
-);
-
-CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
-	key UNINDEXED,
-	scope UNINDEXED,
-	kind UNINDEXED,
-	title,
-	body,
-	tokenize = 'unicode61 remove_diacritics 2'
-);
-`
-
 type cursorRow struct {
-	Agent      string
-	SessionID  string
-	SourcePath string
-	ByteOffset int64
-	LineCount  int
-	Cwd        string
-	UpdatedAt  string
+	Agent      string `gorm:"column:agent;primaryKey"`
+	SessionID  string `gorm:"column:session_id;primaryKey"`
+	SourcePath string `gorm:"column:source_path;not null"`
+	ByteOffset int64  `gorm:"column:byte_offset;not null;default:0"`
+	LineCount  int    `gorm:"column:line_count;not null;default:0"`
+	Cwd        string `gorm:"column:cwd;not null;default:''"`
+	UpdatedAt  string `gorm:"column:updated_at;not null"`
 }
 
-func openDB(dbPath string) (*sql.DB, error) {
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
-		return nil, err
-	}
-	dsn := dbPath + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
-	db, err := sql.Open("sqlite", dsn)
+func (cursorRow) TableName() string { return "cursors" }
+
+type dreamRunRow struct {
+	Scope          string `gorm:"column:scope;primaryKey"`
+	LastDreamAt    string `gorm:"column:last_dream_at;not null"`
+	InboxProcessed int    `gorm:"column:inbox_processed;not null;default:0"`
+}
+
+func (dreamRunRow) TableName() string { return "dream_runs" }
+
+type metaRow struct {
+	Key   string `gorm:"column:key;primaryKey"`
+	Value string `gorm:"column:value;not null"`
+}
+
+func (metaRow) TableName() string { return "meta" }
+
+// syncRecordRow tracks per-key content hashes and durable pending S3 puts/deletes
+// so Sync reconciles overwritten/diverged files and failed S3 writes (SO-4, SO-6).
+type syncRecordRow struct {
+	Key         string `gorm:"column:key;primaryKey"`
+	ContentHash string `gorm:"column:content_hash;not null;default:''"`
+	PendingOp   string `gorm:"column:pending_op;not null;default:'';index:idx_sync_pending"`
+	UpdatedAt   int64  `gorm:"column:updated_at;not null;default:0"`
+}
+
+func (syncRecordRow) TableName() string { return "sync_records" }
+
+type ftsDocRow struct {
+	Key   string `gorm:"column:key"`
+	Scope string `gorm:"column:scope"`
+	Kind  string `gorm:"column:kind"`
+	Title string `gorm:"column:title"`
+	Body  string `gorm:"column:body"`
+}
+
+func (ftsDocRow) TableName() string { return "docs_fts" }
+
+func openDB(dbPath string) (*gorm.DB, error) {
+	db, err := orm.OpenSQLite(dbPath)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec(schemaSQL); err != nil {
-		_ = db.Close()
+	if err := orm.Migrate(db,
+		orm.Migration{
+			Version: "001_l337_tables",
+			Apply: func(tx *gorm.DB) error {
+				if err := tx.AutoMigrate(&cursorRow{}, &dreamRunRow{}, &metaRow{}); err != nil {
+					return err
+				}
+				return tx.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
+					key UNINDEXED,
+					scope UNINDEXED,
+					kind UNINDEXED,
+					title,
+					body,
+					tokenize = 'unicode61 remove_diacritics 2'
+				)`).Error
+			},
+		},
+		orm.Migration{
+			Version: "002_l337_sync_records",
+			Apply: func(tx *gorm.DB) error {
+				return tx.AutoMigrate(&syncRecordRow{})
+			},
+		},
+	); err != nil {
+		_ = orm.Close(db)
 		return nil, err
 	}
 	return db, nil
+}
+
+func contentSHA256(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:])
 }
 
 func (e *Engine) markKeep() {
@@ -83,12 +117,8 @@ func (e *Engine) markKeep() {
 
 func (e *Engine) getCursor(agent, sessionID string) (cursorRow, bool, error) {
 	var row cursorRow
-	err := e.db.QueryRow(
-		`SELECT agent, session_id, source_path, byte_offset, line_count, cwd, updated_at
-		 FROM cursors WHERE agent = ? AND session_id = ?`,
-		agent, sessionID,
-	).Scan(&row.Agent, &row.SessionID, &row.SourcePath, &row.ByteOffset, &row.LineCount, &row.Cwd, &row.UpdatedAt)
-	if err == sql.ErrNoRows {
+	err := e.db.Clauses(orm.Eq("agent", agent), orm.Eq("session_id", sessionID)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return cursorRow{}, false, nil
 	}
 	if err != nil {
@@ -99,30 +129,41 @@ func (e *Engine) getCursor(agent, sessionID string) (cursorRow, bool, error) {
 
 func (e *Engine) setCursor(row cursorRow) error {
 	row.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
-	_, err := e.db.Exec(
-		`INSERT INTO cursors(agent, session_id, source_path, byte_offset, line_count, cwd, updated_at)
-		 VALUES(?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(agent, session_id) DO UPDATE SET
-		   source_path = excluded.source_path,
-		   byte_offset = excluded.byte_offset,
-		   line_count = excluded.line_count,
-		   cwd = excluded.cwd,
-		   updated_at = excluded.updated_at`,
-		row.Agent, row.SessionID, row.SourcePath, row.ByteOffset, row.LineCount, row.Cwd, row.UpdatedAt,
-	)
-	return err
+	return e.db.Clauses(orm.Upsert(
+		[]string{"agent", "session_id"},
+		[]string{"source_path", "byte_offset", "line_count", "cwd", "updated_at"},
+	)).Create(&row).Error
+}
+
+func (e *Engine) cursorCounts() (map[string]int, error) {
+	var rows []struct {
+		Agent string `gorm:"column:agent"`
+		Count int    `gorm:"column:cnt"`
+	}
+	err := e.db.Model(&cursorRow{}).
+		Select("agent, COUNT(*) AS cnt").
+		Group("agent").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.Agent] = r.Count
+	}
+	return out, nil
 }
 
 func (e *Engine) lastDreamTime(scope string) (time.Time, bool, error) {
-	var raw string
-	err := e.db.QueryRow(`SELECT last_dream_at FROM dream_runs WHERE scope = ?`, scope).Scan(&raw)
-	if err == sql.ErrNoRows {
+	var row dreamRunRow
+	err := e.db.Clauses(orm.Eq("scope", scope)).First(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return time.Time{}, false, nil
 	}
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	t, err := time.Parse(time.RFC3339, raw)
+	t, err := time.Parse(time.RFC3339, row.LastDreamAt)
 	if err != nil {
 		return time.Time{}, false, nil
 	}
@@ -131,36 +172,86 @@ func (e *Engine) lastDreamTime(scope string) (time.Time, bool, error) {
 
 func (e *Engine) recordDream(scope string, processed int) error {
 	now := time.Now().UTC().Format(time.RFC3339)
-	_, err := e.db.Exec(
-		`INSERT INTO dream_runs(scope, last_dream_at, inbox_processed)
-		 VALUES(?, ?, ?)
-		 ON CONFLICT(scope) DO UPDATE SET
-		   last_dream_at = excluded.last_dream_at,
-		   inbox_processed = dream_runs.inbox_processed + excluded.inbox_processed`,
-		scope, now, processed,
-	)
-	return err
+	return e.db.Transaction(func(tx *gorm.DB) error {
+		var existing dreamRunRow
+		err := tx.Clauses(orm.Eq("scope", scope)).First(&existing).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return tx.Create(&dreamRunRow{
+				Scope:          scope,
+				LastDreamAt:    now,
+				InboxProcessed: processed,
+			}).Error
+		}
+		if err != nil {
+			return err
+		}
+		existing.LastDreamAt = now
+		existing.InboxProcessed += processed
+		return tx.Save(&existing).Error
+	})
 }
 
-func (e *Engine) indexDoc(key, content string) error {
+func (e *Engine) upsertSyncRecordTx(tx *gorm.DB, key, hash, pendingOp string) error {
+	rec := syncRecordRow{
+		Key:         key,
+		ContentHash: hash,
+		PendingOp:   pendingOp,
+		UpdatedAt:   time.Now().UTC().Unix(),
+	}
+	return tx.Clauses(orm.Upsert(
+		[]string{"key"},
+		[]string{"content_hash", "pending_op", "updated_at"},
+	)).Create(&rec).Error
+}
+
+func (e *Engine) markSynced(key, hash string) error {
+	return e.upsertSyncRecordTx(e.db, key, hash, "")
+}
+
+func (e *Engine) deleteSyncRecord(key string) error {
+	return e.db.Clauses(orm.Eq("key", key)).Delete(&syncRecordRow{}).Error
+}
+
+func (e *Engine) listSyncRecords() (map[string]syncRecordRow, error) {
+	var rows []syncRecordRow
+	if err := e.db.Limit(10000).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[string]syncRecordRow, len(rows))
+	for _, r := range rows {
+		out[r.Key] = r
+	}
+	return out, nil
+}
+
+func indexDocTx(tx *gorm.DB, key, content string) error {
 	scope, kind := classifyKey(key)
 	title := extractTitle(key, content)
-	if _, err := e.db.Exec(`DELETE FROM docs_fts WHERE key = ?`, key); err != nil {
+	if err := tx.Clauses(orm.Eq("key", key)).Delete(&ftsDocRow{}).Error; err != nil {
 		return err
 	}
 	if kind == "index" || kind == "archive" || strings.TrimSpace(content) == "" {
 		return nil
 	}
-	_, err := e.db.Exec(
-		`INSERT INTO docs_fts(key, scope, kind, title, body) VALUES(?, ?, ?, ?, ?)`,
-		key, scope, kind, title, content,
-	)
-	return err
+	return tx.Create(&ftsDocRow{
+		Key:   key,
+		Scope: scope,
+		Kind:  kind,
+		Title: title,
+		Body:  content,
+	}).Error
+}
+
+func (e *Engine) indexDoc(key, content string) error {
+	return e.db.Transaction(func(tx *gorm.DB) error {
+		return indexDocTx(tx, key, content)
+	})
 }
 
 func (e *Engine) removeDocIndex(key string) error {
-	_, err := e.db.Exec(`DELETE FROM docs_fts WHERE key = ?`, key)
-	return err
+	return e.db.Transaction(func(tx *gorm.DB) error {
+		return tx.Clauses(orm.Eq("key", key)).Delete(&ftsDocRow{}).Error
+	})
 }
 
 // SearchHit is one FTS5 match returned by Engine.Search.
@@ -182,29 +273,23 @@ func (e *Engine) Search(query, scopeFilter string, limit int) ([]SearchHit, erro
 	if ftsQuery == "" {
 		return nil, nil
 	}
-	sqlStmt := `SELECT key, scope, kind, title, snippet(docs_fts, 4, '[', ']', '...', 20)
-		FROM docs_fts WHERE docs_fts MATCH ?`
-	args := []any{ftsQuery}
-	if scopeFilter != "" && scopeFilter != "all" {
-		sqlStmt += ` AND scope = ?`
-		args = append(args, scopeFilter)
+	exprs := []clause.Expression{
+		clause.Expr{SQL: "docs_fts MATCH ?", Vars: []any{ftsQuery}},
 	}
-	sqlStmt += ` ORDER BY bm25(docs_fts) LIMIT ?`
-	args = append(args, limit)
-	rows, err := e.db.Query(sqlStmt, args...)
+	if scopeFilter != "" && scopeFilter != "all" {
+		exprs = append(exprs, orm.Eq("scope", scopeFilter))
+	}
+	var hits []SearchHit
+	err := e.db.Table("docs_fts").
+		Select("key, scope, kind, title, snippet(docs_fts, 4, '[', ']', '...', 20) AS snippet").
+		Clauses(exprs...).
+		Order(clause.Expr{SQL: "bm25(docs_fts)"}).
+		Limit(limit).
+		Find(&hits).Error
 	if err != nil {
 		return nil, fmt.Errorf("search %q: %w", query, err)
 	}
-	defer rows.Close()
-	var hits []SearchHit
-	for rows.Next() {
-		var h SearchHit
-		if err := rows.Scan(&h.Key, &h.Scope, &h.Kind, &h.Title, &h.Snippet); err != nil {
-			return nil, err
-		}
-		hits = append(hits, h)
-	}
-	return hits, rows.Err()
+	return hits, nil
 }
 
 func sanitizeFTSQuery(q string) string {

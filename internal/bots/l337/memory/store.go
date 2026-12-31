@@ -2,7 +2,6 @@ package memory
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,13 +11,56 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 	"github.com/ryangerardwilson/nebula/s3"
 )
 
-// Engine owns l337's local mirror, nebula s3 sync, SQLite index, and worker.
+// RemoteStore abstracts cloud object sync behind a narrow port (BD-1, BD-2).
+type RemoteStore interface {
+	List(ctx context.Context, bucket, prefix string) ([]string, error)
+	MakeBucket(ctx context.Context, bucket string) error
+	Get(ctx context.Context, bucket, key, localPath string) error
+	PutMakingBucket(ctx context.Context, localPath, bucket, key string) error
+	Delete(ctx context.Context, bucket, key string) error
+}
+
+type nebulaS3Store struct{}
+
+func (nebulaS3Store) List(ctx context.Context, bucket, prefix string) ([]string, error) {
+	objs, err := s3.List(ctx, bucket, prefix)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(objs))
+	for _, o := range objs {
+		keys = append(keys, o.Key)
+	}
+	return keys, nil
+}
+
+func (nebulaS3Store) MakeBucket(ctx context.Context, bucket string) error {
+	return s3.MakeBucket(ctx, bucket)
+}
+
+func (nebulaS3Store) Get(ctx context.Context, bucket, key, localPath string) error {
+	return s3.Get(ctx, bucket, key, localPath)
+}
+
+func (nebulaS3Store) PutMakingBucket(ctx context.Context, localPath, bucket, key string) error {
+	return s3.PutMakingBucket(ctx, localPath, bucket, key)
+}
+
+func (nebulaS3Store) Delete(ctx context.Context, bucket, key string) error {
+	return s3.Delete(ctx, bucket, key)
+}
+
+// Engine owns l337's local mirror, remote sync port, ORM index, and worker.
 type Engine struct {
 	cfg    Config
-	db     *sql.DB
+	db     *gorm.DB
+	remote RemoteStore
 	worker Worker
 }
 
@@ -61,6 +103,7 @@ func Open(cfg Config) (*Engine, error) {
 	e := &Engine{
 		cfg:    cfg,
 		db:     db,
+		remote: nebulaS3Store{},
 		worker: &CLIWorker{cfg: cfg},
 	}
 	return e, nil
@@ -71,7 +114,7 @@ func (e *Engine) Close() error {
 	if e.db == nil {
 		return nil
 	}
-	return e.db.Close()
+	return orm.Close(e.db)
 }
 
 // Config returns a copy of the engine's config.
@@ -79,6 +122,13 @@ func (e *Engine) Config() Config { return e.cfg }
 
 // SetWorker replaces the LLM worker (used by tests or custom integrations).
 func (e *Engine) SetWorker(w Worker) { e.worker = w }
+
+// SetRemote replaces the remote object store (used by local substitutes/tests).
+func (e *Engine) SetRemote(r RemoteStore) {
+	if r != nil {
+		e.remote = r
+	}
+}
 
 func (e *Engine) localPath(key string) (string, error) {
 	clean := strings.TrimPrefix(filepath.ToSlash(filepath.Clean("/"+key)), "/")
@@ -106,7 +156,8 @@ func (e *Engine) ReadFile(key string) (string, error) {
 	return string(data), nil
 }
 
-// WriteFile writes a Markdown file locally, updates FTS5, and pushes to nebula s3.
+// WriteFile writes a Markdown file locally, updates FTS5 and durable sync
+// outbox in one SQLite transaction, and pushes to the remote store (SO-4, SO-6).
 func (e *Engine) WriteFile(ctx context.Context, key, content string) error {
 	p, err := e.localPath(key)
 	if err != nil {
@@ -118,19 +169,31 @@ func (e *Engine) WriteFile(ctx context.Context, key, content string) error {
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 		return err
 	}
-	if err := e.indexDoc(key, content); err != nil {
+	hash := contentSHA256(content)
+	pending := ""
+	if !e.cfg.LocalOnly {
+		pending = "put"
+	}
+	if err := e.db.Transaction(func(tx *gorm.DB) error {
+		if err := indexDocTx(tx, key, content); err != nil {
+			return err
+		}
+		return e.upsertSyncRecordTx(tx, key, hash, pending)
+	}); err != nil {
 		return err
 	}
 	if !e.cfg.LocalOnly {
-		if err := s3.PutMakingBucket(ctx, p, e.cfg.Bucket, key); err != nil {
+		if err := e.remote.PutMakingBucket(ctx, p, e.cfg.Bucket, key); err != nil {
 			return fmt.Errorf("nebula s3 put %s: %w", key, err)
 		}
+		_ = e.markSynced(key, hash)
 	}
 	e.markKeep()
 	return nil
 }
 
-// DeleteFile removes a Markdown file locally, from FTS5, and from nebula s3.
+// DeleteFile removes a Markdown file locally, removes it from FTS5 + records a
+// durable delete outbox entry in one transaction, and deletes remotely (SO-6).
 func (e *Engine) DeleteFile(ctx context.Context, key string) error {
 	p, err := e.localPath(key)
 	if err != nil {
@@ -139,13 +202,22 @@ func (e *Engine) DeleteFile(ctx context.Context, key string) error {
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := e.removeDocIndex(key); err != nil {
+	if err := e.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(orm.Eq("key", key)).Delete(&ftsDocRow{}).Error; err != nil {
+			return err
+		}
+		if e.cfg.LocalOnly {
+			return tx.Clauses(orm.Eq("key", key)).Delete(&syncRecordRow{}).Error
+		}
+		return e.upsertSyncRecordTx(tx, key, "", "delete")
+	}); err != nil {
 		return err
 	}
 	if !e.cfg.LocalOnly {
-		if err := s3.Delete(ctx, e.cfg.Bucket, key); err != nil && !errors.Is(err, s3.ErrNotFound) {
+		if err := e.remote.Delete(ctx, e.cfg.Bucket, key); err != nil && !errors.Is(err, s3.ErrNotFound) {
 			return fmt.Errorf("nebula s3 delete %s: %w", key, err)
 		}
+		_ = e.deleteSyncRecord(key)
 	}
 	e.markKeep()
 	return nil
@@ -223,46 +295,67 @@ func (e *Engine) ListScopes() ([]string, error) {
 	return scopes, nil
 }
 
-// Reindex rebuilds the FTS5 index from every file in the local mirror.
+// Reindex rebuilds the FTS5 index atomically inside one SQLite transaction (SO-6).
 func (e *Engine) Reindex() error {
-	if _, err := e.db.Exec(`DELETE FROM docs_fts`); err != nil {
-		return err
-	}
 	files, err := e.ListFiles("")
 	if err != nil {
 		return err
 	}
+	type doc struct {
+		key     string
+		content string
+	}
+	docs := make([]doc, 0, len(files))
 	for _, f := range files {
 		content, err := e.ReadFile(f.Key)
 		if err != nil {
 			continue
 		}
-		if err := e.indexDoc(f.Key, content); err != nil {
+		docs = append(docs, doc{key: f.Key, content: content})
+	}
+	if err := e.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Session(&gorm.Session{AllowGlobalUpdate: true}).Delete(&ftsDocRow{}).Error; err != nil {
 			return err
 		}
+		for _, d := range docs {
+			if err := indexDocTx(tx, d.key, d.content); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	e.markKeep()
 	return nil
 }
 
-// Sync downloads missing objects from nebula s3, uploads local-only objects, and reindexes.
+// Sync drains pending outbox puts/deletes, reconciles missing or content-hash
+// modified objects with remote storage, and reindexes transactionally (SO-4, SO-6).
 func (e *Engine) Sync(ctx context.Context) (pulled, pushed int, err error) {
 	if e.cfg.LocalOnly {
 		return 0, 0, e.Reindex()
 	}
-	remoteObjs, err := s3.List(ctx, e.cfg.Bucket, "")
+	records, err := e.listSyncRecords()
+	if err != nil {
+		return 0, 0, err
+	}
+	if err := e.drainPendingDeletes(ctx, records); err != nil {
+		return 0, 0, err
+	}
+	remoteKeys, err := e.remote.List(ctx, e.cfg.Bucket, "")
 	if errors.Is(err, s3.ErrNotFound) {
-		if err := s3.MakeBucket(ctx, e.cfg.Bucket); err != nil {
+		if err := e.remote.MakeBucket(ctx, e.cfg.Bucket); err != nil {
 			return 0, 0, err
 		}
-		remoteObjs = nil
+		remoteKeys = nil
 	} else if err != nil {
 		return 0, 0, err
 	}
 	remoteSet := map[string]bool{}
-	for _, obj := range remoteObjs {
-		remoteSet[obj.Key] = true
-		p, pathErr := e.localPath(obj.Key)
+	for _, key := range remoteKeys {
+		remoteSet[key] = true
+		p, pathErr := e.localPath(key)
 		if pathErr != nil {
 			continue
 		}
@@ -270,8 +363,11 @@ func (e *Engine) Sync(ctx context.Context) (pulled, pushed int, err error) {
 			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 				return pulled, pushed, err
 			}
-			if err := s3.Get(ctx, e.cfg.Bucket, obj.Key, p); err != nil {
+			if err := e.remote.Get(ctx, e.cfg.Bucket, key, p); err != nil {
 				return pulled, pushed, err
+			}
+			if body, readErr := os.ReadFile(p); readErr == nil {
+				_ = e.markSynced(key, contentSHA256(string(body)))
 			}
 			pulled++
 		}
@@ -281,18 +377,42 @@ func (e *Engine) Sync(ctx context.Context) (pulled, pushed int, err error) {
 		return pulled, pushed, err
 	}
 	for _, f := range localFiles {
-		if !remoteSet[f.Key] {
-			p, _ := e.localPath(f.Key)
-			if err := s3.PutMakingBucket(ctx, p, e.cfg.Bucket, f.Key); err != nil {
+		p, _ := e.localPath(f.Key)
+		body, readErr := os.ReadFile(p)
+		if readErr != nil {
+			continue
+		}
+		hash := contentSHA256(string(body))
+		rec, known := records[f.Key]
+		needsPush := !remoteSet[f.Key] || rec.PendingOp == "put" || !known || rec.ContentHash != hash
+		if needsPush {
+			if err := e.remote.PutMakingBucket(ctx, p, e.cfg.Bucket, f.Key); err != nil {
 				return pulled, pushed, err
 			}
+			_ = e.markSynced(f.Key, hash)
 			pushed++
 		}
 	}
 	return pulled, pushed, e.Reindex()
 }
 
+func (e *Engine) drainPendingDeletes(ctx context.Context, records map[string]syncRecordRow) error {
+	for key, rec := range records {
+		if rec.PendingOp != "delete" {
+			continue
+		}
+		if err := e.remote.Delete(ctx, e.cfg.Bucket, key); err != nil && !errors.Is(err, s3.ErrNotFound) {
+			return err
+		}
+		_ = e.deleteSyncRecord(key)
+		delete(records, key)
+	}
+	return nil
+}
+
 // Remember records an explicit durable observation in the chosen scope's inbox.
+// Keys are derived deterministically from scope, sourceAgent, and text so retries
+// are idempotent (SO-7).
 func (e *Engine) Remember(ctx context.Context, scope, sourceAgent, text string) (string, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -305,7 +425,7 @@ func (e *Engine) Remember(ctx context.Context, scope, sourceAgent, text string) 
 		sourceAgent = "operator"
 	}
 	now := time.Now().UTC()
-	id := fmt.Sprintf("%s-%s", now.Format("20060102-150405"), shortHash(text+now.String()))
+	id := fmt.Sprintf("note-%s", shortHash(scope+"|"+sourceAgent+"|"+text))
 	key := fmt.Sprintf("%s/observations/_inbox/%s.md", scope, id)
 	body := fmt.Sprintf("---\nsource: %s\ncreated_at: %s\nkind: explicit\n---\n\n# Note\n\n%s\n",
 		sourceAgent, now.Format(time.RFC3339), text)
@@ -527,16 +647,8 @@ func (e *Engine) Status() (StatusReport, error) {
 		}
 		report.Scopes = append(report.Scopes, sum)
 	}
-	rows, err := e.db.Query(`SELECT agent, COUNT(*) FROM cursors GROUP BY agent`)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var ag string
-			var cnt int
-			if rows.Scan(&ag, &cnt) == nil {
-				report.AgentCursors[ag] = cnt
-			}
-		}
+	if counts, err := e.cursorCounts(); err == nil {
+		report.AgentCursors = counts
 	}
 	return report, nil
 }

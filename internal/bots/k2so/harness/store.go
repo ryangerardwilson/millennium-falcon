@@ -1,18 +1,39 @@
 package harness
 
 import (
+	"errors"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/sqlxdb"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/k2so/internal/version"
+	"github.com/ryangerardwilson/millennium-falcon/internal/core/orm"
 )
 
-// The broker's rows live in c3po's sqlite (migration harness-records). Each
-// write is one transaction, and sqlxdb tells nebula keep the file changed
-// with nebula keep mark c3po <path> after it commits.
+// CheckResult enumerates allowed guard check outcomes (TY-7).
+type CheckResult string
+
+const (
+	CheckAllowed CheckResult = "allowed"
+	CheckRefused CheckResult = "refused"
+	CheckPassed  CheckResult = "passed"
+	CheckFailed  CheckResult = "failed"
+)
+
+// GuardKind enumerates allowed harness guard categories (TY-7).
+type GuardKind string
+
+const (
+	GuardRefuse  GuardKind = "refuse"
+	GuardReverse GuardKind = "reverse"
+	GuardVerify  GuardKind = "verify"
+)
 
 // Check is one guard's result on a Step.
 type Check struct {
@@ -32,11 +53,91 @@ type Guard struct {
 	RemovalCondition string
 }
 
+type harnessTaskRow struct {
+	ID          string  `gorm:"column:id;primaryKey"`
+	Repo        string  `gorm:"column:repo;not null"`
+	RequestedAt int64   `gorm:"column:requested_at;not null"`
+	EndedAt     *int64  `gorm:"column:ended_at"`
+	Status      string  `gorm:"column:status;not null"`
+	RequestedBy *string `gorm:"column:requested_by"`
+	BaseBranch  *string `gorm:"column:base_branch"`
+}
+
+func (harnessTaskRow) TableName() string { return "harness_task" }
+
+type harnessSessionRow struct {
+	ID             string  `gorm:"column:id;primaryKey"`
+	TaskID         string  `gorm:"column:task_id;not null"`
+	Agent          string  `gorm:"column:agent;not null"`
+	ParentID       *string `gorm:"column:parent_id"`
+	Repo           string  `gorm:"column:repo;not null"`
+	Worktree       string  `gorm:"column:worktree;not null"`
+	Branch         string  `gorm:"column:branch;not null"`
+	Base           string  `gorm:"column:base;not null"`
+	ScratchDir     string  `gorm:"column:scratch_dir;not null"`
+	BuildDir       string  `gorm:"column:build_dir;not null"`
+	TmuxPane       string  `gorm:"column:tmux_pane;not null"`
+	StartedAt      int64   `gorm:"column:started_at;not null"`
+	EndedAt        *int64  `gorm:"column:ended_at"`
+	PeerID         *string `gorm:"column:peer_id"`
+	HarnessVersion string  `gorm:"column:harness_version;not null"`
+}
+
+func (harnessSessionRow) TableName() string { return "harness_session" }
+
+type harnessStepRow struct {
+	ID          int64  `gorm:"column:id;primaryKey;autoIncrement"`
+	SessionID   string `gorm:"column:session_id;not null"`
+	Action      string `gorm:"column:action;not null"`
+	AttemptedAt int64  `gorm:"column:attempted_at;not null"`
+	Outcome     string `gorm:"column:outcome;not null"`
+	Detail      string `gorm:"column:detail;not null"`
+}
+
+func (harnessStepRow) TableName() string { return "harness_step" }
+
+type harnessCheckRow struct {
+	ID          int64   `gorm:"column:id;primaryKey;autoIncrement"`
+	SessionID   string  `gorm:"column:session_id;not null"`
+	StepID      int64   `gorm:"column:step_id;not null"`
+	Name        string  `gorm:"column:name;not null"`
+	Result      string  `gorm:"column:result;not null"`
+	Detail      string  `gorm:"column:detail;not null"`
+	ReversalRef *string `gorm:"column:reversal_ref"`
+}
+
+func (harnessCheckRow) TableName() string { return "harness_check" }
+
+type harnessGuardRow struct {
+	Name             string `gorm:"column:name;primaryKey"`
+	Kind             string `gorm:"column:kind;not null"`
+	FailureClass     string `gorm:"column:failure_class;not null"`
+	Evidence         string `gorm:"column:evidence;not null"`
+	RemovalCondition string `gorm:"column:removal_condition;not null"`
+}
+
+func (harnessGuardRow) TableName() string { return "harness_guard" }
+
+type harnessFileRow struct {
+	SessionID string `gorm:"column:session_id;primaryKey"`
+	Path      string `gorm:"column:path;primaryKey"`
+	Hash      string `gorm:"column:hash;not null"`
+}
+
+func (harnessFileRow) TableName() string { return "harness_file" }
+
+type harnessLeaseRow struct {
+	ID         int64  `gorm:"column:id;primaryKey"`
+	SessionID  string `gorm:"column:session_id;not null"`
+	ReleasedAt *int64 `gorm:"column:released_at"`
+}
+
+func (harnessLeaseRow) TableName() string { return "harness_lease" }
+
 var now = func() int64 { return time.Now().Unix() }
 
 func q(s string) string { return sqlxdb.Quote(s) }
 
-// qOrNull quotes s, or is NULL for "".
 func qOrNull(s string) string {
 	if s == "" {
 		return "NULL"
@@ -44,15 +145,53 @@ func qOrNull(s string) string {
 	return q(s)
 }
 
-// recordStep writes a Step and its Checks in one transaction. A refused Step
-// has exactly one Check, refused; the schema refuses anything else.
-func recordStep(session, action, outcome, detail string, checks []Check) error {
-	return sqlxdb.Exec(strings.TrimSuffix(stepSQL(session, action, outcome, detail, checks), ";\n"))
+func strOrNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
-// stepSQL is the statements that write a Step and its Checks, for a caller
-// that writes more rows in the same transaction. The Step is the Session's
-// latest.
+// recordStep writes a Step and its Checks in one ORM transaction (DA-2, DA-3, DA-10).
+func recordStep(session, action, outcome, detail string, checks []Check) error {
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		step := harnessStepRow{
+			SessionID:   session,
+			Action:      action,
+			AttemptedAt: now(),
+			Outcome:     outcome,
+			Detail:      detail,
+		}
+		if err := tx.Create(&step).Error; err != nil {
+			return err
+		}
+		for _, c := range checks {
+			rec := harnessCheckRow{
+				SessionID:   session,
+				StepID:      step.ID,
+				Name:        c.Name,
+				Result:      c.Result,
+				Detail:      c.Detail,
+				ReversalRef: strOrNil(c.Reversal),
+			}
+			if err := tx.Create(&rec).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
+}
+
+// stepSQL is retained for callers composing a single transaction with legacy sqlxdb.Exec.
 func stepSQL(session, action, outcome, detail string, checks []Check) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "INSERT INTO harness_step(session_id, action, attempted_at, outcome, detail) VALUES (%s, %s, %d, %s, %s);\n",
@@ -69,90 +208,259 @@ func stepSQL(session, action, outcome, detail string, checks []Check) string {
 	return b.String()
 }
 
-// refuseStep records a Step the broker refused, with its one refused Check.
 func refuseStep(session, action, detail, guard, why string) error {
-	return recordStep(session, action, "refused", detail, []Check{{Name: guard, Result: "refused", Detail: why}})
+	return recordStep(session, action, string(CheckRefused), detail, []Check{{Name: guard, Result: string(CheckRefused), Detail: why}})
 }
 
-// RecordGuard records a Guard. A Guard without evidence or without a removal
-// condition is refused.
+// RecordGuard records a Guard through internal/core/orm.
 func RecordGuard(g Guard) error {
 	if strings.TrimSpace(g.Evidence) == "" || strings.TrimSpace(g.RemovalCondition) == "" {
 		return fmt.Errorf("guard %q: a guard needs evidence and a removal condition", g.Name)
 	}
-	return sqlxdb.Exec(fmt.Sprintf("INSERT INTO harness_guard(name, kind, failure_class, evidence, removal_condition) VALUES (%s, %s, %s, %s, %s)",
-		q(g.Name), q(g.Kind), q(g.FailureClass), q(g.Evidence), q(g.RemovalCondition)))
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+	rec := harnessGuardRow{
+		Name:             g.Name,
+		Kind:             g.Kind,
+		FailureClass:     g.FailureClass,
+		Evidence:         g.Evidence,
+		RemovalCondition: g.RemovalCondition,
+	}
+	if err := db.Create(&rec).Error; err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
 }
 
-// insertTask records a Task. requestedBy is the Session that asked for it
-// with k2so harness task, or "", and baseBranch is the branch it was cut
-// from, or "".
+// openSessionTx atomically writes harness_task (when root), harness_session,
+// and the initial session hook file hashes in one SQLite transaction (SO-6).
+func openSessionTx(s *Session) error {
+	hashes := map[string]string{}
+	for _, rel := range sessionHookFiles {
+		hashes[rel] = fileHash(filepath.Join(s.Worktree, filepath.FromSlash(rel)))
+	}
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		t := now()
+		if s.ParentID == "" {
+			task := harnessTaskRow{
+				ID:          s.TaskID,
+				Repo:        s.Repo,
+				RequestedAt: t,
+				Status:      "running",
+				RequestedBy: strOrNil(s.RequestedBy),
+				BaseBranch:  strOrNil(s.BaseBranch),
+			}
+			if err := tx.Create(&task).Error; err != nil {
+				return err
+			}
+		}
+		sess := harnessSessionRow{
+			ID:             s.ID,
+			TaskID:         s.TaskID,
+			Agent:          s.Agent,
+			ParentID:       strOrNil(s.ParentID),
+			Repo:           s.Repo,
+			Worktree:       s.Worktree,
+			Branch:         s.Branch,
+			Base:           s.Base,
+			ScratchDir:     s.Scratch,
+			BuildDir:       s.Build,
+			TmuxPane:       s.Pane,
+			StartedAt:      t,
+			PeerID:         strOrNil(s.PeerID),
+			HarnessVersion: version.String(),
+		}
+		if err := tx.Create(&sess).Error; err != nil {
+			return err
+		}
+		for path, hash := range hashes {
+			rec := harnessFileRow{SessionID: s.ID, Path: path, Hash: hash}
+			if err := tx.Clauses(orm.Upsert([]string{"session_id", "path"}, []string{"hash"})).Create(&rec).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
+}
+
 func insertTask(id, repo, requestedBy, baseBranch string) error {
-	return sqlxdb.Exec(fmt.Sprintf("INSERT INTO harness_task(id, repo, requested_at, status, requested_by, base_branch) VALUES (%s, %s, %d, 'running', %s, %s)",
-		q(id), q(repo), now(), qOrNull(requestedBy), qOrNull(baseBranch)))
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+	rec := harnessTaskRow{
+		ID:          id,
+		Repo:        repo,
+		RequestedAt: now(),
+		Status:      "running",
+		RequestedBy: strOrNil(requestedBy),
+		BaseBranch:  strOrNil(baseBranch),
+	}
+	if err := db.Create(&rec).Error; err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
 }
 
 func insertSession(s *Session) error {
-	return sqlxdb.Exec(fmt.Sprintf("INSERT INTO harness_session(id, task_id, agent, parent_id, repo, worktree, branch, base, "+
-		"scratch_dir, build_dir, tmux_pane, started_at, peer_id, harness_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %d, %s, %s)",
-		q(s.ID), q(s.TaskID), q(s.Agent), qOrNull(s.ParentID), q(s.Repo), q(s.Worktree), q(s.Branch), q(s.Base),
-		q(s.Scratch), q(s.Build), q(s.Pane), now(), qOrNull(s.PeerID), q(version.String())))
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = orm.Close(db) }()
+	rec := harnessSessionRow{
+		ID:             s.ID,
+		TaskID:         s.TaskID,
+		Agent:          s.Agent,
+		ParentID:       strOrNil(s.ParentID),
+		Repo:           s.Repo,
+		Worktree:       s.Worktree,
+		Branch:         s.Branch,
+		Base:           s.Base,
+		ScratchDir:     s.Scratch,
+		BuildDir:       s.Build,
+		TmuxPane:       s.Pane,
+		StartedAt:      now(),
+		PeerID:         strOrNil(s.PeerID),
+		HarnessVersion: version.String(),
+	}
+	if err := db.Create(&rec).Error; err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
 }
 
-// reopenSession continues the ended Session that already owns s.Worktree.
-// The worktree column is unique, so a resume cannot insert a second row.
-// It reports whether a row was there.
+// reopenSession atomically reopens the existing Session owning s.Worktree (DA-10).
 func reopenSession(s *Session) (bool, error) {
-	var rows []struct {
-		ID     string `json:"id"`
-		TaskID string `json:"task_id"`
-	}
-	if err := sqlxdb.Query("SELECT id, task_id FROM harness_session WHERE worktree = "+q(s.Worktree), &rows); err != nil {
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
 		return false, err
 	}
-	if len(rows) == 0 {
-		return false, nil
+	defer func() { _ = orm.Close(db) }()
+	var found bool
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		var row harnessSessionRow
+		err := tx.Clauses(orm.Eq("worktree", s.Worktree)).First(&row).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		s.ID, s.TaskID = row.ID, row.TaskID
+		t := now()
+		if err := tx.Model(&harnessSessionRow{}).
+			Clauses(orm.Eq("id", s.ID)).
+			Updates(map[string]any{
+				"ended_at":        nil,
+				"started_at":      t,
+				"tmux_pane":       s.Pane,
+				"agent":           s.Agent,
+				"branch":          s.Branch,
+				"base":            s.Base,
+				"peer_id":         strOrNil(s.PeerID),
+				"harness_version": version.String(),
+			}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&harnessTaskRow{}).
+			Clauses(orm.Eq("id", s.TaskID)).
+			Updates(map[string]any{
+				"ended_at": nil,
+				"status":   "running",
+			}).Error
+	}); err != nil {
+		return false, err
 	}
-	s.ID, s.TaskID = rows[0].ID, rows[0].TaskID
-	t := now()
-	err := sqlxdb.Exec(fmt.Sprintf("UPDATE harness_session SET ended_at = NULL, started_at = %d, tmux_pane = %s, agent = %s, branch = %s, base = %s, peer_id = %s, harness_version = %s WHERE id = %s;\n"+
-		"UPDATE harness_task SET ended_at = NULL, status = 'running' WHERE id = %s",
-		t, q(s.Pane), q(s.Agent), q(s.Branch), q(s.Base), qOrNull(s.PeerID), q(version.String()), q(s.ID), q(s.TaskID)))
-	return true, err
+	if found {
+		_ = sqlxdb.MarkChanged()
+	}
+	return found, nil
 }
 
-// endSession closes a Session, releases its Leases, and ends its Task when
-// it is the top-level Session.
+// endSession atomically closes a Session, releases its Leases, and ends its Task.
 func endSession(s *Session) error {
-	t := now()
-	sql := fmt.Sprintf("UPDATE harness_session SET ended_at = %d WHERE id = %s;\n"+
-		"UPDATE harness_lease SET released_at = %d WHERE session_id = %s AND released_at IS NULL", t, q(s.ID), t, q(s.ID))
-	if s.ParentID == "" {
-		sql += fmt.Sprintf(";\nUPDATE harness_task SET ended_at = %d, status = 'ended' WHERE id = %s", t, q(s.TaskID))
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
 	}
-	return sqlxdb.Exec(sql)
+	defer func() { _ = orm.Close(db) }()
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		t := now()
+		if err := tx.Model(&harnessSessionRow{}).
+			Clauses(orm.Eq("id", s.ID)).
+			Update("ended_at", t).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&harnessLeaseRow{}).
+			Clauses(orm.Eq("session_id", s.ID), clause.Eq{Column: clause.Column{Name: "released_at"}, Value: nil}).
+			Update("released_at", t).Error; err != nil {
+			return err
+		}
+		if s.ParentID == "" {
+			if err := tx.Model(&harnessTaskRow{}).
+				Clauses(orm.Eq("id", s.TaskID)).
+				Updates(map[string]any{"ended_at": t, "status": "ended"}).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
 }
 
-// recordFiles stores the hash the broker last wrote for each path, relative
-// to the worktree. An empty hash means the broker left no file there.
 func recordFiles(session string, hashes map[string]string) error {
 	if len(hashes) == 0 {
 		return nil
 	}
-	var b strings.Builder
-	for path, hash := range hashes {
-		fmt.Fprintf(&b, "INSERT INTO harness_file(session_id, path, hash) VALUES (%s, %s, %s) "+
-			"ON CONFLICT(session_id, path) DO UPDATE SET hash = excluded.hash;\n", q(session), q(path), q(hash))
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return err
 	}
-	return sqlxdb.Exec(strings.TrimSuffix(b.String(), ";\n"))
+	defer func() { _ = orm.Close(db) }()
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		for path, hash := range hashes {
+			rec := harnessFileRow{SessionID: session, Path: path, Hash: hash}
+			if err := tx.Clauses(orm.Upsert([]string{"session_id", "path"}, []string{"hash"})).Create(&rec).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	_ = sqlxdb.MarkChanged()
+	return nil
 }
 
 func recordedFiles(session string) (map[string]string, error) {
-	var rows []struct {
-		Path string `json:"path"`
-		Hash string `json:"hash"`
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return nil, err
 	}
-	if err := sqlxdb.Query("SELECT path, hash FROM harness_file WHERE session_id = "+q(session), &rows); err != nil {
+	defer func() { _ = orm.Close(db) }()
+	var rows []harnessFileRow
+	if err := db.Clauses(orm.Eq("session_id", session)).Limit(5000).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := make(map[string]string, len(rows))
@@ -175,13 +483,36 @@ func countWhere(table, where string) (int, error) {
 	return rows[0].N, nil
 }
 
-// stepChecks lists the Checks of the Steps of one action in a Session, in
-// order.
 func stepChecks(session, action string) ([]Check, error) {
-	var rows []Check
-	err := sqlxdb.Query("SELECT c.name, c.result, c.detail, COALESCE(c.reversal_ref, '') AS reversal_ref FROM harness_check c "+
-		"JOIN harness_step s ON s.id = c.step_id WHERE s.session_id = "+q(session)+" AND s.action = "+q(action)+" ORDER BY c.id", &rows)
-	return rows, err
+	db, err := sqlxdb.OpenORM()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = orm.Close(db) }()
+	var steps []harnessStepRow
+	if err := db.Clauses(orm.Eq("session_id", session), orm.Eq("action", action)).Limit(5000).Find(&steps).Error; err != nil {
+		return nil, err
+	}
+	if len(steps) == 0 {
+		return nil, nil
+	}
+	stepIDs := make([]any, 0, len(steps))
+	for _, st := range steps {
+		stepIDs = append(stepIDs, st.ID)
+	}
+	var checks []harnessCheckRow
+	if err := db.Clauses(orm.IN("step_id", stepIDs...), orm.OrderAsc("id")).Limit(5000).Find(&checks).Error; err != nil {
+		return nil, err
+	}
+	out := make([]Check, 0, len(checks))
+	for _, c := range checks {
+		rev := ""
+		if c.ReversalRef != nil {
+			rev = *c.ReversalRef
+		}
+		out = append(out, Check{Name: c.Name, Result: c.Result, Detail: c.Detail, Reversal: rev})
+	}
+	return out, nil
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }

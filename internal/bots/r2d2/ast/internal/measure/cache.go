@@ -19,6 +19,9 @@ const cacheMaxAge = 60 * time.Second
 // cacheEntry is a copy of Count for one root, derived and never edited. It is
 // valid while the fingerprint of the tree and config matches and for at most
 // cacheMaxAge; CountOpts.Refresh recounts and replaces it.
+// PF-2: serves the < 15 ms p95 `mf r2d2 ast hook` budget; the workspace
+// filesystem is the source of truth; process death before storeCache finishes
+// only loses the cache entry and triggers a synchronous recount next call.
 type cacheEntry struct {
 	Root               string    `json:"root"`
 	Fingerprint        string    `json:"fingerprint"`

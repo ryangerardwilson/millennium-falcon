@@ -20,6 +20,9 @@ const (
 	watchCommand      = "watch"
 	// watchQueue is how many lines a watcher may fall behind before it is
 	// dropped, so a stuck client never stalls the player.
+	// PF-2: serves the 20 FPS (<= 50 ms/frame) musica serve budget; the in-memory
+	// player model is the source of truth; dropped or unflushed frames are
+	// ephemeral visual state and cause no durable data loss.
 	watchQueue = 64
 	keyQueue   = 64
 )

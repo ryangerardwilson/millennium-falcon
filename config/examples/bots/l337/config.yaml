@@ -1,6 +1,6 @@
 version: 1
-bucket: l337
-local_only: false
+bucket: l337-local
+local_only: true
 worker_cmd: agy
 worker_effort: low
 worker_timeout_seconds: 120
