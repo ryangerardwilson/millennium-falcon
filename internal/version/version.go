@@ -1,3 +1,3 @@
 package version
 
-var Version = "10.2.1"
+var Version = "10.2.2"

@@ -45,7 +45,7 @@ func OpenORMWithFreshness(name string, preferLocal func(localPath, remotePath st
 			return nil, "", err
 		}
 	}
-	db, err := orm.OpenSQLite(path)
+	db, err := orm.OpenSQLiteSingleFile(path)
 	if err != nil {
 		return nil, "", err
 	}

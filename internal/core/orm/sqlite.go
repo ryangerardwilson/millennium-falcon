@@ -26,14 +26,26 @@ import (
 )
 
 // OpenSQLite opens a pure-Go modernc.org/sqlite database through GORM with
-// foreign keys, WAL journal mode, and a 5000ms busy timeout enabled.
+// foreign keys and a 5000ms busy timeout enabled, preserving the database's
+// existing journal mode so concurrent WAL readers (e.g., l337 MCP) never fail
+// with SQLITE_BUSY on connect.
 func OpenSQLite(path string) (*gorm.DB, error) {
+	return openSQLiteWithJournal(path, "")
+}
+
+// OpenSQLiteSingleFile opens a SQLite database in DELETE journal mode so
+// single-file S3/nebula copies capture every committed page without -wal files.
+func OpenSQLiteSingleFile(path string) (*gorm.DB, error) {
+	return openSQLiteWithJournal(path, "DELETE")
+}
+
+func openSQLiteWithJournal(path, journalMode string) (*gorm.DB, error) {
 	if path != ":memory:" && !strings.HasPrefix(path, "file:") {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, fmt.Errorf("orm: mkdir %s: %w", filepath.Dir(path), err)
 		}
 	}
-	dsn := sqliteDSN(path)
+	dsn := sqliteDSN(path, journalMode)
 	db, err := gorm.Open(sqliteDialector{dsn: dsn}, &gorm.Config{
 		Logger:                 logger.Discard,
 		SkipDefaultTransaction: true,
@@ -62,12 +74,16 @@ func Close(db *gorm.DB) error {
 	return sqlDB.Close()
 }
 
-func sqliteDSN(path string) string {
+func sqliteDSN(path, journalMode string) string {
 	sep := "?"
 	if strings.Contains(path, "?") {
 		sep = "&"
 	}
-	return path + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(DELETE)"
+	dsn := path + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	if journalMode != "" {
+		dsn += "&_pragma=journal_mode(" + journalMode + ")"
+	}
+	return dsn
 }
 
 type sqliteDialector struct {
