@@ -59,3 +59,24 @@ func TestOpenMigrateAndTypedQueries(t *testing.T) {
 		t.Fatalf("got value %q, want two", got.Value)
 	}
 }
+
+func TestAutoMigrateOnLegacyUppercaseSQLiteSchema(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "legacy.sqlite")
+	db, err := orm.OpenSQLite(dbPath)
+	if err != nil {
+		t.Fatalf("OpenSQLite: %v", err)
+	}
+	defer func() { _ = orm.Close(db) }()
+
+	if err := db.Exec(`CREATE TABLE sample_items (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, value TEXT NOT NULL)`).Error; err != nil {
+		t.Fatalf("seed legacy schema: %v", err)
+	}
+	if err := orm.Migrate(db, orm.Migration{
+		Version: "001_legacy",
+		Apply: func(tx *gorm.DB) error {
+			return tx.AutoMigrate(&sampleItem{})
+		},
+	}); err != nil {
+		t.Fatalf("Migrate over legacy uppercase SQLite schema failed: %v", err)
+	}
+}

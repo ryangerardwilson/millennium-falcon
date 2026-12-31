@@ -274,3 +274,14 @@ func (m sqliteMigrator) HasConstraint(value any, _ string) bool {
 func (m sqliteMigrator) CreateConstraint(_ any, _ string) error {
 	return nil
 }
+
+// AlterColumn and MigrateColumn are no-ops because SQLite does not support
+// ALTER TABLE ... ALTER COLUMN, and existing legacy tables may use uppercase
+// type affinities (TEXT, INTEGER) that match GORM's lowercase types.
+func (m sqliteMigrator) AlterColumn(_ any, _ string) error {
+	return nil
+}
+
+func (m sqliteMigrator) MigrateColumn(_ any, _ *schema.Field, _ gorm.ColumnType) error {
+	return nil
+}
