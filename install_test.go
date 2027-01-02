@@ -590,6 +590,7 @@ func TestInstallerInstallsChromiumStackAndGrokLauncher(t *testing.T) {
 	writeExecutable(t, grokBin, "#!/usr/bin/env bash\necho grok-build\n")
 	t.Setenv("TESSERACT_INSTALL_CHROMIUM", "1")
 	t.Setenv("TESSERACT_CHROMIUM_POLICY_DIR", policyDir)
+	t.Setenv("MF_SYSTEM_GROK_BIN", filepath.Join(t.TempDir(), "absent-grok"))
 
 	_ = runInstaller(t, homeDir, "", "from", sourceBinary)
 

@@ -255,6 +255,7 @@ func TestEnsureChromiumUpdatesUserFilesWhenPolicyDirUnwritable(t *testing.T) {
 }
 
 func TestApplyDesktopUnifiesGrokLauncher(t *testing.T) {
+	t.Setenv("MF_SYSTEM_GROK_BIN", filepath.Join(t.TempDir(), "absent-grok"))
 	env := newEnv(t)
 	env.write(filepath.Join(env.config, "hypr", "hyprland.lua"), "-- hyprland\n")
 	env.liveLook("tesseract", "JetBrainsMono Nerd Font", filepath.Join(env.home, "bg.png"))

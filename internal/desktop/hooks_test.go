@@ -17,6 +17,9 @@ echo "${TESSERACT_DESKTOP_APPLYING:-}|$*" >>"$STUB/tesseract.log"
 func (e *testEnv) stubTesseract() {
 	e.t.Helper()
 	bin := strings.SplitN(os.Getenv("PATH"), ":", 2)[0]
+	if err := os.WriteFile(filepath.Join(bin, "mf"), []byte(stubTesseract), 0o755); err != nil {
+		e.t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(bin, "tesseract"), []byte(stubTesseract), 0o755); err != nil {
 		e.t.Fatal(err)
 	}

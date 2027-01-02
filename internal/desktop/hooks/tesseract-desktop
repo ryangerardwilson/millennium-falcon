@@ -15,6 +15,9 @@ else
 fi
 [[ -e $lock ]] && exit 0
 
-tesseract=$(command -v tesseract || echo "$HOME/.local/bin/tesseract")
-[[ -x $tesseract ]] || exit 0
-exec "$tesseract" apply rig
+mf_bin=$(command -v mf || echo "$HOME/.local/bin/mf")
+if [[ ! -x $mf_bin ]]; then
+  mf_bin=$(command -v tesseract || echo "$HOME/.local/bin/tesseract")
+fi
+[[ -x $mf_bin ]] || exit 0
+exec "$mf_bin" apply rig

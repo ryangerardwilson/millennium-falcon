@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 const grokDispatcherScript = `#!/bin/bash
@@ -19,14 +20,30 @@ fi
 exec "$HOME/.grok/bin/grok" "$@"
 `
 
-// EnsureGrokLauncher keeps bare `grok` pointed at the single Grok Build CLI
-// (~/.grok/bin/grok) when that binary is present on this machine:
-//   - ~/.local/bin/grok symlinks to ~/.grok/bin/grok
-//   - ~/.local/state/omarchy/agent-accounts/bin/grok selects the Omarchy Grok
-//     account (when GROK_HOME is unset) and directly execs ~/.grok/bin/grok.
+func systemGrokBinary() string {
+	if override := strings.TrimSpace(os.Getenv("MF_SYSTEM_GROK_BIN")); override != "" {
+		return override
+	}
+	return "/usr/bin/grok"
+}
+
+func hasExecutable(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
+}
+
+// EnsureGrokLauncher defers to Omarchy's packaged grok-cli (/usr/bin/grok)
+// whenever installed, retiring any stale ~/.local/bin/grok symlink or legacy
+// tesseract dispatcher that points into ~/.grok/bin/.
 //
-// When ~/.grok/bin/grok does not exist, it leaves both paths untouched.
+// Only when /usr/bin/grok is absent does it fall back to ~/.grok/bin/grok.
 func EnsureGrokLauncher(home string) error {
+	linkPath := filepath.Join(home, ".local", "bin", "grok")
+	dispatcher := filepath.Join(home, ".local", "state", "omarchy", "agent-accounts", "bin", "grok")
+	if hasExecutable(systemGrokBinary()) {
+		retireLegacyGrokOverrides(home, linkPath, dispatcher)
+		return nil
+	}
 	target := filepath.Join(home, ".grok", "bin", "grok")
 	info, err := os.Stat(target)
 	if err != nil {
@@ -38,11 +55,25 @@ func EnsureGrokLauncher(home string) error {
 	if info.IsDir() {
 		return nil
 	}
-	if err := ensureGrokSymlink(filepath.Join(home, ".local", "bin", "grok"), target); err != nil {
+	if err := ensureGrokSymlink(linkPath, target); err != nil {
 		return err
 	}
-	dispatcher := filepath.Join(home, ".local", "state", "omarchy", "agent-accounts", "bin", "grok")
 	return ensureExecutableScript(dispatcher, []byte(grokDispatcherScript))
+}
+
+func retireLegacyGrokOverrides(home, linkPath, dispatcher string) {
+	if got, err := os.Readlink(linkPath); err == nil {
+		legacyPrefix := filepath.Join(home, ".grok", "bin") + string(filepath.Separator)
+		if strings.HasPrefix(got, legacyPrefix) {
+			_ = os.Remove(linkPath)
+		}
+	}
+	if data, err := os.ReadFile(dispatcher); err == nil {
+		body := string(data)
+		if strings.Contains(body, "# Managed by tesseract:") && strings.Contains(body, `$HOME/.grok/bin/grok`) {
+			_ = os.Remove(dispatcher)
+		}
+	}
 }
 
 func ensureGrokSymlink(linkPath, target string) error {

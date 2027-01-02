@@ -8,7 +8,49 @@ import (
 	"testing"
 )
 
+func TestEnsureGrokLauncherDefersToOmarchyPackageAndRetiresStaleOverrides(t *testing.T) {
+	home := t.TempDir()
+	sysGrok := filepath.Join(t.TempDir(), "grok")
+	if err := os.WriteFile(sysGrok, []byte("#!/bin/sh\necho omarchy-grok\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MF_SYSTEM_GROK_BIN", sysGrok)
+
+	grokBin := filepath.Join(home, ".grok", "bin", "grok")
+	if err := os.MkdirAll(filepath.Dir(grokBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grokBin, []byte("#!/bin/sh\necho legacy\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkPath := filepath.Join(home, ".local", "bin", "grok")
+	if err := os.MkdirAll(filepath.Dir(linkPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(grokBin, linkPath); err != nil {
+		t.Fatal(err)
+	}
+	dispatcher := filepath.Join(home, ".local", "state", "omarchy", "agent-accounts", "bin", "grok")
+	if err := os.MkdirAll(filepath.Dir(dispatcher), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dispatcher, []byte(grokDispatcherScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := EnsureGrokLauncher(home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(linkPath); !os.IsNotExist(err) {
+		t.Fatalf("expected stale ~/.local/bin/grok symlink to be removed, err=%v", err)
+	}
+	if _, err := os.Lstat(dispatcher); !os.IsNotExist(err) {
+		t.Fatalf("expected legacy tesseract grok dispatcher to be removed, err=%v", err)
+	}
+}
+
 func TestEnsureGrokLauncherReplacesK2soShimAndPreservesAccountSelection(t *testing.T) {
+	t.Setenv("MF_SYSTEM_GROK_BIN", filepath.Join(t.TempDir(), "absent-grok"))
 	home := t.TempDir()
 	grokBin := filepath.Join(home, ".grok", "bin", "grok")
 	if err := os.MkdirAll(filepath.Dir(grokBin), 0o755); err != nil {

@@ -565,15 +565,30 @@ install_chromium() {
 }
 
 install_grok_launcher() {
-  local grok_bin="$HOME/.grok/bin/grok"
-  if [[ -e "$grok_bin" && ! -d "$grok_bin" ]]; then
-    mkdir -p "$PUBLIC_BIN_DIR"
-    ln -sfn "$grok_bin" "$PUBLIC_BIN_DIR/grok"
-    local dispatch_dir="$HOME/.local/state/omarchy/agent-accounts/bin"
-    mkdir -p "$dispatch_dir"
-    local tmp
-    tmp="$(mktemp "$dispatch_dir/.grok.tesseract-XXXXXX")"
-    cat > "$tmp" <<'EOF'
+  local sys_grok="${MF_SYSTEM_GROK_BIN:-/usr/bin/grok}"
+  local dispatch_dir="$HOME/.local/state/omarchy/agent-accounts/bin"
+  if [[ -x "$sys_grok" && ! -d "$sys_grok" ]]; then
+    # Defer to Omarchy's packaged grok-cli (/usr/bin/grok) and retire any
+    # legacy ~/.grok/bin/grok overrides.
+    if [[ -L "$PUBLIC_BIN_DIR/grok" ]]; then
+      local target
+      target="$(readlink "$PUBLIC_BIN_DIR/grok" || true)"
+      if [[ "$target" == "$HOME/.grok/bin/"* ]]; then
+        rm -f "$PUBLIC_BIN_DIR/grok"
+      fi
+    fi
+    if [[ -f "$dispatch_dir/grok" ]] && grep -qF '# Managed by tesseract:' "$dispatch_dir/grok" && grep -qF '$HOME/.grok/bin/grok' "$dispatch_dir/grok"; then
+      rm -f "$dispatch_dir/grok"
+    fi
+  else
+    local grok_bin="$HOME/.grok/bin/grok"
+    if [[ -e "$grok_bin" && ! -d "$grok_bin" ]]; then
+      mkdir -p "$PUBLIC_BIN_DIR"
+      ln -sfn "$grok_bin" "$PUBLIC_BIN_DIR/grok"
+      mkdir -p "$dispatch_dir"
+      local tmp
+      tmp="$(mktemp "$dispatch_dir/.grok.tesseract-XXXXXX")"
+      cat > "$tmp" <<'EOF'
 #!/bin/bash
 # Managed by tesseract: select the Omarchy Grok account, then exec the Grok Build CLI.
 if [[ -z ${GROK_HOME:-} ]] && command -v omarchy-agent-account-home >/dev/null 2>&1; then
@@ -585,8 +600,9 @@ if [[ -z ${GROK_HOME:-} ]] && command -v omarchy-agent-account-home >/dev/null 2
 fi
 exec "$HOME/.grok/bin/grok" "$@"
 EOF
-    chmod 0755 "$tmp"
-    mv -f "$tmp" "$dispatch_dir/grok"
+      chmod 0755 "$tmp"
+      mv -f "$tmp" "$dispatch_dir/grok"
+    fi
   fi
   if [[ -x "$INSTALL_DIR/$APP" && -f "$HOME/.grok/config.toml" ]]; then
     "$INSTALL_DIR/$APP" __ensure-grok-sidebar
