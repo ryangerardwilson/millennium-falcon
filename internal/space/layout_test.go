@@ -315,6 +315,45 @@ func TestSnapshotLayoutAppClassifiersAndFilters(t *testing.T) {
 	}
 }
 
+func TestSnapshotLayoutPreservesTiledCrusade(t *testing.T) {
+	wsJSON, _ := json.Marshal([]layoutWorkspaceJSON{{ID: 1, Name: "1", Monitor: "eDP-1"}})
+	clJSON, _ := json.Marshal([]layoutClientJSON{
+		{Address: "0x101", Mapped: true, Workspace: layoutWorkspaceJSON{ID: 1}, At: [2]int{0, 26}, Size: [2]int{640, 694}, Class: "omarchy-terminal", Title: "Terminal", PID: 100},
+		{Address: "0x102", Mapped: true, Workspace: layoutWorkspaceJSON{ID: 1}, At: [2]int{640, 26}, Size: [2]int{640, 694}, Class: "org.omarchy.crusade", Title: "CRUSADE", PID: 110},
+	})
+	acJSON, _ := json.Marshal(activeWorkspaceJSON{ID: 1, LastWindow: "0x102"})
+	run := func(args ...string) ([]byte, error) {
+		switch args[0] {
+		case "workspaces":
+			return wsJSON, nil
+		case "clients":
+			return clJSON, nil
+		case "activeworkspace":
+			return acJSON, nil
+		default:
+			return nil, fmt.Errorf("unexpected %v", args)
+		}
+	}
+	insp := fakeInspector{
+		home: "/home/ryan",
+		cmdlines: map[int][]string{
+			100: {"alacritty", "--class=omarchy-terminal"},
+			110: {"/usr/bin/alacritty", "--class", "org.omarchy.crusade", "--title", "CRUSADE", "-e", "/home/ryan/.local/bin/mf", "cockpit", "crusade", "open"},
+		},
+	}
+	snap, err := SnapshotLayout(run, insp, true, time.Now().UTC())
+	if err != nil {
+		t.Fatalf("SnapshotLayout: %v", err)
+	}
+	if len(snap.Workspaces) != 1 || snap.Workspaces[0].Root == nil || snap.Workspaces[0].Root.Split != SplitHorizontal {
+		t.Fatalf("unexpected workspace layout: %+v", snap.Workspaces)
+	}
+	crusade := snap.Workspaces[0].Root.Second.Window
+	if crusade == nil || crusade.Class != "org.omarchy.crusade" || len(crusade.Argv) == 0 {
+		t.Fatalf("crusade window not preserved: %+v", crusade)
+	}
+}
+
 func TestSaveLoadClearPendingAndPendingIdempotency(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state", "workspace-layout.json")
 	snap := LayoutSnapshot{

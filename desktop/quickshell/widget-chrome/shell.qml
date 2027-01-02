@@ -6,18 +6,16 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
 
-    property bool hasCrusade: false
     property bool hasMusica: false
     property bool hasNlp: false
     property bool hasSlack: false
-    readonly property bool chromeActive: hasCrusade || hasMusica || hasNlp || hasSlack
+    readonly property bool chromeActive: hasMusica || hasNlp || hasSlack
     property bool powersaver: false
     readonly property int widgetCardGutter: 72
     readonly property int widgetCardMaxWidth: 1280
     readonly property int widgetCardMaxHeight: 820
 
     function ingestClients(text) {
-        let crusade = false;
         let musica = false;
         let nlp = false;
         let slack = false;
@@ -30,8 +28,6 @@ ShellRoot {
                 const hidden = String((client.workspace && (client.workspace.name || "")) || "").indexOf("musica-hidden") !== -1;
                 if (!mapped || hidden)
                     continue;
-                if (cls === "org.omarchy.crusade")
-                    crusade = true;
                 if (cls === "org.omarchy.musica")
                     musica = true;
                 if (cls === "org.omarchy.nlp")
@@ -42,14 +38,13 @@ ShellRoot {
         } catch (error) {
             return;
         }
-        root.hasCrusade = crusade;
         root.hasMusica = musica;
         root.hasNlp = nlp;
         root.hasSlack = slack;
     }
 
     function focusTui() {
-        const cls = root.hasNlp ? "org.omarchy.nlp" : (root.hasSlack ? "org.omarchy.slack" : (root.hasMusica ? "org.omarchy.musica" : (root.hasCrusade ? "org.omarchy.crusade" : "")));
+        const cls = root.hasNlp ? "org.omarchy.nlp" : (root.hasSlack ? "org.omarchy.slack" : (root.hasMusica ? "org.omarchy.musica" : ""));
         if (!cls)
             return;
         focusProc.command = ["/usr/bin/hyprctl", "dispatch", "hl.dsp.focus({ window = \"class:" + cls + "\" })"];
@@ -68,11 +63,6 @@ ShellRoot {
 
     onHasMusicaChanged: {
         if (root.hasMusica && !root.hasNlp && !root.hasSlack)
-            focusTuiTimer.restart();
-    }
-
-    onHasCrusadeChanged: {
-        if (root.hasCrusade && !root.hasMusica && !root.hasNlp && !root.hasSlack)
             focusTuiTimer.restart();
     }
 
@@ -148,12 +138,6 @@ ShellRoot {
             bottom: true
             left: true
             right: true
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            visible: root.hasCrusade
-            color: Qt.rgba(0, 0, 0, 0.5)
         }
 
         MatrixRain {
@@ -306,7 +290,6 @@ ShellRoot {
 
             CornerTicks {
                 anchors.fill: parent
-                visible: !root.hasCrusade
             }
 
             Item {

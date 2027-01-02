@@ -283,7 +283,6 @@ type activeWorkspaceJSON struct {
 
 var ephemeralClasses = map[string]bool{
 	"omarchy-launcher":                      true,
-	"org.omarchy.crusade":                   true,
 	"org.omarchy.musica":                    true,
 	"org.omarchy.nlp":                       true,
 	"org.omarchy.slack":                     true,
