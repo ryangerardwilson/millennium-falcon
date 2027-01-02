@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/assets"
+	"github.com/ryangerardwilson/millennium-falcon/internal/batterywatch"
 	musicacli "github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/cli"
 	"github.com/ryangerardwilson/millennium-falcon/internal/browser"
 	"github.com/ryangerardwilson/millennium-falcon/internal/clean"
@@ -26,7 +28,7 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
-const usage = "valid shape: mf open picker | mf open browser | mf open space | mf reload bindings | mf restore sessions | mf snapshot sessions | mf watch sleep | mf reboot | mf shutdown | mf attach session <name> | mf quickshell list | mf quickshell select <name> | mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id> | mf display watch | mf display status | mf display pin <workspace-id> | mf km config [<checkout>] | mf km apply [<checkout>] | mf km status | mf musica | mf slack | " + desktop.Usage + " | " + clean.Usage + " | " + powersaver.Usage + " | " + tool.Usage + " | " + peer.Usage
+const usage = "valid shape: mf open picker | mf open browser | mf open space | mf reload bindings | mf restore sessions | mf snapshot sessions | mf watch sleep | mf watch battery | mf reboot | mf shutdown | mf attach session <name> | mf quickshell list | mf quickshell select <name> | mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id> | mf display watch | mf display status | mf display pin <workspace-id> | mf km config [<checkout>] | mf km apply [<checkout>] | mf km status | mf musica | mf slack | " + desktop.Usage + " | " + clean.Usage + " | " + powersaver.Usage + " | " + tool.Usage + " | " + peer.Usage
 
 type command struct {
 	name  string
@@ -109,6 +111,18 @@ func runFeature(argv []string, api *tmux.API, out io.Writer, errOut io.Writer) (
 		return restoreDesktop(out, errOut), true
 	case len(argv) == 2 && argv[0] == "watch" && argv[1] == "sleep":
 		if err := sleepwatch.Run(func() error { return reboot.Checkpoint(api, errOut) }); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1, true
+		}
+		return 0, true
+	case len(argv) == 2 && argv[0] == "watch" && argv[1] == "battery":
+		err := batterywatch.Run(context.Background(), batterywatch.Options{
+			ErrOut: errOut,
+			Shutdown: func(capacity int, stillCritical func() bool) (bool, error) {
+				return reboot.EmergencyShutdown(reboot.LocalEmergency(api, stillCritical), capacity, out, errOut)
+			},
+		})
+		if err != nil {
 			fmt.Fprintln(errOut, err)
 			return 1, true
 		}

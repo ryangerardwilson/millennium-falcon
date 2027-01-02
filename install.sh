@@ -19,6 +19,7 @@ TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-restore.service"
 TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-snapshot.service"
 TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/mf-snapshot.timer"
 TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-sleep-snapshot.service"
+MF_BATTERY_GUARD_SERVICE="$SYSTEMD_USER_DIR/mf-battery-guard.service"
 TM_DISPLAY_SERVICE="$SYSTEMD_USER_DIR/mf-display.service"
 TM_CLEAN_SERVICE="$SYSTEMD_USER_DIR/mf-clean.service"
 TM_CLEAN_TIMER="$SYSTEMD_USER_DIR/mf-clean.timer"
@@ -215,6 +216,21 @@ RestartSec=3
 WantedBy=graphical-session.target
 EOF
 
+  cat > "$MF_BATTERY_GUARD_SERVICE" <<EOF
+[Unit]
+Description=Safely shut down when battery is at or below 5% and not charging
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mf watch battery
+Restart=always
+RestartSec=5
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+
+[Install]
+WantedBy=default.target
+EOF
+
   cat > "$TM_DISPLAY_SERVICE" <<EOF
 [Unit]
 Description=Mirror the laptop on the external screen or keep the pinned workspace there
@@ -300,6 +316,8 @@ activate_systemd_user_units() {
   systemctl --user start mf-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user enable mf-sleep-snapshot.service >/dev/null 2>&1 || true
   systemctl --user restart mf-sleep-snapshot.service >/dev/null 2>&1 || true
+  systemctl --user enable mf-battery-guard.service >/dev/null 2>&1 || true
+  systemctl --user restart mf-battery-guard.service >/dev/null 2>&1 || true
   systemctl --user enable mf-display.service >/dev/null 2>&1 || true
   systemctl --user restart mf-display.service >/dev/null 2>&1 || true
   systemctl --user enable mf-clean.timer >/dev/null 2>&1 || true

@@ -68,7 +68,7 @@ if [[ "$on_ac" == "true" && "$powersaver" == "false" ]]; then
 fi
 
 low_battery=false
-if (( has_battery )) && (( battery < 10 )); then
+if (( has_battery )) && (( battery <= 10 )); then
   low_battery=true
 fi
 

@@ -100,6 +100,15 @@ func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
 			t.Fatalf("sleep snapshot service missing %q:\n%s", want, sleepSvc)
 		}
 	}
+	batteryGuardSvc, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-battery-guard.service"))
+	if err != nil {
+		t.Fatalf("read battery guard service: %v", err)
+	}
+	for _, want := range []string{"mf watch battery", "WantedBy=default.target"} {
+		if !strings.Contains(string(batteryGuardSvc), want) {
+			t.Fatalf("battery guard service missing %q:\n%s", want, batteryGuardSvc)
+		}
+	}
 	batteryHookPath := filepath.Join(homeDir, ".config", "omarchy", "hooks", "battery-low.d", "mf-snapshot")
 	info, err := os.Stat(batteryHookPath)
 	if err != nil {
@@ -350,6 +359,8 @@ esac
 		"--user start mf-snapshot.timer",
 		"--user enable mf-sleep-snapshot.service",
 		"--user restart mf-sleep-snapshot.service",
+		"--user enable mf-battery-guard.service",
+		"--user restart mf-battery-guard.service",
 		"--user enable mf-display.service",
 		"--user restart mf-display.service",
 	} {

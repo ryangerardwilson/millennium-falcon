@@ -57,7 +57,7 @@ func mainHelpDoc() clihelp.Doc {
 					{Command: "tool <list|snapshot|apply|set|bind>", Summary: "Manage Claude, Codex, Grok, and Agy settings and keybindings"},
 					{Command: "clean <plan|run|disk|status>", Summary: "Plan or execute disk cleanup"},
 					{Command: "powersaver <on|off|toggle|status>", Summary: "Turn continuous desktop and screensaver animations off or back on"},
-					{Command: "watch sleep | reboot | shutdown", Summary: "Checkpoint sessions + nebula keep before sleep, reboot, or shutdown"},
+					{Command: "watch sleep|battery | reboot | shutdown", Summary: "Checkpoint sessions + nebula keep before sleep, critical battery, reboot, or shutdown"},
 				},
 			},
 		},
@@ -111,6 +111,7 @@ func sessionsTopicDoc() clihelp.Doc {
 				Title: "Power & Sleep",
 				Rows: []clihelp.Row{
 					{Command: "mf watch sleep", Summary: "Checkpoint sessions and durable mirrors on logind PrepareForSleep"},
+					{Command: "mf watch battery", Summary: "Safely checkpoint and power off when battery is <= 5% and not charging"},
 					{Command: "mf reboot", Summary: "Save sessions, wait for nebula keep, then reboot"},
 					{Command: "mf shutdown", Summary: "Save sessions, wait for nebula keep, then shut down"},
 				},

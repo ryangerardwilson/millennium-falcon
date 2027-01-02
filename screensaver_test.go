@@ -214,8 +214,8 @@ func TestPowerStateDetectsACAndTogglesLowBatteryRedShader(t *testing.T) {
 		t.Fatalf("shader should not run at 50%%")
 	}
 
-	// Battery drops to 9%: red shader activates and marker is written.
-	writePowerSupply(t, powerDir, "BAT0", map[string]string{"type": "Battery", "capacity": "9", "status": "Discharging"})
+	// Battery drops to 10%: red shader activates and marker is written.
+	writePowerSupply(t, powerDir, "BAT0", map[string]string{"type": "Battery", "capacity": "10", "status": "Discharging"})
 	got = runPowerState(t, script, powerDir, shaderHelper, stateDir)
 	if got.OnAC || !got.LowBattery {
 		t.Fatalf("low battery state = %+v", got)
@@ -227,9 +227,9 @@ func TestPowerStateDetectsACAndTogglesLowBatteryRedShader(t *testing.T) {
 		t.Fatalf("missing low-battery-red-shader marker: %v", err)
 	}
 
-	// Battery recovers to 10% on AC: marker removed and prior shader (off) restored.
+	// Battery recovers to 11% on AC: marker removed and prior shader (off) restored.
 	writePowerSupply(t, powerDir, "AC", map[string]string{"type": "Mains", "online": "1"})
-	writePowerSupply(t, powerDir, "BAT0", map[string]string{"type": "Battery", "capacity": "10", "status": "Charging"})
+	writePowerSupply(t, powerDir, "BAT0", map[string]string{"type": "Battery", "capacity": "11", "status": "Charging"})
 	got = runPowerState(t, script, powerDir, shaderHelper, stateDir)
 	if !got.OnAC || got.LowBattery {
 		t.Fatalf("recovered state = %+v", got)
