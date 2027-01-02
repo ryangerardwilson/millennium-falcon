@@ -91,6 +91,15 @@ func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
 			t.Fatalf("restore service missing %q:\n%s", want, restore)
 		}
 	}
+	spaceRestore, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-space-restore.service"))
+	if err != nil {
+		t.Fatalf("read space restore service: %v", err)
+	}
+	for _, want := range []string{"After=graphical-session.target mf-restore.service", "ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE", "mf space restore --pending"} {
+		if !strings.Contains(string(spaceRestore), want) {
+			t.Fatalf("space restore service missing %q:\n%s", want, spaceRestore)
+		}
+	}
 	sleepSvc, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-sleep-snapshot.service"))
 	if err != nil {
 		t.Fatalf("read sleep snapshot service: %v", err)
@@ -355,6 +364,7 @@ esac
 		"--user daemon-reload",
 		"--user enable mf-restore.service mf-snapshot.timer",
 		"--user reset-failed mf-restore.service mf-snapshot.service",
+		"--user enable mf-space-restore.service",
 		"--user start mf-restore.service",
 		"--user start mf-snapshot.timer",
 		"--user enable mf-sleep-snapshot.service",

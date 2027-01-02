@@ -43,7 +43,7 @@ func mainHelpDoc() clihelp.Doc {
 					{Command: "open <picker|browser|space>", Summary: "Open the radial session picker, terminal browser, or Hyprland navigator"},
 					{Command: "attach session <name>", Summary: "Attach to a tmux session, creating it if needed"},
 					{Command: "snapshot|restore|restart sessions", Summary: "Checkpoint, restore, rebind, or resume tmux sessions"},
-					{Command: "space <list|new|focus|move|close>", Summary: "Inspect and manage Hyprland workspaces and windows"},
+					{Command: "space <list|new|focus|move|close|snapshot|restore>", Summary: "Inspect, manage, snapshot, and restore tiled Hyprland workspaces"},
 					{Command: "display <watch|status|pin>", Summary: "Mirror or pin workspaces on external displays"},
 				},
 			},
@@ -112,8 +112,8 @@ func sessionsTopicDoc() clihelp.Doc {
 				Rows: []clihelp.Row{
 					{Command: "mf watch sleep", Summary: "Checkpoint sessions and durable mirrors on logind PrepareForSleep"},
 					{Command: "mf watch battery", Summary: "Safely checkpoint and power off when battery is <= 5% and not charging"},
-					{Command: "mf reboot", Summary: "Save sessions, wait for nebula keep, then reboot"},
-					{Command: "mf shutdown", Summary: "Save sessions, wait for nebula keep, then shut down"},
+					{Command: "mf reboot", Summary: "Save sessions + tiled workspace layout, wait for nebula keep, then reboot"},
+					{Command: "mf shutdown", Summary: "Save sessions + tiled workspace layout, wait for nebula keep, then shut down"},
 				},
 			},
 		},
@@ -135,6 +135,8 @@ func spaceTopicDoc() clihelp.Doc {
 					{Command: "mf space focus <ws> <address>", Summary: "Focus one window on a workspace"},
 					{Command: "mf space move <ws> <address>", Summary: "Move one window to a workspace"},
 					{Command: "mf space close <ws>", Summary: "Gracefully close every window on a workspace"},
+					{Command: "mf space snapshot [--pending]", Summary: "Save the exact Hyprland tiled workspace layout to ~/.mf/state/workspace-layout.json"},
+					{Command: "mf space restore [--pending]", Summary: "Restore saved tiled Hyprland workspaces and apps in their exact tiling positions"},
 				},
 			},
 			{

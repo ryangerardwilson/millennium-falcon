@@ -16,6 +16,7 @@ TMUX_LEGACY_SNIPPET_DIR="$HOME/.tmux"
 TMUX_LEGACY_SNIPPET_FILE="${TMUX_LEGACY_SNIPPET_DIR}/tm.conf"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
 TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-restore.service"
+MF_SPACE_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-space-restore.service"
 TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-snapshot.service"
 TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/mf-snapshot.timer"
 TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-sleep-snapshot.service"
@@ -174,6 +175,20 @@ RestartSec=5s
 WantedBy=graphical-session.target
 EOF
 
+  cat > "$MF_SPACE_RESTORE_SERVICE" <<EOF
+[Unit]
+Description=Restore tiled Hyprland workspace applications saved before reboot
+After=graphical-session.target mf-restore.service
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/mf space restore --pending
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+
   cat > "$TM_SNAPSHOT_SERVICE" <<EOF
 [Unit]
 Description=Save tmux sessions managed by tesseract
@@ -312,6 +327,8 @@ activate_systemd_user_units() {
   rm -rf "$SYSTEMD_USER_DIR/tm-restore.service" "$SYSTEMD_USER_DIR/tm-snapshot.service" "$SYSTEMD_USER_DIR/tm-snapshot.timer" "$SYSTEMD_USER_DIR/c3po-snapshot.service" "$SYSTEMD_USER_DIR/c3po-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-restore.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-snapshot.timer" "$SYSTEMD_USER_DIR/tesseract-sleep-snapshot.service" "$SYSTEMD_USER_DIR/tesseract-display.service" "$SYSTEMD_USER_DIR/tesseract-clean.service" "$SYSTEMD_USER_DIR/tesseract-clean.timer" "$SYSTEMD_USER_DIR/tesseract-slack.service" "$SYSTEMD_USER_DIR/tesseract-slack.timer" "$SYSTEMD_USER_DIR/looptab.service" "$SYSTEMD_USER_DIR/genesys.service" "$SYSTEMD_USER_DIR/genesys.timer" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service" "$SYSTEMD_USER_DIR/genesys-home-snapshot.timer" "$SYSTEMD_USER_DIR/genesys-alert@.service" "$SYSTEMD_USER_DIR/genesys.service.d" "$SYSTEMD_USER_DIR/genesys-home-snapshot.service.d" "$SYSTEMD_USER_DIR/gmail.service" "$SYSTEMD_USER_DIR/gmail.timer"
   systemctl --user enable mf-restore.service mf-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user reset-failed mf-restore.service mf-snapshot.service >/dev/null 2>&1 || true
+  systemctl --user enable mf-space-restore.service >/dev/null 2>&1 || true
+  systemctl --user reset-failed mf-space-restore.service >/dev/null 2>&1 || true
   systemctl --user start mf-restore.service >/dev/null 2>&1 || true
   systemctl --user start mf-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user enable mf-sleep-snapshot.service >/dev/null 2>&1 || true

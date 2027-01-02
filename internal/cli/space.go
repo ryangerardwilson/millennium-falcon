@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/quickshell"
 	"github.com/ryangerardwilson/millennium-falcon/internal/space"
@@ -70,6 +71,23 @@ func dispatchSpace(argv []string, api *tmux.API, out io.Writer) error {
 			return err
 		}
 		return json.NewEncoder(out).Encode(target)
+	case (len(argv) == 2 || (len(argv) == 3 && argv[2] == "--pending")) && argv[1] == "snapshot":
+		pending := len(argv) == 3
+		snap, err := space.SnapshotLayout(space.Hyprctl, space.HostInspector{}, pending, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if err := space.SaveLayout(space.LayoutPath(), snap); err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(snap)
+	case (len(argv) == 2 || (len(argv) == 3 && argv[2] == "--pending")) && argv[1] == "restore":
+		pending := len(argv) == 3
+		report, err := space.RestoreSavedLayout(space.Hyprctl, space.RestoreOptions{PendingOnly: pending})
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(report)
 	}
 	return errors.New(space.Usage)
 }

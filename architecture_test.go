@@ -53,7 +53,7 @@ func TestPackagesImportOnlyWhatTheirRuleAllows(t *testing.T) {
 		"internal/peer":                {"internal/appdb", "internal/core/orm", "internal/snapshot", "internal/tmux"},
 		"internal/powersaver":          {"internal/core/clihelp", "internal/core/paths", "internal/version"},
 		"internal/quickshell":          {"internal/assets", "internal/snapshot", "internal/tmux"},
-		"internal/reboot":              {"internal/appdb", "internal/snapshot", "internal/tmux"},
+		"internal/reboot":              {"internal/appdb", "internal/snapshot", "internal/space", "internal/tmux"},
 		"internal/snapshot":            {"internal/appdb", "internal/core/orm", "internal/tmux"},
 		"internal/space":               nil,
 		"internal/spacenav":            {"internal/browser", "internal/space"},

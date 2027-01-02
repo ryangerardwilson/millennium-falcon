@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
 	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
+	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
 )
 
@@ -28,12 +31,15 @@ var ownDatabases = []string{"tesseract", "tesseract-peers", "tesseract-desktop",
 type System struct {
 	// Snapshot saves the session record and returns the databases it uploaded.
 	Snapshot func() ([]string, error)
+	// SaveLayout optionally snapshots the live Hyprland tiled workspace layout
+	// with pending_restore=true and returns (workspaceCount, windowCount, err).
+	SaveLayout func() (int, int, error)
 	// Command runs an external command and returns its combined output.
 	Command func(name string, args ...string) (string, error)
 }
 
-// Local is the live system: the tmux session snapshot, nebula, sync, and
-// systemctl.
+// Local is the live system: the tmux session snapshot, tiled Hyprland layout
+// snapshot, nebula, sync, and systemctl.
 func Local(api *tmux.API) System {
 	return System{
 		Snapshot: func() ([]string, error) {
@@ -41,6 +47,19 @@ func Local(api *tmux.API) System {
 				return nil, err
 			}
 			return appdb.PublishExisting(ownDatabases...)
+		},
+		SaveLayout: func() (int, int, error) {
+			if strings.TrimSpace(os.Getenv("HYPRLAND_INSTANCE_SIGNATURE")) == "" {
+				return 0, 0, nil
+			}
+			snap, err := space.SnapshotLayout(space.Hyprctl, space.HostInspector{}, true, time.Now().UTC())
+			if err != nil {
+				return 0, 0, err
+			}
+			if err := space.SaveLayout(space.LayoutPath(), snap); err != nil {
+				return 0, 0, err
+			}
+			return len(snap.Workspaces), snap.WindowCount(), nil
 		},
 		Command: func(name string, args ...string) (string, error) {
 			out, err := exec.Command(name, args...).CombinedOutput()
@@ -66,13 +85,24 @@ func Shutdown(sys System, out, errOut io.Writer) int {
 	return finish(sys, out, errOut, "shutdown", "poweroff", "shutting down")
 }
 
+type saveSummary struct {
+	uploaded   []string
+	kept       []string
+	workspaces int
+	windows    int
+}
+
 // finish saves, then runs the named systemctl action.
 func finish(sys System, out, errOut io.Writer, command, action, gerund string) int {
-	uploaded, kept, code := save(sys, errOut, command, gerund)
+	summary, code := save(sys, errOut, command, gerund)
 	if code != 0 {
 		return code
 	}
-	fmt.Fprintf(out, "tesseract %s: saved session snapshot, uploaded %s, kept %s\n", command, list(uploaded), list(kept))
+	if summary.workspaces > 0 || summary.windows > 0 {
+		fmt.Fprintf(out, "tesseract %s: saved session snapshot, saved workspace layout (%d workspaces, %d windows), uploaded %s, kept %s\n", command, summary.workspaces, summary.windows, list(summary.uploaded), list(summary.kept))
+	} else {
+		fmt.Fprintf(out, "tesseract %s: saved session snapshot, uploaded %s, kept %s\n", command, list(summary.uploaded), list(summary.kept))
+	}
 	if text, err := sys.Command("sync"); err != nil {
 		return refuse(errOut, command, gerund, "sync: %s", reason(text, err))
 	}
@@ -85,26 +115,33 @@ func finish(sys System, out, errOut io.Writer, command, action, gerund string) i
 
 // save snapshots, uploads, and waits for keep. A failed step prints and
 // returns a non-zero code.
-func save(sys System, errOut io.Writer, command, gerund string) ([]string, []string, int) {
+func save(sys System, errOut io.Writer, command, gerund string) (saveSummary, int) {
 	uploaded, err := sys.Snapshot()
 	if err != nil {
-		return nil, nil, refuse(errOut, command, gerund, "session snapshot: %v", err)
+		return saveSummary{}, refuse(errOut, command, gerund, "session snapshot: %v", err)
+	}
+	wsCount, winCount := 0, 0
+	if sys.SaveLayout != nil {
+		wsCount, winCount, err = sys.SaveLayout()
+		if err != nil {
+			return saveSummary{}, refuse(errOut, command, gerund, "workspace layout snapshot: %v", err)
+		}
 	}
 	if text, err := sys.Command("nebula", "keep", "sweep"); err != nil {
-		return nil, nil, refuse(errOut, command, gerund, "nebula keep sweep: %s", reason(text, err))
+		return saveSummary{}, refuse(errOut, command, gerund, "nebula keep sweep: %s", reason(text, err))
 	}
 	flushText, flushErr := sys.Command("nebula", "keep", "flush", "--timeout", FlushTimeout)
 	kept, lagging, err := keepStatus(sys)
 	if err != nil {
-		return nil, nil, refuse(errOut, command, gerund, "nebula keep status: %v", err)
+		return saveSummary{}, refuse(errOut, command, gerund, "nebula keep status: %v", err)
 	}
 	if len(lagging) > 0 {
-		return nil, nil, refuse(errOut, command, gerund, "still unkept after %s: %s", FlushTimeout, strings.Join(lagging, ", "))
+		return saveSummary{}, refuse(errOut, command, gerund, "still unkept after %s: %s", FlushTimeout, strings.Join(lagging, ", "))
 	}
 	if flushErr != nil {
-		return nil, nil, refuse(errOut, command, gerund, "nebula keep flush: %s", reason(flushText, flushErr))
+		return saveSummary{}, refuse(errOut, command, gerund, "nebula keep flush: %s", reason(flushText, flushErr))
 	}
-	return uploaded, kept, 0
+	return saveSummary{uploaded: uploaded, kept: kept, workspaces: wsCount, windows: winCount}, 0
 }
 
 // keepStatus reads nebula keep status and splits the names into kept and

@@ -13,6 +13,10 @@ const keptJSON = `[{"name":"c3po","state":"ok"},{"name":"crusade","state":"ok"}]
 // command line. A missing reply succeeds with no output.
 type fake struct {
 	snapshotErr error
+	layoutErr   error
+	layoutWS    int
+	layoutWin   int
+	withLayout  bool
 	replies     map[string]reply
 	calls       []string
 }
@@ -23,7 +27,7 @@ type reply struct {
 }
 
 func (f *fake) system() System {
-	return System{
+	sys := System{
 		Snapshot: func() ([]string, error) {
 			f.calls = append(f.calls, "snapshot")
 			if f.snapshotErr != nil {
@@ -38,6 +42,16 @@ func (f *fake) system() System {
 			return r.text, r.err
 		},
 	}
+	if f.withLayout {
+		sys.SaveLayout = func() (int, int, error) {
+			f.calls = append(f.calls, "save-layout")
+			if f.layoutErr != nil {
+				return 0, 0, f.layoutErr
+			}
+			return f.layoutWS, f.layoutWin, nil
+		}
+	}
+	return sys
 }
 
 func run(f *fake) (int, string, string) {
@@ -226,5 +240,49 @@ func TestRefusedPoweroffExitsNonZero(t *testing.T) {
 	}
 	if !strings.Contains(errOut, "refused: Access denied") {
 		t.Fatalf("stderr = %q", errOut)
+	}
+}
+
+func TestLayoutFailureDoesNotReboot(t *testing.T) {
+	f := &fake{
+		withLayout: true,
+		layoutErr:  errors.New("hyprctl clients failed"),
+	}
+	code, _, errOut := run(f)
+	if code == 0 || rebooted(f) {
+		t.Fatalf("code %d, calls %q", code, f.calls)
+	}
+	if !strings.Contains(errOut, "workspace layout snapshot") || !strings.Contains(errOut, "not rebooting") {
+		t.Fatalf("stderr = %q", errOut)
+	}
+}
+
+func TestCleanSaveWithLayoutReportsWorkspaceCounts(t *testing.T) {
+	f := &fake{
+		withLayout: true,
+		layoutWS:   3,
+		layoutWin:  4,
+		replies: map[string]reply{
+			"nebula keep status --json": {text: keptJSON},
+		},
+	}
+	code, out, errOut := run(f)
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errOut)
+	}
+	want := []string{
+		"snapshot",
+		"save-layout",
+		"nebula keep sweep",
+		"nebula keep flush --timeout " + FlushTimeout,
+		"nebula keep status --json",
+		"sync",
+		"systemctl reboot",
+	}
+	if strings.Join(f.calls, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls = %q, want %q", f.calls, want)
+	}
+	if out != "tesseract reboot: saved session snapshot, saved workspace layout (3 workspaces, 4 windows), uploaded tesseract, kept c3po, crusade\n" {
+		t.Fatalf("stdout = %q", out)
 	}
 }

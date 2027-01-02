@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const Usage = "valid shape: mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id>"
+const Usage = "valid shape: mf space list | mf space new | mf space focus <workspace-id> <address> | mf space move <workspace-id> <address> | mf space close <workspace-id> | mf space snapshot [--pending] | mf space restore [--pending]"
 
 // Layer is one window on the Z axis of its workspace.
 type Layer struct {
