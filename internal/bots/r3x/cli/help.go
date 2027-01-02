@@ -7,7 +7,7 @@ import (
 	"github.com/ryangerardwilson/millennium-falcon/internal/version"
 )
 
-const Usage = "Use: mf r3x | mf r3x serve | mf r3x play <track> | mf r3x open <music_dir> | mf r3x config | mf r3x end | mf r3x reload"
+const Usage = "Use: mf r3x | mf r3x serve | mf r3x play <track> | mf r3x open <music_dir> | mf r3x snapshot [--pending] | mf r3x restore [--pending] | mf r3x config | mf r3x end | mf r3x reload"
 
 func helpDoc() clihelp.Doc {
 	return clihelp.Doc{
@@ -28,6 +28,8 @@ func helpDoc() clihelp.Doc {
 			{
 				Title: "Session & Config",
 				Rows: []clihelp.Row{
+					{Command: "snapshot [--pending]", Summary: "Save active Musica track and offset for reboot resume"},
+					{Command: "restore [--pending]", Summary: "Resume saved Musica playback in a detached serve daemon"},
 					{Command: "reload", Summary: "Replace the running session with this binary and resume playback"},
 					{Command: "end", Summary: "Stop playback and end the running r3x session"},
 					{Command: "config", Summary: "Open the r3x config in your editor"},

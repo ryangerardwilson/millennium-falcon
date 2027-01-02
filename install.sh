@@ -17,6 +17,7 @@ TMUX_LEGACY_SNIPPET_FILE="${TMUX_LEGACY_SNIPPET_DIR}/tm.conf"
 SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
 TM_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-restore.service"
 MF_SPACE_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-space-restore.service"
+MF_MUSICA_RESTORE_SERVICE="$SYSTEMD_USER_DIR/mf-musica-restore.service"
 TM_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-snapshot.service"
 TM_SNAPSHOT_TIMER="$SYSTEMD_USER_DIR/mf-snapshot.timer"
 TM_SLEEP_SNAPSHOT_SERVICE="$SYSTEMD_USER_DIR/mf-sleep-snapshot.service"
@@ -189,6 +190,21 @@ ExecStart=%h/.local/bin/mf space restore --pending
 WantedBy=graphical-session.target
 EOF
 
+  cat > "$MF_MUSICA_RESTORE_SERVICE" <<EOF
+[Unit]
+Description=Resume Musica playback saved before reboot
+After=graphical-session.target pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/mf r3x restore --pending
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+
   cat > "$TM_SNAPSHOT_SERVICE" <<EOF
 [Unit]
 Description=Save tmux sessions managed by tesseract
@@ -329,6 +345,8 @@ activate_systemd_user_units() {
   systemctl --user reset-failed mf-restore.service mf-snapshot.service >/dev/null 2>&1 || true
   systemctl --user enable mf-space-restore.service >/dev/null 2>&1 || true
   systemctl --user reset-failed mf-space-restore.service >/dev/null 2>&1 || true
+  systemctl --user enable mf-musica-restore.service >/dev/null 2>&1 || true
+  systemctl --user reset-failed mf-musica-restore.service >/dev/null 2>&1 || true
   systemctl --user start mf-restore.service >/dev/null 2>&1 || true
   systemctl --user start mf-snapshot.timer >/dev/null 2>&1 || true
   systemctl --user enable mf-sleep-snapshot.service >/dev/null 2>&1 || true

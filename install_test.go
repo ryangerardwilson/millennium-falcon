@@ -100,6 +100,15 @@ func assertPowerLossInstallArtifacts(t *testing.T, homeDir string) {
 			t.Fatalf("space restore service missing %q:\n%s", want, spaceRestore)
 		}
 	}
+	musicaRestore, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-musica-restore.service"))
+	if err != nil {
+		t.Fatalf("read musica restore service: %v", err)
+	}
+	for _, want := range []string{"pipewire.service", "wireplumber.service", "mf r3x restore --pending"} {
+		if !strings.Contains(string(musicaRestore), want) {
+			t.Fatalf("musica restore service missing %q:\n%s", want, musicaRestore)
+		}
+	}
 	sleepSvc, err := os.ReadFile(filepath.Join(homeDir, ".config", "systemd", "user", "mf-sleep-snapshot.service"))
 	if err != nil {
 		t.Fatalf("read sleep snapshot service: %v", err)
@@ -365,6 +374,7 @@ esac
 		"--user enable mf-restore.service mf-snapshot.timer",
 		"--user reset-failed mf-restore.service mf-snapshot.service",
 		"--user enable mf-space-restore.service",
+		"--user enable mf-musica-restore.service",
 		"--user start mf-restore.service",
 		"--user start mf-snapshot.timer",
 		"--user enable mf-sleep-snapshot.service",

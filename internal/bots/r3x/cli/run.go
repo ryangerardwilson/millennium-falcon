@@ -2,12 +2,14 @@ package cli
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/app"
 	"github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/cloud"
@@ -69,6 +71,28 @@ func dispatch(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return openCenter(stderr)
 	case sameArgs(args, "serve"):
 		return runLibrary("", "", serveApp, stdin, stdout, stderr)
+	case (len(args) == 1 || (len(args) == 2 && args[1] == "--pending")) && args[0] == "snapshot":
+		pending := len(args) == 2
+		snap, saved, err := session.SnapshotToFile(session.RebootResumePath(), pending, time.Now().UTC())
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		if !saved {
+			_ = json.NewEncoder(stdout).Encode(map[string]bool{"saved": false})
+			return 0
+		}
+		_ = json.NewEncoder(stdout).Encode(snap)
+		return 0
+	case (len(args) == 1 || (len(args) == 2 && args[1] == "--pending")) && args[0] == "restore":
+		pending := len(args) == 2
+		rep, err := session.RestoreFromFile(session.RestoreOptions{PendingOnly: pending})
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		_ = json.NewEncoder(stdout).Encode(rep)
+		return 0
 	case sameArgs(args, "config"):
 		return openConfig(stderr)
 	case len(args) == 2 && args[0] == "play":

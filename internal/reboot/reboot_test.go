@@ -17,6 +17,9 @@ type fake struct {
 	layoutWS    int
 	layoutWin   int
 	withLayout  bool
+	musicErr    error
+	musicTrack  string
+	withMusic   bool
 	replies     map[string]reply
 	calls       []string
 }
@@ -49,6 +52,15 @@ func (f *fake) system() System {
 				return 0, 0, f.layoutErr
 			}
 			return f.layoutWS, f.layoutWin, nil
+		}
+	}
+	if f.withMusic {
+		sys.SaveMusic = func() (string, error) {
+			f.calls = append(f.calls, "save-music")
+			if f.musicErr != nil {
+				return "", f.musicErr
+			}
+			return f.musicTrack, nil
 		}
 	}
 	return sys
@@ -283,6 +295,53 @@ func TestCleanSaveWithLayoutReportsWorkspaceCounts(t *testing.T) {
 		t.Fatalf("calls = %q, want %q", f.calls, want)
 	}
 	if out != "tesseract reboot: saved session snapshot, saved workspace layout (3 workspaces, 4 windows), uploaded tesseract, kept c3po, crusade\n" {
+		t.Fatalf("stdout = %q", out)
+	}
+}
+
+func TestMusicFailureDoesNotReboot(t *testing.T) {
+	f := &fake{
+		withMusic: true,
+		musicErr:  errors.New("disk full"),
+	}
+	code, _, errOut := run(f)
+	if code == 0 || rebooted(f) {
+		t.Fatalf("code %d, calls %q", code, f.calls)
+	}
+	if !strings.Contains(errOut, "musica snapshot") || !strings.Contains(errOut, "not rebooting") {
+		t.Fatalf("stderr = %q", errOut)
+	}
+}
+
+func TestCleanSaveWithLayoutAndMusicReportsBoth(t *testing.T) {
+	f := &fake{
+		withLayout: true,
+		layoutWS:   3,
+		layoutWin:  4,
+		withMusic:  true,
+		musicTrack: "knights templar.mp3",
+		replies: map[string]reply{
+			"nebula keep status --json": {text: keptJSON},
+		},
+	}
+	code, out, errOut := run(f)
+	if code != 0 {
+		t.Fatalf("code %d, stderr %q", code, errOut)
+	}
+	want := []string{
+		"snapshot",
+		"save-layout",
+		"save-music",
+		"nebula keep sweep",
+		"nebula keep flush --timeout " + FlushTimeout,
+		"nebula keep status --json",
+		"sync",
+		"systemctl reboot",
+	}
+	if strings.Join(f.calls, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls = %q, want %q", f.calls, want)
+	}
+	if out != "tesseract reboot: saved session snapshot, saved workspace layout (3 workspaces, 4 windows), saved musica (knights templar.mp3), uploaded tesseract, kept c3po, crusade\n" {
 		t.Fatalf("stdout = %q", out)
 	}
 }

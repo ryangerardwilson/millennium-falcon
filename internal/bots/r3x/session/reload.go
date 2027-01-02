@@ -114,16 +114,26 @@ func snapshotSession() Resume {
 }
 
 func parseClock(value string) time.Duration {
-	parts := strings.Split(value, ":")
-	if len(parts) != 2 {
+	parts := strings.Split(strings.TrimSpace(value), ":")
+	switch len(parts) {
+	case 2:
+		minutes, mErr := strconv.Atoi(parts[0])
+		seconds, sErr := strconv.Atoi(parts[1])
+		if mErr != nil || sErr != nil || minutes < 0 || seconds < 0 {
+			return 0
+		}
+		return time.Duration(minutes)*time.Minute + time.Duration(seconds)*time.Second
+	case 3:
+		hours, hErr := strconv.Atoi(parts[0])
+		minutes, mErr := strconv.Atoi(parts[1])
+		seconds, sErr := strconv.Atoi(parts[2])
+		if hErr != nil || mErr != nil || sErr != nil || hours < 0 || minutes < 0 || seconds < 0 {
+			return 0
+		}
+		return time.Duration(hours)*time.Hour + time.Duration(minutes)*time.Minute + time.Duration(seconds)*time.Second
+	default:
 		return 0
 	}
-	minutes, minutesErr := strconv.Atoi(parts[0])
-	seconds, secondsErr := strconv.Atoi(parts[1])
-	if minutesErr != nil || secondsErr != nil || minutes < 0 || seconds < 0 {
-		return 0
-	}
-	return time.Duration(minutes)*time.Minute + time.Duration(seconds)*time.Second
 }
 
 func startServe() error {

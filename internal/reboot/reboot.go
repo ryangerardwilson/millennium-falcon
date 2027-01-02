@@ -9,10 +9,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/ryangerardwilson/millennium-falcon/internal/appdb"
+	r3xsession "github.com/ryangerardwilson/millennium-falcon/internal/bots/r3x/session"
 	"github.com/ryangerardwilson/millennium-falcon/internal/snapshot"
 	"github.com/ryangerardwilson/millennium-falcon/internal/space"
 	"github.com/ryangerardwilson/millennium-falcon/internal/tmux"
@@ -34,6 +36,9 @@ type System struct {
 	// SaveLayout optionally snapshots the live Hyprland tiled workspace layout
 	// with pending_restore=true and returns (workspaceCount, windowCount, err).
 	SaveLayout func() (int, int, error)
+	// SaveMusic optionally snapshots any active Musica playback with
+	// pending_restore=true and returns the track name when active.
+	SaveMusic func() (string, error)
 	// Command runs an external command and returns its combined output.
 	Command func(name string, args ...string) (string, error)
 }
@@ -60,6 +65,16 @@ func Local(api *tmux.API) System {
 				return 0, 0, err
 			}
 			return len(snap.Workspaces), snap.WindowCount(), nil
+		},
+		SaveMusic: func() (string, error) {
+			snap, saved, err := r3xsession.SnapshotToFile(r3xsession.RebootResumePath(), true, time.Now().UTC())
+			if err != nil {
+				return "", err
+			}
+			if !saved {
+				return "", nil
+			}
+			return filepath.Base(snap.Resume.Path), nil
 		},
 		Command: func(name string, args ...string) (string, error) {
 			out, err := exec.Command(name, args...).CombinedOutput()
@@ -90,6 +105,7 @@ type saveSummary struct {
 	kept       []string
 	workspaces int
 	windows    int
+	music      string
 }
 
 // finish saves, then runs the named systemctl action.
@@ -98,11 +114,15 @@ func finish(sys System, out, errOut io.Writer, command, action, gerund string) i
 	if code != 0 {
 		return code
 	}
+	parts := []string{"saved session snapshot"}
 	if summary.workspaces > 0 || summary.windows > 0 {
-		fmt.Fprintf(out, "tesseract %s: saved session snapshot, saved workspace layout (%d workspaces, %d windows), uploaded %s, kept %s\n", command, summary.workspaces, summary.windows, list(summary.uploaded), list(summary.kept))
-	} else {
-		fmt.Fprintf(out, "tesseract %s: saved session snapshot, uploaded %s, kept %s\n", command, list(summary.uploaded), list(summary.kept))
+		parts = append(parts, fmt.Sprintf("saved workspace layout (%d workspaces, %d windows)", summary.workspaces, summary.windows))
 	}
+	if summary.music != "" {
+		parts = append(parts, fmt.Sprintf("saved musica (%s)", summary.music))
+	}
+	parts = append(parts, "uploaded "+list(summary.uploaded), "kept "+list(summary.kept))
+	fmt.Fprintf(out, "tesseract %s: %s\n", command, strings.Join(parts, ", "))
 	if text, err := sys.Command("sync"); err != nil {
 		return refuse(errOut, command, gerund, "sync: %s", reason(text, err))
 	}
@@ -127,6 +147,13 @@ func save(sys System, errOut io.Writer, command, gerund string) (saveSummary, in
 			return saveSummary{}, refuse(errOut, command, gerund, "workspace layout snapshot: %v", err)
 		}
 	}
+	musicTrack := ""
+	if sys.SaveMusic != nil {
+		musicTrack, err = sys.SaveMusic()
+		if err != nil {
+			return saveSummary{}, refuse(errOut, command, gerund, "musica snapshot: %v", err)
+		}
+	}
 	if text, err := sys.Command("nebula", "keep", "sweep"); err != nil {
 		return saveSummary{}, refuse(errOut, command, gerund, "nebula keep sweep: %s", reason(text, err))
 	}
@@ -141,7 +168,7 @@ func save(sys System, errOut io.Writer, command, gerund string) (saveSummary, in
 	if flushErr != nil {
 		return saveSummary{}, refuse(errOut, command, gerund, "nebula keep flush: %s", reason(flushText, flushErr))
 	}
-	return saveSummary{uploaded: uploaded, kept: kept, workspaces: wsCount, windows: winCount}, 0
+	return saveSummary{uploaded: uploaded, kept: kept, workspaces: wsCount, windows: winCount, music: musicTrack}, 0
 }
 
 // keepStatus reads nebula keep status and splits the names into kept and
