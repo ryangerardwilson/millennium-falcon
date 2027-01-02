@@ -451,60 +451,55 @@ func (f *fakeHyprland) run(args ...string) ([]byte, error) {
 }
 
 func (f *fakeHyprland) handleDispatch(args []string) ([]byte, error) {
-	line := strings.Join(args, " ")
-	f.dispatches = append(f.dispatches, line)
-	if len(args) == 0 {
-		return nil, nil
+	if len(args) != 1 || !strings.HasPrefix(args[0], "hl.dsp.") {
+		return nil, fmt.Errorf("non-lua Hyprland 0.56 dispatch rejected: %v", args)
 	}
-	switch args[0] {
-	case "workspace":
-		fmt.Sscanf(args[1], "%d", &f.activeWS)
-	case "focuswindow":
-		f.focused = strings.TrimPrefix(args[1], "address:")
-	case "layoutmsg":
-		switch args[1] {
-		case "preselect r":
-			f.preselect = "r"
-		case "preselect d":
-			f.preselect = "d"
-		case "togglesplit":
-			// Flip the last two clients' relative orientation so subsequent checks pass.
-			if n := len(f.clients); n >= 2 {
-				a, b := &f.clients[n-2], &f.clients[n-1]
-				if absInt(a.At[0]-b.At[0]) < absInt(a.At[1]-b.At[1]) {
-					b.At = [2]int{a.At[0] + 640, a.At[1]}
-				} else {
-					b.At = [2]int{a.At[0], a.At[1] + 350}
-				}
-			}
-		case "swapsplit":
-			if n := len(f.clients); n >= 2 {
-				f.clients[n-2].At, f.clients[n-1].At = f.clients[n-1].At, f.clients[n-2].At
+	expr := args[0]
+	f.dispatches = append(f.dispatches, expr)
+	switch {
+	case strings.HasPrefix(expr, `hl.dsp.focus({ workspace = "`):
+		fmt.Sscanf(expr, `hl.dsp.focus({ workspace = "%d" })`, &f.activeWS)
+	case strings.HasPrefix(expr, `hl.dsp.focus({ window = "address:`):
+		addr := strings.TrimPrefix(expr, `hl.dsp.focus({ window = "address:`)
+		f.focused = strings.TrimSuffix(addr, `" })`)
+	case expr == `hl.dsp.layout("preselect r")`:
+		f.preselect = "r"
+	case expr == `hl.dsp.layout("preselect d")`:
+		f.preselect = "d"
+	case expr == `hl.dsp.layout("togglesplit")`:
+		if n := len(f.clients); n >= 2 {
+			a, b := &f.clients[n-2], &f.clients[n-1]
+			if absInt(a.At[0]-b.At[0]) < absInt(a.At[1]-b.At[1]) {
+				b.At = [2]int{a.At[0] + 640, a.At[1]}
+			} else {
+				b.At = [2]int{a.At[0], a.At[1] + 350}
 			}
 		}
-	case "movetoworkspace":
+	case expr == `hl.dsp.layout("swapsplit")`:
+		if n := len(f.clients); n >= 2 {
+			f.clients[n-2].At, f.clients[n-1].At = f.clients[n-1].At, f.clients[n-2].At
+		}
+	case strings.HasPrefix(expr, `hl.dsp.window.move({ workspace = "`):
 		var ws int
 		var addr string
-		parts := strings.SplitN(args[1], ",address:", 2)
-		if len(parts) == 2 {
-			fmt.Sscanf(parts[0], "%d", &ws)
-			addr = parts[1]
+		if _, err := fmt.Sscanf(expr, `hl.dsp.window.move({ workspace = "%d", follow = false, window = "address:%s`, &ws, &addr); err == nil {
+			addr = strings.TrimSuffix(addr, `"`)
 			for i := range f.clients {
 				if f.clients[i].Address == addr {
 					f.clients[i].Workspace.ID = ws
 				}
 			}
 		}
-	case "exec":
-		f.spawnFromExec(args[1])
+	case strings.HasPrefix(expr, `hl.dsp.exec_cmd(`):
+		f.spawnFromExec(expr)
 	}
 	return []byte("ok"), nil
 }
 
 func (f *fakeHyprland) spawnFromExec(spec string) {
 	ws := f.activeWS
-	if strings.HasPrefix(spec, "[workspace ") {
-		fmt.Sscanf(spec, "[workspace %d]", &ws)
+	if idx := strings.LastIndex(spec, `{ workspace = "`); idx >= 0 {
+		fmt.Sscanf(spec[idx:], `{ workspace = "%d"`, &ws)
 	}
 	class := "omarchy-terminal"
 	switch {
@@ -625,13 +620,13 @@ func TestRestoreLayoutLeftStackedExactPreorderAndFocus(t *testing.T) {
 
 	joined := strings.Join(sim.dispatches, "\n")
 	for _, want := range []string{
-		"layoutmsg preselect r",
-		"splitratio exact 1.200",
-		"layoutmsg preselect d",
-		"setfloating address:",
-		"resizewindowpixel exact 500 360,address:",
-		"movewindowpixel exact 120 140,address:",
-		"fullscreen 0",
+		`hl.dsp.layout("preselect r")`,
+		`hl.dsp.layout("splitratio exact 1.200")`,
+		`hl.dsp.layout("preselect d")`,
+		`hl.dsp.window.float({ action = "on", window = "address:`,
+		`hl.dsp.window.resize({ x = 500, y = 360, relative = false, window = "address:`,
+		`hl.dsp.window.move({ x = 120, y = 140, relative = false, window = "address:`,
+		`hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set", window = "address:`,
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing dispatch %q in:\n%s", want, joined)
@@ -639,14 +634,14 @@ func TestRestoreLayoutLeftStackedExactPreorderAndFocus(t *testing.T) {
 	}
 	// Preselect r (root split) must occur before preselect d (left subtree split),
 	// and fullscreen must occur after all splits are complete.
-	idxR := strings.Index(joined, "layoutmsg preselect r")
-	idxD := strings.Index(joined, "layoutmsg preselect d")
-	idxFS := strings.Index(joined, "fullscreen 0")
+	idxR := strings.Index(joined, `hl.dsp.layout("preselect r")`)
+	idxD := strings.Index(joined, `hl.dsp.layout("preselect d")`)
+	idxFS := strings.Index(joined, `hl.dsp.window.fullscreen({ mode = "fullscreen"`)
 	if !(idxR < idxD && idxD < idxFS) {
 		t.Fatalf("wrong dispatch ordering (r=%d, d=%d, fs=%d):\n%s", idxR, idxD, idxFS, joined)
 	}
 	// Active focus at the very end should be wB (3rd spawned window = 0x1003).
-	if sim.dispatches[len(sim.dispatches)-1] != "focuswindow address:0x1003" {
+	if sim.dispatches[len(sim.dispatches)-1] != `hl.dsp.focus({ window = "address:0x1003" })` {
 		t.Fatalf("last dispatch = %q, want focus on wB (0x1003)", sim.dispatches[len(sim.dispatches)-1])
 	}
 }
@@ -679,10 +674,10 @@ func TestRestoreLayoutSelfHealingAndWrongWorkspaceRescue(t *testing.T) {
 		t.Fatalf("RestoreLayout: %v", err)
 	}
 	joined := strings.Join(sim.dispatches, "\n")
-	if !strings.Contains(joined, "movetoworkspace 2,address:") {
-		t.Fatalf("expected movetoworkspace rescue in:\n%s", joined)
+	if !strings.Contains(joined, `hl.dsp.window.move({ workspace = "2", follow = false, window = "address:`) {
+		t.Fatalf("expected workspace move rescue in:\n%s", joined)
 	}
-	if !strings.Contains(joined, "layoutmsg togglesplit") {
+	if !strings.Contains(joined, `hl.dsp.layout("togglesplit")`) {
 		t.Fatalf("expected togglesplit self-heal in:\n%s", joined)
 	}
 
@@ -698,7 +693,7 @@ func TestRestoreLayoutSelfHealingAndWrongWorkspaceRescue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RestoreLayout swapsplit: %v", err)
 	}
-	if !strings.Contains(strings.Join(sim2.dispatches, "\n"), "layoutmsg swapsplit") {
+	if !strings.Contains(strings.Join(sim2.dispatches, "\n"), `hl.dsp.layout("swapsplit")`) {
 		t.Fatalf("expected swapsplit self-heal in:\n%s", strings.Join(sim2.dispatches, "\n"))
 	}
 }
@@ -739,10 +734,10 @@ func TestRestoreLayoutSingleInstanceBrowserClaiming(t *testing.T) {
 	execCount := 0
 	moved := false
 	for _, d := range sim.dispatches {
-		if strings.HasPrefix(d, "exec ") {
+		if strings.HasPrefix(d, "hl.dsp.exec_cmd(") {
 			execCount++
 		}
-		if strings.HasPrefix(d, "movetoworkspace 2,address:") {
+		if strings.HasPrefix(d, `hl.dsp.window.move({ workspace = "2", follow = false, window = "address:`) {
 			moved = true
 		}
 	}

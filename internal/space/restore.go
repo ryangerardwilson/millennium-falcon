@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -122,10 +121,10 @@ func withRestoreDefaults(opts RestoreOptions) RestoreOptions {
 		opts.ReadyTimeout = 15 * time.Second
 	}
 	if opts.MapTimeout <= 0 {
-		opts.MapTimeout = 6 * time.Second
+		opts.MapTimeout = 15 * time.Second
 	}
 	if opts.PollInterval <= 0 {
-		opts.PollInterval = 120 * time.Millisecond
+		opts.PollInterval = 150 * time.Millisecond
 	}
 	if opts.Sleep == nil {
 		opts.Sleep = time.Sleep
@@ -227,7 +226,7 @@ func (st *restoreState) placeWindow(wsID int, win WindowSpec, anchorAddr string,
 	if existing, ok := st.findClaimableExisting(wsID, win, preExisting); ok {
 		if existing.Workspace.ID != wsID {
 			st.armSplitTarget(wsID, anchorAddr, dir)
-			_, _ = st.run("dispatch", "movetoworkspace", fmt.Sprintf("%d,address:%s", wsID, existing.Address))
+			_ = dispatch(st.run, luaMoveWindowToWorkspace(wsID, existing.Address))
 		}
 		st.claimed[existing.Address] = true
 		st.byID[win.ID] = existing.Address
@@ -247,8 +246,7 @@ func (st *restoreState) placeWindow(wsID int, win WindowSpec, anchorAddr string,
 
 	st.armSplitTarget(wsID, anchorAddr, dir)
 
-	execCmd := formatHyprExec(wsID, win)
-	if _, err := st.run("dispatch", "exec", execCmd); err != nil {
+	if err := dispatch(st.run, luaExecCmd(wsID, win)); err != nil {
 		return "", fmt.Errorf("exec %s: %w", win.Class, err)
 	}
 
@@ -261,7 +259,7 @@ func (st *restoreState) placeWindow(wsID int, win WindowSpec, anchorAddr string,
 	// it cleanly into the exact preselected split slot on wsID.
 	if mapped.Workspace.ID != wsID {
 		st.armSplitTarget(wsID, anchorAddr, dir)
-		_, _ = st.run("dispatch", "movetoworkspace", fmt.Sprintf("%d,address:%s", wsID, mapped.Address))
+		_ = dispatch(st.run, luaMoveWindowToWorkspace(wsID, mapped.Address))
 	}
 
 	st.claimed[mapped.Address] = true
@@ -271,12 +269,11 @@ func (st *restoreState) placeWindow(wsID int, win WindowSpec, anchorAddr string,
 }
 
 func (st *restoreState) armSplitTarget(wsID int, anchorAddr string, dir SplitDir) {
+	_ = dispatch(st.run, focusWorkspace(wsID))
 	if anchorAddr != "" && dir != "" {
-		_, _ = st.run("dispatch", "focuswindow", "address:"+anchorAddr)
-		_, _ = st.run("dispatch", "layoutmsg", "preselect "+preselectArg(dir))
-		return
+		_ = dispatch(st.run, luaFocusWindow(anchorAddr))
+		_ = dispatch(st.run, luaLayout("preselect "+preselectArg(dir)))
 	}
-	_, _ = st.run("dispatch", "workspace", strconv.Itoa(wsID))
 }
 
 func preselectArg(dir SplitDir) string {
@@ -367,21 +364,21 @@ func (st *restoreState) enforceSplitGeometry(addrA, addrB string, dir SplitDir, 
 		isHoriz := dx >= dy
 		wantHoriz := dir == SplitHorizontal
 		if isHoriz != wantHoriz {
-			_, _ = st.run("dispatch", "focuswindow", "address:"+addrA)
-			_, _ = st.run("dispatch", "layoutmsg", "togglesplit")
+			_ = dispatch(st.run, luaFocusWindow(addrA))
+			_ = dispatch(st.run, luaLayout("togglesplit"))
 			a, b, ok = lookupPair(st.run, addrA, addrB)
 		}
 		if ok {
 			inverted := (wantHoriz && a.At[0] > b.At[0]) || (!wantHoriz && a.At[1] > b.At[1])
 			if inverted {
-				_, _ = st.run("dispatch", "focuswindow", "address:"+addrA)
-				_, _ = st.run("dispatch", "layoutmsg", "swapsplit")
+				_ = dispatch(st.run, luaFocusWindow(addrA))
+				_ = dispatch(st.run, luaLayout("swapsplit"))
 			}
 		}
 	}
 	if ratio > 0 && math.Abs(ratio-1.0) > 0.03 {
-		_, _ = st.run("dispatch", "focuswindow", "address:"+addrA)
-		_, _ = st.run("dispatch", "splitratio", fmt.Sprintf("exact %.3f", ratio))
+		_ = dispatch(st.run, luaFocusWindow(addrA))
+		_ = dispatch(st.run, luaLayout(fmt.Sprintf("splitratio exact %.3f", ratio)))
 	}
 }
 
@@ -391,11 +388,11 @@ func (st *restoreState) restoreFloating(wsID int, win WindowSpec, preExisting ma
 		st.report.Warnings = append(st.report.Warnings, fmt.Sprintf("ws %d floating %s: %v", wsID, win.Class, err))
 		return
 	}
-	_, _ = st.run("dispatch", "setfloating", "address:"+addr)
+	_ = dispatch(st.run, luaSetFloating(addr))
 	if win.W > 0 && win.H > 0 {
-		_, _ = st.run("dispatch", "resizewindowpixel", fmt.Sprintf("exact %d %d,address:%s", win.W, win.H, addr))
+		_ = dispatch(st.run, luaResizeWindow(win.W, win.H, addr))
 	}
-	_, _ = st.run("dispatch", "movewindowpixel", fmt.Sprintf("exact %d %d,address:%s", win.X, win.Y, addr))
+	_ = dispatch(st.run, luaMoveWindowPos(win.X, win.Y, addr))
 	st.queueFullscreen(addr, win.Fullscreen)
 }
 
@@ -409,31 +406,64 @@ func (st *restoreState) applyFullscreen(addr string, mode int) {
 	if mode <= 0 || addr == "" {
 		return
 	}
-	_, _ = st.run("dispatch", "focuswindow", "address:"+addr)
-	if mode == 1 {
-		_, _ = st.run("dispatch", "fullscreen", "1")
-		return
-	}
-	_, _ = st.run("dispatch", "fullscreen", "0")
+	_ = dispatch(st.run, luaFocusWindow(addr))
+	_ = dispatch(st.run, luaFullscreen(addr, mode))
 }
 
 func (st *restoreState) restoreActiveFocus(snap LayoutSnapshot) {
 	if snap.ActiveWorkspace > 0 {
-		_, _ = st.run("dispatch", "workspace", strconv.Itoa(snap.ActiveWorkspace))
+		_ = dispatch(st.run, focusWorkspace(snap.ActiveWorkspace))
 	}
 	if snap.ActiveWindowID != "" {
 		if addr, ok := st.byID[snap.ActiveWindowID]; ok && addr != "" {
-			_, _ = st.run("dispatch", "focuswindow", "address:"+addr)
+			_ = dispatch(st.run, luaFocusWindow(addr))
 		}
 	}
 }
 
-func formatHyprExec(wsID int, win WindowSpec) string {
+func luaFocusWindow(addr string) string {
+	return fmt.Sprintf(`hl.dsp.focus({ window = "address:%s" })`, addr)
+}
+
+func luaMoveWindowToWorkspace(wsID int, addr string) string {
+	return fmt.Sprintf(`hl.dsp.window.move({ workspace = "%d", follow = false, window = "address:%s" })`, wsID, addr)
+}
+
+func luaLayout(arg string) string {
+	return fmt.Sprintf(`hl.dsp.layout(%s)`, luaQuote(arg))
+}
+
+func luaSetFloating(addr string) string {
+	return fmt.Sprintf(`hl.dsp.window.float({ action = "on", window = "address:%s" })`, addr)
+}
+
+func luaResizeWindow(w, h int, addr string) string {
+	return fmt.Sprintf(`hl.dsp.window.resize({ x = %d, y = %d, relative = false, window = "address:%s" })`, w, h, addr)
+}
+
+func luaMoveWindowPos(x, y int, addr string) string {
+	return fmt.Sprintf(`hl.dsp.window.move({ x = %d, y = %d, relative = false, window = "address:%s" })`, x, y, addr)
+}
+
+func luaFullscreen(addr string, mode int) string {
+	name := "fullscreen"
+	if mode == 1 {
+		name = "maximized"
+	}
+	return fmt.Sprintf(`hl.dsp.window.fullscreen({ mode = "%s", action = "set", window = "address:%s" })`, name, addr)
+}
+
+func luaExecCmd(wsID int, win WindowSpec) string {
 	cmd := joinShellArgs(win.Argv)
 	if win.Cwd != "" && win.Kind != KindTmux && win.Kind != KindTerminal && win.Kind != KindBrowser {
 		cmd = fmt.Sprintf("bash -lc %s", shellQuote(fmt.Sprintf("cd %s 2>/dev/null || true; exec %s", shellQuote(win.Cwd), cmd)))
 	}
-	return fmt.Sprintf("[workspace %d] %s", wsID, cmd)
+	return fmt.Sprintf(`hl.dsp.exec_cmd(%s, { workspace = "%d" })`, luaQuote(cmd), wsID)
+}
+
+func luaQuote(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`)
+	return `"` + r.Replace(s) + `"`
 }
 
 func joinShellArgs(argv []string) string {
