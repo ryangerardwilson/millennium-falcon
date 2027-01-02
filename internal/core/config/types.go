@@ -281,7 +281,7 @@ func (r C3POReleaseNotesConfig) Effective() C3POReleaseNotesConfig {
 		out.Enabled = &t
 	}
 	if out.Schedule == "" {
-		out.Schedule = "*-*-* 05:00:00"
+		out.Schedule = "*-*-* *:00:00"
 	}
 	if out.LookbackHours <= 0 {
 		out.LookbackHours = 24

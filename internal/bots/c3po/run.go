@@ -37,7 +37,7 @@ func helpDoc() clihelp.Doc {
 		Summary: "ryangerardwilson.com website & daily engineering release-notes droid.",
 		Usage: []string{
 			"mf c3po",
-			"mf c3po release run [--dry-run] [--draft] [--since 24h] [--date YYYY-MM-DD]",
+			"mf c3po release run [--dry-run] [--draft] [--force] [--since 24h] [--date YYYY-MM-DD]",
 			"mf c3po release timer install|disable|status",
 			"mf c3po editorial [init|path|edit]",
 		},
@@ -147,6 +147,7 @@ func runReleasePipeline(layout paths.Layout, cfg coreconfig.C3POConfig, args []s
 	fs.SetOutput(stderr)
 	dryRun := fs.Bool("dry-run", false, "harvest and author without publishing to ryangerardwilson.com")
 	draft := fs.Bool("draft", false, "upload as draft instead of published")
+	force := fs.Bool("force", false, "publish even if an article was already published for this date")
 	sinceStr := fs.String("since", "", "lookback duration override (e.g. 24h, 48h)")
 	dateKey := fs.String("date", "", "date key override (YYYY-MM-DD)")
 	if err := fs.Parse(args); err != nil {
@@ -164,6 +165,23 @@ func runReleasePipeline(layout paths.Layout, cfg coreconfig.C3POConfig, args []s
 
 	eff := cfg.ReleaseNotes.Effective()
 	origin, token, vault, item := resolveSiteConn(cfg)
+	resolvedDate := strings.TrimSpace(*dateKey)
+	if resolvedDate == "" {
+		resolvedDate = time.Now().Format("2006-01-02")
+	}
+	if !*dryRun && !*force {
+		if m, ok := release.ReadPublishedMarker(layout, resolvedDate); ok {
+			printReleaseResult(stdout, origin, release.RunResult{
+				DateKey:     resolvedDate,
+				Decision:    "skip",
+				Reason:      fmt.Sprintf("already published for %s (%s)", resolvedDate, m.Slug),
+				ArtifactDir: release.RunDir(layout, resolvedDate),
+				Slug:        m.Slug,
+				Title:       m.Title,
+			})
+			return 0
+		}
+	}
 	var pub release.Publisher
 	if token == "" {
 		if tok, err := crypt.Get(vault, item); err == nil {
@@ -192,8 +210,9 @@ func runReleasePipeline(layout paths.Layout, cfg coreconfig.C3POConfig, args []s
 	res, err := pipe.Run(context.Background(), release.RunOptions{
 		DryRun:  *dryRun,
 		Draft:   *draft,
+		Force:   *force,
 		Since:   sinceDur,
-		DateKey: strings.TrimSpace(*dateKey),
+		DateKey: resolvedDate,
 	})
 	for _, w := range res.Warnings {
 		_, _ = fmt.Fprintf(stderr, "warning: %s\n", w)
@@ -202,21 +221,7 @@ func runReleasePipeline(layout paths.Layout, cfg coreconfig.C3POConfig, args []s
 		_, _ = fmt.Fprintf(stderr, "mf c3po release run: %v\n", err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stdout, "date:      %s\n", res.DateKey)
-	_, _ = fmt.Fprintf(stdout, "commits:   %d\n", res.CommitCount)
-	_, _ = fmt.Fprintf(stdout, "decision:  %s\n", res.Decision)
-	if res.Title != "" {
-		_, _ = fmt.Fprintf(stdout, "title:     %s\n", res.Title)
-	}
-	if res.Slug != "" {
-		_, _ = fmt.Fprintf(stdout, "url:       %s/logs/%s\n", strings.TrimRight(origin, "/"), res.Slug)
-	}
-	if res.Reason != "" {
-		_, _ = fmt.Fprintf(stdout, "reason:    %s\n", res.Reason)
-	}
-	if res.ArtifactDir != "" {
-		_, _ = fmt.Fprintf(stdout, "artifacts: %s\n", res.ArtifactDir)
-	}
+	printReleaseResult(stdout, origin, res)
 	return 0
 }
 
@@ -315,6 +320,37 @@ func (p *sitePublisher) RecentTitles(limit int) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+func printReleaseResult(stdout io.Writer, origin string, res release.RunResult) {
+	_, _ = fmt.Fprintf(stdout, "date:      %s\n", res.DateKey)
+	_, _ = fmt.Fprintf(stdout, "commits:   %d\n", res.CommitCount)
+	_, _ = fmt.Fprintf(stdout, "decision:  %s\n", res.Decision)
+	if res.Title != "" {
+		_, _ = fmt.Fprintf(stdout, "title:     %s\n", res.Title)
+	}
+	if res.Slug != "" {
+		_, _ = fmt.Fprintf(stdout, "url:       %s/logs/%s\n", strings.TrimRight(origin, "/"), res.Slug)
+	}
+	if res.Reason != "" {
+		_, _ = fmt.Fprintf(stdout, "reason:    %s\n", res.Reason)
+	}
+	if res.ArtifactDir != "" {
+		_, _ = fmt.Fprintf(stdout, "artifacts: %s\n", res.ArtifactDir)
+	}
+}
+
+func (p *sitePublisher) PublishedForDate(dateKey string) (release.PublishedRelease, bool, error) {
+	items, err := p.client.ListReleases()
+	if err != nil {
+		return release.PublishedRelease{}, false, err
+	}
+	for _, r := range items {
+		if strings.EqualFold(strings.TrimSpace(r.Status), "published") && strings.TrimSpace(r.DateKey) == dateKey {
+			return release.PublishedRelease{Slug: r.Slug, Title: r.Title, Status: r.Status}, true, nil
+		}
+	}
+	return release.PublishedRelease{}, false, nil
 }
 
 func (p *sitePublisher) PublishRelease(in release.ReleasePayload) (release.PublishedRelease, error) {

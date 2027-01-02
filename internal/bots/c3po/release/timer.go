@@ -14,7 +14,7 @@ import (
 const (
 	// ServiceUnit is the systemd user service for daily C-3PO release notes.
 	ServiceUnit = "mf-c3po-releases.service"
-	// TimerUnit is the systemd user timer firing at 05:00 daily (configurable).
+	// TimerUnit is the systemd user timer firing hourly until published (configurable).
 	TimerUnit = "mf-c3po-releases.timer"
 )
 

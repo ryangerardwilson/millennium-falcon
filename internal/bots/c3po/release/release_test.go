@@ -32,11 +32,21 @@ func (f *fakeWorker) Run(_ context.Context, prompt string) (string, error) {
 
 type fakePublisher struct {
 	recent    []string
+	existing  []ReleasePayload
 	published []ReleasePayload
 }
 
 func (f *fakePublisher) RecentTitles(_ int) ([]string, error) {
 	return f.recent, nil
+}
+
+func (f *fakePublisher) PublishedForDate(dateKey string) (PublishedRelease, bool, error) {
+	for _, r := range append(f.existing, f.published...) {
+		if r.Status == "published" && r.DateKey == dateKey {
+			return PublishedRelease{Slug: r.Slug, Title: r.Title, Status: r.Status}, true, nil
+		}
+	}
+	return PublishedRelease{}, false, nil
 }
 
 func (f *fakePublisher) PublishRelease(in ReleasePayload) (PublishedRelease, error) {
@@ -214,7 +224,7 @@ func TestInstallTimerWritesUnits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InstallTimer: %v", err)
 	}
-	if !strings.Contains(msg, TimerUnit) || !strings.Contains(msg, "05:00:00") {
+	if !strings.Contains(msg, TimerUnit) || !strings.Contains(msg, "*:00:00") {
 		t.Fatalf("unexpected msg: %s", msg)
 	}
 	unitDir := filepath.Join(home, ".config", "systemd", "user")
@@ -222,8 +232,8 @@ func TestInstallTimerWritesUnits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read timer: %v", err)
 	}
-	if !strings.Contains(string(timerRaw), "OnCalendar=*-*-* 05:00:00") {
-		t.Fatalf("timer missing 05:00 schedule:\n%s", string(timerRaw))
+	if !strings.Contains(string(timerRaw), "OnCalendar=*-*-* *:00:00") {
+		t.Fatalf("timer missing hourly schedule:\n%s", string(timerRaw))
 	}
 	svcRaw, err := os.ReadFile(filepath.Join(unitDir, ServiceUnit))
 	if err != nil {

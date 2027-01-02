@@ -163,6 +163,9 @@ release_notes:
 	if !eff.IsEnabled() || !eff.OpenSpecEnabled() {
 		t.Fatalf("expected enabled defaults, got %+v", eff)
 	}
+	if def := (C3POReleaseNotesConfig{}).Effective(); def.Schedule != "*-*-* *:00:00" {
+		t.Fatalf("default schedule = %q, want hourly", def.Schedule)
+	}
 	if eff.LookbackHours != 24 || eff.Worker.Cmd != "agy" || eff.Worker.TimeoutSeconds != 300 {
 		t.Fatalf("unexpected effective defaults: %+v", eff)
 	}

@@ -41,6 +41,7 @@ type PublishedRelease = contract.Release
 // Publisher abstracts the ryangerardwilson.com admin API for testing.
 type Publisher interface {
 	RecentTitles(limit int) ([]string, error)
+	PublishedForDate(dateKey string) (PublishedRelease, bool, error)
 	PublishRelease(in ReleasePayload) (PublishedRelease, error)
 }
 
@@ -67,6 +68,7 @@ type ArticleDraft struct {
 type RunOptions struct {
 	DryRun  bool
 	Draft   bool
+	Force   bool
 	DateKey string
 	Since   time.Duration
 	Now     time.Time
@@ -114,6 +116,12 @@ func (p *Pipeline) Run(ctx context.Context, opts RunOptions) (RunResult, error) 
 
 	endStatus := beginRunStatus(p.Layout, "c3po release")
 	defer endStatus()
+
+	if !opts.DryRun && !opts.Force {
+		if skipped, ok := p.checkAlreadyPublished(dateKey); ok {
+			return skipped, nil
+		}
+	}
 
 	edDir := ResolveEditorialDir(p.Layout, eff)
 	if _, err := EnsureEditorialDefaults(edDir); err != nil {
@@ -202,6 +210,14 @@ func (p *Pipeline) Run(ctx context.Context, opts RunOptions) (RunResult, error) 
 	})
 	if err != nil {
 		return res, fmt.Errorf("publish release: %w", err)
+	}
+	if strings.EqualFold(strings.TrimSpace(pub.Status), string(StatusPublished)) {
+		_ = WritePublishedMarker(p.Layout, PublishedMarker{
+			DateKey: dateKey,
+			Slug:    pub.Slug,
+			Title:   pub.Title,
+			Status:  pub.Status,
+		})
 	}
 	res.Decision = pub.Status
 	res.Status = pub.Status
